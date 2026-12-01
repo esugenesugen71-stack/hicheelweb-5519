@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КИБЕР ТАКТИК СҮЛЖЭЭНИЙ ТӨВ // SPANNING TREE PROTOCOL (STP) &amp; PVST+</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tactical: {
+                            bg: '#030806',
+                            panel: '#07130b',
+                            card: '#0a1a10',
+                            cardAlt: '#0f2416',
+                            border: '#153d20',
+                            borderBright: '#00ff66',
+                            neonGreen: '#00ff66',
+                            radarGreen: '#2bf874',
+                            cyan: '#00e5ff',
+                            amber: '#ffb700',
+                            red: '#ff3344',
+                            purple: '#c084fc',
+                            dimText: '#5d8a68',
+                            darkOlive: '#102315'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                        tech: ['"Chakra Petch"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #030806;
+            color: #d1ead4;
+            font-family: 'Chakra Petch', sans-serif;
+            background-image: 
+                linear-gradient(rgba(3, 8, 6, 0.96), rgba(3, 8, 6, 0.98)),
+                radial-gradient(#0c2a15 1px, transparent 1px);
+            background-size: 100% 100%, 30px 30px;
+            overflow-x: hidden;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            z-index: 50;
+            pointer-events: none;
+            opacity: 0.4;
+        }
+
+        .hud-panel {
+            position: relative;
+            border: 1px solid #153d20;
+            background: rgba(7, 19, 11, 0.94);
+            backdrop-filter: blur(6px);
+        }
+        .hud-panel::before, .hud-panel::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+        }
+        .hud-panel::before {
+            top: -1px; left: -1px;
+            border-top: 2px solid #00ff66;
+            border-left: 2px solid #00ff66;
+        }
+        .hud-panel::after {
+            bottom: -1px; right: -1px;
+            border-bottom: 2px solid #00ff66;
+            border-right: 2px solid #00ff66;
+        }
+
+        .glow-green { text-shadow: 0 0 10px rgba(0, 255, 102, 0.6); }
+        .glow-cyan { text-shadow: 0 0 10px rgba(0, 229, 255, 0.6); }
+        .glow-amber { text-shadow: 0 0 10px rgba(255, 183, 0, 0.6); }
+        .glow-red { text-shadow: 0 0 10px rgba(255, 51, 68, 0.6); }
+
+        @keyframes pulse-link {
+            0% { stroke-dashoffset: 24; }
+            100% { stroke-dashoffset: 0; }
+        }
+        .flow-link {
+            stroke-dasharray: 6 4;
+            animation: pulse-link 1.2s linear infinite;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #030806; }
+        ::-webkit-scrollbar-thumb { background: #153d20; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00ff66; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 antialiased selection:bg-tactical-neonGreen selection:text-black">
+    <div class="scanlines"></div>
+
+    <!-- TACTICAL C4ISR HEADER BAR -->
+    <header class="border-b border-tactical-border bg-tactical-panel sticky top-0 z-40 px-3 py-2 text-xs font-mono">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-2 py-0.5 rounded bg-tactical-card border border-tactical-borderBright text-tactical-borderBright font-bold">
+                    <span class="w-2 h-2 rounded-full bg-tactical-neonGreen mr-1.5 animate-ping"></span>
+                    C4ISR DEFENSE // STP &amp; PVST+ OPERATIONS
+                </span>
+                <span class="hidden md:inline text-tactical-dimText">| SEC-LEVEL: TOP SECRET // IEEE 802.1D &amp; 802.1w</span>
+                <span class="hidden lg:inline text-tactical-dimText">| DEFCON: STATUS 1</span>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <span id="tactical-clock" class="text-tactical-amber font-bold tracking-wider">2026-10-21 00:00:00 ZULU</span>
+                <div class="flex items-center space-x-1">
+                    <span class="px-2 py-0.5 bg-tactical-card border border-tactical-border text-tactical-cyan font-bold">BPDU: ENCRYPTED</span>
+                    <button onclick="toggleAudioFx()" id="audio-btn" class="px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-neonGreen transition">AUDIO: ON</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FAST NAVIGATION BAR -->
+        <nav class="max-w-7xl mx-auto mt-2 pt-2 border-t border-tactical-border/50 flex flex-wrap gap-1.5 text-[11px]">
+            <a href="#mod-problem" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">СУУРЬ АСУУДАЛ &amp; СҮЙРЭЛ (02-03)</a>
+            <a href="#mod-stp-core" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">STP ҮНДЭС, ROOT &amp; ӨРТӨГ (04-08)</a>
+            <a href="#mod-states-tcn" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">ТӨЛӨВ, TCN &amp; TIE-BREAKERS (09-11)</a>
+            <a href="#mod-cst-pvst" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">CST vs PVST+ ТЭНЦВЭР (12-15)</a>
+            <a href="#mod-rapid-sec" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">RAPID PVST+ &amp; L2 ХАМГААЛАЛТ (16-22)</a>
+            <a href="#mod-best-lab" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">ШИЛДЭГ ТУРШЛАГА &amp; ЛАБ (23-25)</a>
+            <a href="#stp-simulator" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-neonGreen hover:text-black border border-tactical-neonGreen text-tactical-neonGreen font-bold rounded transition">⚡ STP/PVST+ ТОПОЛОГИ СИМУЛЯТОР</a>
+            <a href="#bid-deconstructor" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-cyan hover:text-black border border-tactical-cyan text-tactical-cyan font-bold rounded transition">🔬 BRIDGE ID ЗАДЛАГЧ</a>
+            <a href="#cli-terminal" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-amber hover:text-black border border-tactical-amber text-tactical-amber rounded transition">CISCO CLI ТЕРМИНАЛ</a>
+            <a href="#drills" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-red hover:text-white border border-tactical-red text-tactical-red rounded transition">БАЙЛДААНЫ СОРИЛ</a>
+        </nav>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8 space-y-12">
+
+        <!-- BRIEFING BANNER -->
+        <section class="hud-panel p-6 md:p-8 rounded-lg relative overflow-hidden">
+            <div class="absolute -right-16 -top-16 w-80 h-80 bg-tactical-neonGreen/10 rounded-full filter blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div>
+                    <div class="flex items-center space-x-2 text-xs font-mono text-tactical-amber mb-2">
+                        <span class="px-2 py-0.5 border border-tactical-amber/40 bg-tactical-amber/10 rounded">МЭДЭЭЛЛИЙН ТЕХНОЛОГИЙН 3-Р КУРС</span>
+                        <span>[СҮЛЖЭЭНИЙ АРХИТЕКТУР // 25 СЛАЙДЫН ЦОГЦ СУРГАЛТ]</span>
+                    </div>
+                    <h1 class="text-3xl md:text-5xl font-bold font-mono tracking-tight text-white mb-2">
+                        SPANNING TREE PROTOCOL (STP) БА PVST+
+                    </h1>
+                    <p class="text-base md:text-xl text-tactical-neonGreen glow-green font-mono">
+                        &gt; IEEE 802.1D / 802.1w | CISCO PVST+ / RAPID-PVST | BPDU &amp; ROOT GUARD
+                    </p>
+                    <p class="mt-3 text-sm text-slate-300 max-w-3xl leading-relaxed">
+                        Сүлжээний найдвартай ажиллагааг хангах физик нөөц холболт (Redundancy), Layer 2 түвшинд TTL байхгүйн улмаас үүсэх Broadcast Storm ба MAC Flapping сүйрэл, Радиа Перлманы Spanning Tree алгоритм, Root Bridge сонгон шалгаруулалт, PVST+ ачаалал тэнцвэржүүлэлт, 802.1w Rapid PVST+ (1-2 секундэд сэргэх Proposal/Agreement), PortFast, BPDU Guard, Root Guard ба Loop Guard хамгаалалтын цогц механизм.
+                    </p>
+                </div>
+
+                <div class="flex-shrink-0 flex items-center justify-center">
+                    <div class="border-2 border-dashed border-tactical-borderBright/60 p-4 rounded-lg bg-tactical-card text-center font-mono w-56 shadow-2xl">
+                        <div class="text-[10px] text-tactical-amber tracking-widest uppercase">LOOP PREVENTION</div>
+                        <div class="text-3xl font-bold text-tactical-neonGreen tracking-wider my-1">25 SLIDES</div>
+                        <div class="text-[10px] text-tactical-dimText">L2 REDUNDANCY DEFENSE</div>
+                        <div class="mt-2 text-[9px] text-slate-300 bg-black/60 p-1.5 rounded border border-tactical-border">
+                            BLOCKING TO FORWARDING
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 1: REDUNDANCY & THE LAYER 2 LOOP DISASTER (SLIDES 02 - 03) -->
+        <section id="mod-problem" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 01: СҮЛЖЭЭНИЙ НӨӨЦ ХОЛБОЛТ БА LAYER 2 СҮЙРЭЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 02 – 03]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 font-mono text-xs">
+                <!-- Slide 02: Redundancy & L2 Loop -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 02: СҮЛЖЭЭНИЙ НӨӨЦ ХОЛБОЛТ</span>
+                        <span class="text-tactical-amber">SLIDE 02</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Нөөц Кабель (Redundancy) ба Гогцооны Аюул</h3>
+                    <p class="text-slate-300 leading-relaxed">
+                        Байгууллагын сүлжээнд ганц шилэн кабель эсвэл свич тасрахад систем бүхэлдээ унахаас сэргийлж <strong>физик нөөц холболт (Redundant Links)</strong> татдаг. Гэвч Layer 2 түвшинд дараах аюул үүсдэг:
+                    </p>
+                    <div class="p-3 bg-black/60 border border-tactical-border rounded space-y-1.5 text-slate-300">
+                        <div>• <strong>IP түвшинд:</strong> Багц бүрд TTL (Time to Live) байдаг ба 64/128 үсрэлтийн дараа устдаг.</div>
+                        <div class="text-tactical-red">• <strong>Layer 2 (Ethernet) түвшинд:</strong> Frame-ийн толгой хэсэгт TTL ТАЛБАР БАЙХГҮЙ!</div>
+                        <div>• <strong>Үр дагавар:</strong> Нэг л Broadcast хүсэлт гарвал сүлжээн дунд хязгааргүй эргэлдэж сүйрэл дагуулна.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 03: Broadcast Storm & MAC Flapping -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-red border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 03: СҮЛЖЭЭНИЙ СҮЙРЭЛ</span>
+                        <span class="text-tactical-red">SLIDE 03</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Broadcast Storm, Frame Duplication &amp; MAC Flapping</h3>
+                    <div class="space-y-2 text-slate-300">
+                        <div>
+                            <strong class="text-tactical-red">1. Broadcast Storm:</strong> Энгийн ганц ARP хүсэлт хэдхэн миллисекундын дотор свичүүдийн дунд геометрийн прогрессоор үржигдэн кабелийн зурвасыг 100% дүүргэдэг.
+                        </div>
+                        <div>
+                            <strong class="text-tactical-amber">2. Multiple Frame Transmission:</strong> Компьютер, сервер нэг л багцыг олон мянган удаа давхардан хүлээн авч гацна.
+                        </div>
+                        <div>
+                            <strong class="text-tactical-cyan">3. MAC Database Instability (CAM Thrashing):</strong> Ижил эх үүсвэрийн MAC хаяг хоёр өөр портоос ээлжлэн орж ирж свичийн CAM хүснэгт тасралтгүй солигдон свич CPU 100% ачааллаж унадаг.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: STP FOUNDATION, BPDU, ROOT ELECTION & PATH COST (SLIDES 04 - 08) -->
+        <section id="mod-stp-core" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 02: STP АЛГОРИТМ, BPDU БА ROOT BRIDGE СОНГУУЛЬ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 04 – 08]</span>
+            </div>
+
+            <!-- Slide 04, 05, 06 Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 04: STP Concept -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 04: STP-ИЙН ЗАРЧИМ</span>
+                        <span class="text-tactical-neonGreen">SLIDE 04</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Радиа Перлман ба Модон Бүтэц</h3>
+                    <p class="text-slate-300">
+                        1985 онд Радиа Перлман (Radia Perlman) <strong>IEEE 802.1D Spanning Tree Algorithm (STA)</strong>-г боловсруулсан:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-tactical-neonGreen text-[11px]">
+                        <div>• Физик гогцоог программ хангамжийн түвшинд тасална.</div>
+                        <div>• Нөөц портыг 'Blocked' горимд түр шилжүүлнэ.</div>
+                        <div>• Үндсэн шугам тасарвал нөөц портыг автоматаар нээнэ.</div>
+                    </div>
+                    <p class="text-slate-400 text-[11px]">
+                        Үр дүнд нь сүлжээ физик нөөцтэй хэвээр үлдэж, логик түвшинд гогцоогүй модон бүтэц үүснэ.
+                    </p>
+                </div>
+
+                <!-- Slide 05: BPDU Packet Format -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 05: BPDU БАГЦЫН БҮТЭЦ</span>
+                        <span class="text-tactical-cyan">SLIDE 05</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Bridge Protocol Data Unit (Зүрхний Цохилт)</h3>
+                    <p class="text-slate-300">
+                        Свичүүд хоорондоо <strong>2 секунд тутамд</strong> тусгай Multicast хаягаар (01:80:C2:00:00:00) BPDU багц солилцдог:
+                    </p>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Configuration BPDU:</strong> Root Bridge-ээс доош уруудан цацагдаж сүлжээний бүтцийг хадгална.</div>
+                        <div>• <strong>TCN BPDU:</strong> Сүлжээнд өөрчлөлт гарвал дээшээ Root рүү дамжуулна.</div>
+                        <div>• Дотор нь Root ID, Cost, Sender BID, Port ID агуулагдана.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 06: Bridge ID & Root Election -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 06: ROOT BRIDGE СОНГУУЛЬ</span>
+                        <span class="text-tactical-amber">SLIDE 06</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Bridge ID (BID) ба Хамгийн Бага Утгын Дүрэм</h3>
+                    <p class="text-slate-300">
+                        Сүлжээн дэх <strong>ХАМГИЙН БАГА (Lowest) Bridge ID-тэй</strong> свич бүхний удирдагч Root Bridge болж ялна:
+                    </p>
+                    <div class="p-2 bg-black/70 border border-tactical-border rounded text-[11px] space-y-1 text-tactical-amber">
+                        <div>1. Эхлээд Priority: 0 - 61440 (Анхдагч: 32768)</div>
+                        <div>2. Тэнцвэл Base MAC: Үйлдвэрийн хамгийн бага MAC хаяг ялна.</div>
+                    </div>
+                    <p class="text-tactical-dimText text-[10px]">
+                        Жишээ: 32768.0001.44AA.1111 нь 32768.0002.55BB.2222-ийг ялж Root болно.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Slides 07 & 08: Path Cost & Port Roles -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 font-mono text-xs">
+                <!-- Slide 07: Path Cost -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 07: STP PATH COST (ЗАРДЛЫН ТООЦООЛОЛ)</span>
+                        <span class="text-tactical-neonGreen">SLIDE 07</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">IEEE Кабелийн Өртөг ба Зурвасын Өргөн</h3>
+                    <p class="text-slate-300">
+                        Зурвасын өргөн их байх тусам замын өртөг (Cost) нь бага байна. Свичүүд Root хүртэлх хамгийн бага нийлбэр өртгийг (Root Path Cost) сонгодог:
+                    </p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-[11px] pt-1">
+                        <div class="p-2 bg-black/60 border border-tactical-border rounded">
+                            <div class="text-slate-400">10 Mbps</div>
+                            <div class="text-tactical-amber font-bold text-sm">Cost 100</div>
+                        </div>
+                        <div class="p-2 bg-black/60 border border-tactical-border rounded">
+                            <div class="text-slate-400">100 Mbps (FE)</div>
+                            <div class="text-tactical-amber font-bold text-sm">Cost 19</div>
+                        </div>
+                        <div class="p-2 bg-black/60 border border-tactical-border rounded">
+                            <div class="text-slate-400">1 Gbps (GE)</div>
+                            <div class="text-tactical-neonGreen font-bold text-sm">Cost 4</div>
+                        </div>
+                        <div class="p-2 bg-black/60 border border-tactical-border rounded">
+                            <div class="text-slate-400">10 Gbps (10GE)</div>
+                            <div class="text-tactical-cyan font-bold text-sm">Cost 2</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 08: Port Roles -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 08: STP ПОРТЫН 3 ҮҮРЭГ</span>
+                        <span class="text-tactical-cyan">SLIDE 08</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Root Port (RP), Designated Port (DP) &amp; Alternate Port (AP)</h3>
+                    <div class="space-y-1.5 text-slate-300">
+                        <div>• <strong class="text-tactical-neonGreen">Root Port (RP):</strong> Non-Root свич бүр дээр ердөө 1 ширхэг байна. Root Bridge рүү хүрэх хамгийн бага өртөгтэй порт.</div>
+                        <div>• <strong class="text-tactical-cyan">Designated Port (DP):</strong> Сегмент бүрд 1 байна. Root Bridge-ийн БҮХ порт Designated (DP) байна. Трафик дамжуулна.</div>
+                        <div>• <strong class="text-tactical-amber">Alternate / Blocked Port (AP):</strong> Гогцоо үүсгэхгүйн тулд хаагдсан нөөц порт. Хэрэглэгчийн өгөгдлийг хаана, зөвхөн BPDU сонсоно.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: PORT STATES, TIMERS, TIE-BREAKERS & TCN (SLIDES 09 - 11) -->
+        <section id="mod-states-tcn" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 03: 5 ТӨЛӨВ, 50С СААТАЛ, 4 ТАЙ-БРЕЙКЕР БА TCN ӨӨРЧЛӨЛТ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 09 – 11]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 09: 5 States & 50s -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 09: СТАНДАРТ STP-ИЙН 5 ТӨЛӨВ</span>
+                        <span class="text-tactical-red">50 SECONDS</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">802.1D Шилжилтийн Саатал</h3>
+                    <p class="text-slate-300">
+                        Хуучны 802.1D STP нь кабель тасрахад нийт 50 секунд гацдаг дутагдалтай байв:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-slate-300 text-[11px]">
+                        <div>1. <strong>Blocking (20s):</strong> Max Age таймер. Зөвхөн BPDU сонсоно.</div>
+                        <div>2. <strong>Listening (15s):</strong> Forward Delay. Топологийн шийдвэр хүлээнэ.</div>
+                        <div>3. <strong>Learning (15s):</strong> Forward Delay. MAC хаяг хүснэгтэд сурна.</div>
+                        <div class="text-tactical-neonGreen font-bold">4. <strong>Forwarding:</strong> Нийт 50 сек дараа дата дамжуулна!</div>
+                        <div class="text-slate-500">5. <strong>Disabled:</strong> Админ гараар унтраасан порт.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 10: 4 Tie Breakers -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 10: ПОРТЫН 4 ШАЛГУУР</span>
+                        <span class="text-tactical-cyan">TIE-BREAKERS</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Сонголтын 4 Шатлалт Шаталсан Дүрэм</h3>
+                    <p class="text-slate-300">
+                        Хоёр свич хооронд параллель 2 кабель татсан үед дараах дарааллаар аль нэгийг нь хаадаг:
+                    </p>
+                    <div class="p-2.5 bg-black/70 border border-tactical-border rounded space-y-1 text-tactical-cyan text-[11px]">
+                        <div>1. <strong>Lowest Root Bridge ID:</strong> Хамгийн бага Root ID-г зарласан зам.</div>
+                        <div>2. <strong>Lowest Root Path Cost:</strong> Root хүртэлх нийлбэр өртөг.</div>
+                        <div>3. <strong>Lowest Sender BID:</strong> Хөрш свичийн Bridge ID.</div>
+                        <div>4. <strong>Lowest Sender Port ID:</strong> Хөрш свичийн багц илгээж буй порт (Жишээ нь: Gi0/1 нь Gi0/2-оо ялна).</div>
+                    </div>
+                </div>
+
+                <!-- Slide 11: TCN Process -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 11: TCN МЭДЭЭЛЭХ ПРОЦЕСС</span>
+                        <span class="text-tactical-neonGreen">TOPOLOGY CHANGE</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">CAM Aging 300с ➔ 15с Богиносгох</h3>
+                    <p class="text-slate-300">
+                        Шугам тасрах үед хуучин хүснэгтээрээ багц илгээж дата хаягдахаас сэргийлэх процесс:
+                    </p>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div>• Свич шугам унасныг мэдээд дээшээ Root рүү <strong>TCN (Topology Change Notification)</strong> илгээнэ.</div>
+                        <div>• Root Bridge хүлээн авч баталгаажуулаад сүлжээ даяар <strong>TC Flag</strong> бүхий BPDU цацна.</div>
+                        <div>• Бүх свичүүд CAM хүснэгтийнхээ Aging таймерыг 300 секундээс <strong>15 секунд болгон богиносгож</strong> хурдан шинэчилдэг.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: CST VS CISCO PVST+ LOAD BALANCING (SLIDES 12 - 15) -->
+        <section id="mod-cst-pvst" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-purple pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 04: CST ХЯЗГААРЛАЛТ, CISCO PVST+ БА EXTENDED SYSTEM ID</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 12 – 15]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 12: CST Limitations -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-red border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 12: COMMON SPANNING TREE (CST)</span>
+                        <span class="text-tactical-red">802.1D CST</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Сул Хэвтэх Кабелийн Асуудал</h3>
+                    <p class="text-slate-300">
+                        IEEE 802.1D стандартын CST нь бүх VLAN-д ганцхан мод ашигладаг:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-slate-300 text-[11px]">
+                        <div>• VLAN 10, VLAN 20 бүгд нэг Root Bridge дагана.</div>
+                        <div class="text-tactical-red">• Хаагдсан нөөц кабелиар ямар ч VLAN-ийн дата урсахгүй үрэгдэнэ.</div>
+                        <div>• Зарим VLAN-ийн хувьд дэндүү хол тойрч очих ашиггүй зам үүсдэг.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 13 & 14: PVST+ & Extended System ID -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 13-14: CISCO PVST+ &amp; EXTENDED ID</span>
+                        <span class="text-tactical-neonGreen">LOAD BALANCING</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">VLAN Бүрд Тусдаа Мод Ажиллуулах</h3>
+                    <p class="text-slate-300">
+                        Cisco <strong>PVST+ (Per-VLAN Spanning Tree Plus)</strong> технологи нь VLAN бүрд тусдаа STP ажиллуулан ачааллыг тэнцвэржүүлдэг:
+                    </p>
+                    <div class="p-2.5 bg-black/70 border border-tactical-border rounded space-y-1 text-tactical-cyan text-[11px]">
+                        <div>• 16-бит Priority = 4-бит Priority + 12-бит VLAN ID.</div>
+                        <div>• Priority утга заавал <strong>4096-ийн үржвэр</strong> байна.</div>
+                        <div>• Жишээ: VLAN 10 дээр Priority 32768 байвал нийлбэр нь <strong>32778</strong> болно.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 15: Cisco CLI PVST Config -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 md:col-span-2 lg:col-span-1">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 15: CISCO IOS ТОХИРГОО</span>
+                        <span class="text-tactical-amber">CLI CONFIG</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Root Primary ба Secondary Томилох</h3>
+                    <div class="p-2.5 bg-black/70 border border-tactical-border rounded space-y-1 text-tactical-neonGreen text-[11px]">
+                        <div class="text-slate-400">! Switch 1 дээр VLAN 10-ын Root болгох</div>
+                        <div>spanning-tree vlan 10 root primary</div>
+                        <div class="text-slate-400">! (Priority 24576 болно)</div>
+                        <div>spanning-tree vlan 20 root secondary</div>
+                        <div class="text-slate-400">! (Priority 28672 болно)</div>
+                        <div class="text-slate-400">! Switch 2 дээр эсрэгээр нь тохируулна</div>
+                        <div>spanning-tree vlan 20 root primary</div>
+                        <div>spanning-tree vlan 10 root secondary</div>
+                    </div>
+                    <p class="text-tactical-dimText text-[10px]">
+                        Үр дүнд нь VLAN 10 зүүн замаар, VLAN 20 баруун замаар ачааллаа 100% тэнцвэржүүлэн урсана.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: RAPID PVST+ & L2 SECURITY MECHANISMS (SLIDES 16 - 22) -->
+        <section id="mod-rapid-sec" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 05: RAPID PVST+ (802.1w) БА L2 ХАМГААЛАЛТЫН ТЕХНОЛОГИУД</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 16 – 22]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 16 & 17: RSTP 802.1w -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 16-17: RAPID PVST+
+                    </div>
+                    <div class="text-white font-bold">1-2 Секундын Сэргэлт</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• 50 сек таймерыг халж <strong>Proposal / Agreement</strong> шууд гар барилтыг нэвтрүүлсэн.</div>
+                        <div>• 3 Төлөв: <strong>Discarding, Learning, Forwarding</strong>.</div>
+                        <div>• Шинэ Порт: <strong>Alternate Port</strong> (RP унахад шууд асаж залгагдана), <strong>Backup Port</strong>.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 18: PortFast -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 18: PORTFAST
+                    </div>
+                    <div class="text-white font-bold">Access Портын Хурдасгуур</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• Төгсгөлийн PC холбогдох үед 30-50 секунд хүлээлгүй <strong>0 секундэд шууд Forwarding</strong> болно.</div>
+                        <div>• DHCP хаяг авах гацааг бүрэн арилгана.</div>
+                        <div>• PC асах бүрд TCN зарлагдахгүй.</div>
+                        <div class="text-tactical-amber">• Зөвхөн PC холбогдсон Access портод тавина!</div>
+                    </div>
+                </div>
+
+                <!-- Slide 19 & 20: BPDU Guard & Root Guard -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-red font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 19-20: BPDU &amp; ROOT GUARD
+                    </div>
+                    <div class="text-white font-bold">Сүлжээний Хамгаалалт</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• <strong>BPDU Guard:</strong> PortFast порт руу зөвшөөрөлгүй свичээс BPDU орж ирвэл портыг <strong>err-disabled</strong> болгож шууд унтраана.</div>
+                        <div>• <strong>Root Guard:</strong> Core свичээс өөр хуурамч свич Root болохоор давуу BPDU илгээвэл портыг <strong>root-inconsistent</strong> болгон түгжинэ.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 21 & 22: Loop Guard, UDLD & MSTP -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-purple font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 21-22: LOOP GUARD &amp; MSTP
+                    </div>
+                    <div class="text-white font-bold">Оптик ба Дата Төв</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• <strong>Loop Guard &amp; UDLD:</strong> Шилэн кабелийн зөвхөн Rx утас тасрахад үүсэх нууцлаг гогцооноос хамгаална.</div>
+                        <div>• <strong>MSTP (IEEE 802.1s):</strong> Хэдэн зуун VLAN-ийг 2-3 ширхэг Instance болгон бүлэглэж, свич CPU ачааллыг 95% хэмнэнэ.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 6: BEST PRACTICES, TROUBLESHOOTING & LAB (SLIDES 23 - 25) -->
+        <section id="mod-best-lab" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-borderBright pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 06: ШИЛДЭГ ТУРШЛАГА, ОНОШИЛГООНЫ ТУШААЛУУД БА ЛАБОРАТОРИ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 23 – 25]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 23: Best Practices -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 23: ШИЛДЭГ ТУРШЛАГА</span>
+                        <span class="text-tactical-neonGreen">STANDARDS</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Байгууллагын Түвшний Төлөвлөлт</h3>
+                    <ul class="space-y-1.5 text-slate-300">
+                        <li>• <strong>Root-ийг гараар томил:</strong> Core свичүүд дээр Priority 4096, 8192 гэж хатуу зааж дурын свич удирдагч болохоос сэргийл.</li>
+                        <li>• <strong>Rapid-PVST ашигла:</strong> 50 секундын хуучин STP-ийг бүх свич дээр халж 1 секундын Rapid горимд шилжүүл.</li>
+                        <li>• <strong>Access түвшинг хамгаал:</strong> Хэрэглэгчийн бүх портод PortFast + BPDU Guard зэрэг тавь.</li>
+                    </ul>
+                </div>
+
+                <!-- Slide 24: Troubleshooting CLI -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 24: АЛДАА ОНОШИЛГОО</span>
+                        <span class="text-tactical-amber">VERIFICATION</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Оношилгооны Гол Командууд</h3>
+                    <div class="p-2.5 bg-black/70 border border-tactical-border rounded space-y-1 text-tactical-amber text-[11px]">
+                        <div>Switch# show spanning-tree vlan 10</div>
+                        <div>Switch# show spanning-tree summary</div>
+                        <div>Switch# show spanning-tree detail</div>
+                    </div>
+                    <p class="text-slate-300 text-[11px]">
+                        Түгээмэл алдаа: Сүлжээнд дурын хуучин свич залгаж Root булаах, кабель нэг талт тасрах эсвэл Priority-г 4096-ийн үржвэрээр өгөөгүйгээс алдаа гарах.
+                    </p>
+                </div>
+
+                <!-- Slide 25: 3 Lab Tasks -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 25: ПРАКТИК ЛАБОРАТОРИ</span>
+                        <span class="text-tactical-cyan">3 ДААЛГАВАР</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Бие Даан Гүйцэтгэх Даалгавар</h3>
+                    <div class="space-y-2 text-slate-300 text-[11px]">
+                        <div>
+                            <strong>1. PVST+ Root томилох:</strong> 3 свич гурвалжин холбож Switch A-г VLAN 10-ын Root, Switch B-г VLAN 20-ын Root болгож ачаалал тэнцвэржүүлэх.
+                        </div>
+                        <div>
+                            <strong>2. Rapid-PVST шилжилт:</strong> Сүлжээг Rapid-PVST горимд шилжүүлэн үндсэн шугамыг салгаж 1 секундын сэргэлтийн хугацааг турших.
+                        </div>
+                        <div>
+                            <strong>3. PortFast &amp; BPDU Guard:</strong> Access портод хамгаалалт тавьж, зөвшөөрөлгүй свич залгаж err-disabled төлвийг шалгах.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 1: LIVE STP / PVST+ TRIANGLE TOPOLOGY SIMULATOR -->
+        <section id="stp-simulator" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ STP / PVST+ ГУРВАЛЖИН ТОПОЛОГИ СИМУЛЯТОР</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[LIVE TOPOLOGY ENGINE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-3">
+                    <div>
+                        <span class="text-tactical-neonGreen font-bold">&gt; SPANNING TREE TRIANGLE ELECTION &amp; CONVERGENCE</span>
+                        <p class="text-[11px] text-slate-400">Свичүүдийн Priority-г өөрчилж Root Bridge сонгогдох, портууд (RP, DP, BLK) болон шугам тасрах үеийн 50 сек vs 1 сек шилжилтийг бодитоор туршина уу.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400">ГОРИМ:</span>
+                        <select id="sim-stp-mode" onchange="updateStpSimulation()" class="bg-black border border-tactical-border text-tactical-neonGreen px-2 py-1 rounded outline-none font-bold">
+                            <option value="rapid">Rapid-PVST+ (802.1w: 1 сек)</option>
+                            <option value="classic">Classic STP (802.1D: 50 сек)</option>
+                        </select>
+                        <select id="sim-active-vlan" onchange="changeSimVlan()" class="bg-black border border-tactical-border text-tactical-cyan px-2 py-1 rounded outline-none font-bold">
+                            <option value="10">VLAN 10</option>
+                            <option value="20">VLAN 20</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Simulation Interactive Area -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Controls Column -->
+                    <div class="space-y-4">
+                        <div class="p-3.5 bg-tactical-cardAlt border border-tactical-border rounded space-y-3">
+                            <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                                СВИЧҮҮДИЙН PRIORITY ТОХИРУУЛАХ
+                            </div>
+
+                            <div>
+                                <label class="text-slate-300 block mb-1">Switch A (MAC: 0001.44AA.1111):</label>
+                                <select id="sw-a-prio" onchange="updateStpSimulation()" class="w-full bg-black border border-tactical-border text-tactical-neonGreen p-1.5 rounded outline-none font-bold">
+                                    <option value="4096">4096 (Primary Root)</option>
+                                    <option value="8192">8192</option>
+                                    <option value="24576">24576</option>
+                                    <option value="28672">28672 (Secondary)</option>
+                                    <option value="32768" selected>32768 (Default)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="text-slate-300 block mb-1">Switch B (MAC: 0002.55BB.2222):</label>
+                                <select id="sw-b-prio" onchange="updateStpSimulation()" class="w-full bg-black border border-tactical-border text-tactical-cyan p-1.5 rounded outline-none font-bold">
+                                    <option value="4096">4096 (Primary Root)</option>
+                                    <option value="8192">8192</option>
+                                    <option value="24576">24576</option>
+                                    <option value="28672">28672 (Secondary)</option>
+                                    <option value="32768" selected>32768 (Default)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="text-slate-300 block mb-1">Switch C (MAC: 0003.66CC.3333):</label>
+                                <select id="sw-c-prio" onchange="updateStpSimulation()" class="w-full bg-black border border-tactical-border text-tactical-amber p-1.5 rounded outline-none font-bold">
+                                    <option value="4096">4096 (Primary Root)</option>
+                                    <option value="8192">8192</option>
+                                    <option value="24576">24576</option>
+                                    <option value="28672">28672 (Secondary)</option>
+                                    <option value="32768" selected>32768 (Default)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="space-y-2">
+                            <button id="btn-cut-link" onclick="toggleCableCut()" class="w-full py-2.5 bg-tactical-red text-white font-bold rounded hover:bg-red-600 transition shadow-lg">
+                                ✂ ҮНДСЭН ШУГАМЫГ ТАСЛАХ (SEVER LINK)
+                            </button>
+                            <button onclick="resetStpSimulation()" class="w-full py-2 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-slate-300 rounded transition">
+                                Reset Simulation
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Visual SVG Topology -->
+                    <div class="lg:col-span-2 p-4 bg-tactical-cardAlt border border-tactical-border rounded flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-xs mb-2">
+                            <span class="text-tactical-neonGreen font-bold" id="sim-topology-header">ROOT BRIDGE: SWITCH A [VLAN 10]</span>
+                            <span id="convergence-timer" class="text-tactical-amber font-bold">CONVERGED (0s)</span>
+                        </div>
+
+                        <!-- SVG Canvas -->
+                        <div class="relative w-full h-[280px] bg-black/80 rounded border border-tactical-border/60 overflow-hidden flex items-center justify-center">
+                            <svg viewBox="0 0 600 280" class="w-full h-full">
+                                <!-- Links -->
+                                <!-- Link A-B -->
+                                <line id="link-ab" x1="300" y1="50" x2="150" y2="210" stroke="#00ff66" stroke-width="4" class="flow-link" />
+                                <!-- Link A-C -->
+                                <line id="link-ac" x1="300" y1="50" x2="450" y2="210" stroke="#00ff66" stroke-width="4" class="flow-link" />
+                                <!-- Link B-C -->
+                                <line id="link-bc" x1="150" y1="210" x2="450" y2="210" stroke="#ffb700" stroke-width="3" stroke-dasharray="4 4" />
+
+                                <!-- Port Markers -->
+                                <!-- Switch A Ports -->
+                                <circle id="port-a-left" cx="280" cy="70" r="6" fill="#00ff66" />
+                                <text id="txt-port-a-left" x="255" y="65" fill="#00ff66" font-size="10" font-family="monospace">DP</text>
+
+                                <circle id="port-a-right" cx="320" cy="70" r="6" fill="#00ff66" />
+                                <text id="txt-port-a-right" x="330" y="65" fill="#00ff66" font-size="10" font-family="monospace">DP</text>
+
+                                <!-- Switch B Ports -->
+                                <circle id="port-b-up" cx="170" cy="190" r="6" fill="#00ff66" />
+                                <text id="txt-port-b-up" x="145" y="185" fill="#00ff66" font-size="10" font-family="monospace">RP</text>
+
+                                <circle id="port-b-right" cx="180" cy="210" r="6" fill="#00ff66" />
+                                <text id="txt-port-b-right" x="185" y="230" fill="#00ff66" font-size="10" font-family="monospace">DP</text>
+
+                                <!-- Switch C Ports -->
+                                <circle id="port-c-up" cx="430" cy="190" r="6" fill="#00ff66" />
+                                <text id="txt-port-c-up" x="440" y="185" fill="#00ff66" font-size="10" font-family="monospace">RP</text>
+
+                                <circle id="port-c-left" cx="420" cy="210" r="6" fill="#ffb700" />
+                                <text id="txt-port-c-left" x="390" y="230" fill="#ffb700" font-size="10" font-family="monospace">AP (BLK)</text>
+
+                                <!-- Nodes -->
+                                <!-- Node A -->
+                                <g transform="translate(260, 20)">
+                                    <rect width="80" height="40" rx="4" fill="#07190d" stroke="#00ff66" stroke-width="2" id="node-a-rect" />
+                                    <text x="40" y="20" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">SWITCH A</text>
+                                    <text x="40" y="32" fill="#00ff66" font-size="8" text-anchor="middle" font-family="monospace" id="node-a-badge">👑 ROOT</text>
+                                </g>
+
+                                <!-- Node B -->
+                                <g transform="translate(100, 190)">
+                                    <rect width="80" height="40" rx="4" fill="#07190d" stroke="#00e5ff" stroke-width="2" id="node-b-rect" />
+                                    <text x="40" y="20" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">SWITCH B</text>
+                                    <text x="40" y="32" fill="#00e5ff" font-size="8" text-anchor="middle" font-family="monospace" id="node-b-badge">NON-ROOT</text>
+                                </g>
+
+                                <!-- Node C -->
+                                <g transform="translate(420, 190)">
+                                    <rect width="80" height="40" rx="4" fill="#07190d" stroke="#ffb700" stroke-width="2" id="node-c-rect" />
+                                    <text x="40" y="20" fill="#ffffff" font-size="11" font-weight="bold" text-anchor="middle" font-family="monospace">SWITCH C</text>
+                                    <text x="40" y="32" fill="#ffb700" font-size="8" text-anchor="middle" font-family="monospace" id="node-c-badge">NON-ROOT</text>
+                                </g>
+                            </svg>
+                        </div>
+
+                        <!-- Live Status Log -->
+                        <div id="sim-status-log" class="mt-3 p-2.5 bg-black/90 border border-tactical-border rounded text-[11px] text-tactical-neonGreen leading-relaxed whitespace-pre-line">
+                            &gt; Spanning Tree Topology хэвийн ажиллаж байна. Switch A нь хамгийн бага BID-ээр Root Bridge боллоо. Switch C-ийн Gi0/2 порт гогцооноос хамгаалж Blocked (AP) төлөвт байна.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 2: BRIDGE ID & EXTENDED SYSTEM ID BIT DECONSTRUCTOR -->
+        <section id="bid-deconstructor" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ BRIDGE ID (BID) &amp; EXTENDED SYSTEM ID ЗАДЛАГЧ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[64-BIT HARDWARE DECONSTRUCTOR]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="text-slate-400">
+                    // Cisco PVST+ архитектурт 8 байт (64-бит) урттай Bridge ID-г хэрхэн 4-бит Priority, 12-бит VLAN ID болон 48-бит MAC болгон хуваадгийг туршина уу.
+                </div>
+
+                <!-- Input Controls -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-slate-400 mb-1">Тохируулах Priority (4096-ийн үржвэр):</label>
+                        <select id="bid-input-prio" onchange="updateBidDeconstructor()" class="w-full bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-tactical-neonGreen font-bold text-sm outline-none">
+                            <option value="0">0 (Хамгийн өндөр давуу эрх)</option>
+                            <option value="4096">4096</option>
+                            <option value="8192">8192</option>
+                            <option value="12288">12288</option>
+                            <option value="16384">16384</option>
+                            <option value="20480">20480</option>
+                            <option value="24576">24576 (Root Primary)</option>
+                            <option value="28672">28672 (Root Secondary)</option>
+                            <option value="32768" selected>32768 (Default Priority)</option>
+                            <option value="61440">61440 (Хамгийн бага эрх)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-slate-400 mb-1">Extended System ID (VLAN ID 1-4094):</label>
+                        <input type="number" id="bid-input-vlan" value="10" min="1" max="4094" oninput="updateBidDeconstructor()" class="w-full bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-tactical-cyan font-bold text-sm outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-slate-400 mb-1">Свичийн Base MAC хаяг:</label>
+                        <input type="text" id="bid-input-mac" value="0001.44AA.1111" oninput="updateBidDeconstructor()" class="w-full bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-tactical-amber font-bold text-sm outline-none">
+                    </div>
+                </div>
+
+                <!-- 64-bit Structure Graphical Display -->
+                <div class="p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-4">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        8-BYTE (64-BIT) BRIDGE IDENTIFIER (BID) ЗАДАРГАА
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <div class="flex items-center min-w-[700px] text-center text-[11px] font-bold">
+                            <!-- 4-bit Priority -->
+                            <div class="p-3 bg-black/70 border border-tactical-neonGreen flex-1 text-tactical-neonGreen">
+                                <div class="text-white">4-bit Priority</div>
+                                <div class="text-[9px] text-slate-400 font-normal">Bit 0 - 3 (Steps of 4096)</div>
+                                <div id="disp-prio-bin" class="text-xs text-tactical-neonGreen mt-1 font-mono">1000</div>
+                            </div>
+                            <!-- 12-bit Extended System ID -->
+                            <div class="p-3 bg-black/70 border border-tactical-cyan flex-1 text-tactical-cyan">
+                                <div class="text-white">12-bit Extended System ID</div>
+                                <div class="text-[9px] text-slate-400 font-normal">VLAN ID (0 - 4095)</div>
+                                <div id="disp-vlan-bin" class="text-xs text-tactical-cyan mt-1 font-mono">000000001010</div>
+                            </div>
+                            <!-- 48-bit MAC -->
+                            <div class="p-3 bg-black/70 border border-tactical-amber flex-[2] text-tactical-amber">
+                                <div class="text-white">6-Byte (48-bit) Switch Base MAC</div>
+                                <div class="text-[9px] text-slate-400 font-normal">Unique Hardware Address</div>
+                                <div id="disp-mac-val" class="text-xs text-tactical-amber mt-1 font-mono">0001.44AA.1111</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Computed Output Values -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-center">
+                        <div class="p-3 bg-black/80 border border-tactical-border rounded">
+                            <div class="text-slate-400 text-[10px]">БОДИТ НИЙЛБЭР PRIORITY</div>
+                            <div id="disp-calc-prio" class="text-tactical-neonGreen font-bold text-lg mt-0.5">32778</div>
+                            <div class="text-slate-500 text-[10px]">32768 + 10 (VLAN)</div>
+                        </div>
+
+                        <div class="p-3 bg-black/80 border border-tactical-border rounded">
+                            <div class="text-slate-400 text-[10px]">16-BIT PRIORITY БҮХЭЛ ТОО</div>
+                            <div id="disp-calc-hex" class="text-tactical-cyan font-bold text-lg mt-0.5">0x800A</div>
+                            <div class="text-slate-500 text-[10px]">Hex Representation</div>
+                        </div>
+
+                        <div class="p-3 bg-black/80 border border-tactical-border rounded">
+                            <div class="text-slate-400 text-[10px]">БҮРЭН BRIDGE ID (BID)</div>
+                            <div id="disp-full-bid" class="text-tactical-amber font-bold text-sm mt-1.5 truncate">32778.0001.44AA.1111</div>
+                            <div class="text-slate-500 text-[10px]">Сонгуульд оролцох хаяг</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COMMAND TERMINAL / CISCO IOS STP DEFENSE TERMINAL -->
+        <section id="cli-terminal" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ШУУРХАЙ CISCO CATALYST STP ДЕФЕНС ТЕРМИНАЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[STP COMMAND SIMULATOR]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-mono text-slate-400 gap-2">
+                    <div>TACTICAL DISTRIBUTION CORE [SW-DIST-01] // IOS-XE PVST+</div>
+                    <div class="text-tactical-neonGreen">STATUS: PRIVILEGED EXEC MODE (#)</div>
+                </div>
+
+                <!-- Hotkeys -->
+                <div class="flex flex-wrap gap-2 text-xs font-mono">
+                    <button onclick="executeTerminal('show spanning-tree vlan 10')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show spanning-tree vlan 10</button>
+                    <button onclick="executeTerminal('show spanning-tree summary')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-cyan">show spanning-tree summary</button>
+                    <button onclick="executeTerminal('show spanning-tree root')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-amber">show spanning-tree root</button>
+                    <button onclick="executeTerminal('show interfaces status')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show interfaces status</button>
+                    <button onclick="executeTerminal('spanning-tree vlan 10 root primary')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-purple">conf: root primary</button>
+                    <button onclick="executeTerminal('clear')" class="px-2.5 py-1 bg-tactical-red/20 text-tactical-red border border-tactical-red/50 hover:bg-tactical-red hover:text-white rounded ml-auto">Clear</button>
+                </div>
+
+                <!-- Screen -->
+                <div class="bg-black/95 border border-tactical-borderBright/40 rounded-lg p-4 font-mono text-xs md:text-sm text-tactical-neonGreen h-72 overflow-y-auto space-y-2" id="tactical-terminal-screen">
+                    <div class="text-slate-400">// TACTICAL CISCO ENTERPRISE CORE SWITCH [SW-DIST-01]</div>
+                    <div class="text-slate-400">// Тусламж авах бол дээрх товчнууд дээр дарах эсвэл 'help' гэж бичнэ үү.</div>
+                    <div class="text-tactical-amber">SW-DIST-01# _</div>
+                </div>
+
+                <!-- Input Form -->
+                <form id="terminal-cli-form" onsubmit="handleTerminalSubmit(event)" class="flex gap-2">
+                    <span class="self-center font-mono text-xs text-tactical-neonGreen hidden sm:inline">SW-DIST-01#</span>
+                    <input type="text" id="cli-user-input" placeholder="Команд бичнэ үү (ж: show spanning-tree vlan 10, show spanning-tree summary)..." class="flex-1 bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-xs md:text-sm font-mono text-tactical-neonGreen outline-none">
+                    <button type="submit" class="px-4 py-2 bg-tactical-neonGreen text-black font-mono font-bold text-xs rounded hover:bg-tactical-radarGreen transition">RUN</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- SECTION: TACTICAL COMBAT EVALUATION & MISSION DRILLS -->
+        <section id="drills" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">БАЙЛДААНЫ ДААЛГАВАР: STP &amp; PVST+ 5 ШАЛГАЛТ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ОНОО &amp; ЦЭРГИЙН ЗЭРЭГЛЭЛ]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6">
+                <div class="flex justify-between items-center text-xs font-mono text-tactical-amber border-b border-tactical-border pb-2">
+                    <span>КИБЕР ЦЭРГИЙН SPANNING TREE ШАЛГАЛТ</span>
+                    <span id="drill-score-status" class="text-tactical-neonGreen font-bold">ОНОО: 0 / 5 | ЗЭРЭГ: CADET</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="quiz-deck">
+                    <!-- Q1 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 01 (L2 ГОГЦОО)</div>
+                        <p class="text-xs text-slate-200">Layer 2 свичүүд хооронд нөөц кабель холбоход яагаад заавал STP протокол шаардлагатай вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(1, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Ethernet фрэймд TTL байхгүй тул Broadcast Storm үүсэхээс хамгаалах</button>
+                            <button onclick="answerDrill(1, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Кабелийн урт 100 метрээс хэтрэхэд дохиог өсгөх</button>
+                            <button onclick="answerDrill(1, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Бүх хэрэглэгчийн нууц үгийг автоматаар шифрлэх</button>
+                        </div>
+                        <div id="q1-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 02 (ROOT СОНГУУЛЬ)</div>
+                        <p class="text-xs text-slate-200">Бүх свичүүдийн STP Priority утга үйлдвэрийн 32768 тэнцүү байвал аль свич Root Bridge болох вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(2, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Хамгийн бага MAC хаягтай свич</button>
+                            <button onclick="answerDrill(2, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Хамгийн их портын тоотой свич</button>
+                            <button onclick="answerDrill(2, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Хамгийн сүүлд асаасан свич</button>
+                        </div>
+                        <div id="q2-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 03 (PVST+ EXTENDED ID)</div>
+                        <p class="text-xs text-slate-200">VLAN 20 дээр свич Priority-г 24576 гэж заавал уг свичийн VLAN 20 дээрх бодит STP Priority хэд болох вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(3, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) 24576</button>
+                            <button onclick="answerDrill(3, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) 24596 (24576 + 20)</button>
+                            <button onclick="answerDrill(3, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) 32788</button>
+                        </div>
+                        <div id="q3-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q4 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 04 (BPDU GUARD)</div>
+                        <p class="text-xs text-slate-200">PortFast идэвхжүүлсэн Access портод BPDU Guard тохируулахын ач холбогдол юу вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(4, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Зөвшөөрөлгүй свич залгаж BPDU илгээвэл портыг шууд err-disabled болгож унтраах</button>
+                            <button onclick="answerDrill(4, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Портын хурдыг 10Gbps болгож өсгөх</button>
+                            <button onclick="answerDrill(4, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Утасгүй Wi-Fi сүлжээ цацах</button>
+                        </div>
+                        <div id="q4-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q5 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2 md:col-span-2 lg:col-span-1">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 05 (RAPID 802.1W)</div>
+                        <p class="text-xs text-slate-200">RSTP (802.1w) нь 802.1D STP-ийн 50 секундын саатлыг хэрхэн 1-2 секунд болгон богиносгосон бэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(5, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Урт таймеруудыг халж Proposal/Agreement шууд хоёр талт гар барилтаар</button>
+                            <button onclick="answerDrill(5, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Бүх нөөц портуудыг бүрмөсөн салгаж унтрааснаар</button>
+                            <button onclick="answerDrill(5, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Зөвхөн шилэн кабель дээр ажилладаг болгосноор</button>
+                        </div>
+                        <div id="q5-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER HUD -->
+    <footer class="mt-16 border-t border-tactical-border bg-tactical-panel py-6 px-4 text-xs font-mono text-center text-slate-400">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-tactical-dimText">
+                // КИБЕР ТАКТИК СҮЛЖЭЭНИЙ СУРГАЛТЫН ТӨВ // ЛЕКЦ: SPANNING TREE PROTOCOL (STP) БА PVST+ (25 СЛАЙД)
+            </div>
+            <div class="flex items-center space-x-4">
+                <span>IEEE 802.1D / 802.1w &amp; CISCO PVST+ CERTIFIED</span>
+                <span class="text-tactical-neonGreen">● SYSTEM DEFENSE ACTIVE</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- INTERACTIVE ENGINE JAVASCRIPT -->
+    <script>
+        // AUDIO SYNTHESIZER
+        let audioEnabled = true;
+        let audioCtx = null;
+
+        function playBeep(freq = 880, type = 'sine', duration = 0.08) {
+            if (!audioEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function toggleAudioFx() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audio-btn');
+            if (audioEnabled) {
+                btn.innerText = 'AUDIO: ON';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-neonGreen transition';
+                playBeep(920);
+            } else {
+                btn.innerText = 'AUDIO: OFF';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-red transition';
+            }
+        }
+
+        // TACTICAL REAL-TIME CLOCK
+        function updateMilitaryClock() {
+            const now = new Date();
+            const year = now.getUTCFullYear();
+            const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(now.getUTCDate()).padStart(2, '0');
+            const h = String(now.getUTCHours()).padStart(2, '0');
+            const m = String(now.getUTCMinutes()).padStart(2, '0');
+            const s = String(now.getUTCSeconds()).padStart(2, '0');
+            const el = document.getElementById('tactical-clock');
+            if (el) {
+                el.innerText = `${year}-${month}-${day} ${h}:${m}:${s} ZULU`;
+            }
+        }
+        setInterval(updateMilitaryClock, 1000);
+        updateMilitaryClock();
+
+        // 64-BIT BRIDGE ID (BID) DECONSTRUCTOR
+        function updateBidDeconstructor() {
+            playBeep(750, 'sine', 0.04);
+            const prioVal = parseInt(document.getElementById('bid-input-prio').value) || 32768;
+            const vlanVal = parseInt(document.getElementById('bid-input-vlan').value) || 1;
+            const macVal = document.getElementById('bid-input-mac').value.trim() || '0001.44AA.1111';
+
+            const clampedVlan = Math.min(Math.max(vlanVal, 1), 4094);
+
+            // 4-bit Priority step (prio / 4096)
+            const prioStep = Math.floor(prioVal / 4096);
+            const prioBin = prioStep.toString(2).padStart(4, '0');
+            const vlanBin = clampedVlan.toString(2).padStart(12, '0');
+
+            document.getElementById('disp-prio-bin').innerText = prioBin;
+            document.getElementById('disp-vlan-bin').innerText = vlanBin;
+            document.getElementById('disp-mac-val').innerText = macVal;
+
+            const computedPrio = prioVal + clampedVlan;
+            document.getElementById('disp-calc-prio').innerText = computedPrio;
+
+            const hexCombined = computedPrio.toString(16).toUpperCase().padStart(4, '0');
+            document.getElementById('disp-calc-hex').innerText = `0x${hexCombined}`;
+
+            document.getElementById('disp-full-bid').innerText = `${computedPrio}.${macVal}`;
+        }
+        updateBidDeconstructor();
+
+        // LIVE STP / PVST+ TOPOLOGY SIMULATION
+        let cableCut = false;
+        let convergenceInterval = null;
+
+        const switchData = {
+            'A': { mac: '0001.44AA.1111', basePrio: 32768 },
+            'B': { mac: '0002.55BB.2222', basePrio: 32768 },
+            'C': { mac: '0003.66CC.3333', basePrio: 32768 }
+        };
+
+        function changeSimVlan() {
+            const vlan = document.getElementById('sim-active-vlan').value;
+            if (vlan === '20') {
+                document.getElementById('sw-a-prio').value = '28672';
+                document.getElementById('sw-b-prio').value = '4096';
+                document.getElementById('sw-c-prio').value = '32768';
+            } else {
+                document.getElementById('sw-a-prio').value = '4096';
+                document.getElementById('sw-b-prio').value = '28672';
+                document.getElementById('sw-c-prio').value = '32768';
+            }
+            updateStpSimulation();
+        }
+
+        function updateStpSimulation() {
+            playBeep(880, 'triangle', 0.06);
+            const prioA = parseInt(document.getElementById('sw-a-prio').value);
+            const prioB = parseInt(document.getElementById('sw-b-prio').value);
+            const prioC = parseInt(document.getElementById('sw-c-prio').value);
+            const activeVlan = parseInt(document.getElementById('sim-active-vlan').value);
+
+            const bidA = (prioA + activeVlan) * 1000000 + 1;
+            const bidB = (prioB + activeVlan) * 1000000 + 2;
+            const bidC = (prioC + activeVlan) * 1000000 + 3;
+
+            let root = 'A';
+            if (bidB < bidA && bidB < bidC) root = 'B';
+            else if (bidC < bidA && bidC < bidB) root = 'C';
+
+            // Reset Badges
+            document.getElementById('node-a-badge').innerText = root === 'A' ? '👑 ROOT' : 'NON-ROOT';
+            document.getElementById('node-b-badge').innerText = root === 'B' ? '👑 ROOT' : 'NON-ROOT';
+            document.getElementById('node-c-badge').innerText = root === 'C' ? '👑 ROOT' : 'NON-ROOT';
+
+            document.getElementById('node-a-rect').setAttribute('stroke', root === 'A' ? '#00ff66' : '#5d8a68');
+            document.getElementById('node-b-rect').setAttribute('stroke', root === 'B' ? '#00ff66' : '#5d8a68');
+            document.getElementById('node-c-rect').setAttribute('stroke', root === 'C' ? '#00ff66' : '#5d8a68');
+
+            document.getElementById('sim-topology-header').innerText = `ROOT BRIDGE: SWITCH ${root} [VLAN ${activeVlan}]`;
+
+            // Normal state links
+            const linkAB = document.getElementById('link-ab');
+            const linkAC = document.getElementById('link-ac');
+            const linkBC = document.getElementById('link-bc');
+
+            const portCLeft = document.getElementById('port-c-left');
+            const txtCLeft = document.getElementById('txt-port-c-left');
+
+            if (!cableCut) {
+                linkAB.setAttribute('stroke', '#00ff66');
+                linkAB.setAttribute('stroke-dasharray', '6 4');
+                linkAC.setAttribute('stroke', '#00ff66');
+                linkAC.setAttribute('stroke-dasharray', '6 4');
+
+                // Blocked link between B and C (or depends on Root)
+                if (root === 'A') {
+                    linkBC.setAttribute('stroke', '#ffb700');
+                    linkBC.setAttribute('stroke-dasharray', '4 4');
+                    portCLeft.setAttribute('fill', '#ffb700');
+                    txtCLeft.setAttribute('fill', '#ffb700');
+                    txtCLeft.textContent = 'AP (BLK)';
+                } else if (root === 'B') {
+                    linkAC.setAttribute('stroke', '#ffb700');
+                    linkAC.setAttribute('stroke-dasharray', '4 4');
+                    linkBC.setAttribute('stroke', '#00ff66');
+                    linkBC.setAttribute('stroke-dasharray', '6 4');
+                    portCLeft.setAttribute('fill', '#00ff66');
+                    txtCLeft.setAttribute('fill', '#00ff66');
+                    txtCLeft.textContent = 'RP';
+                }
+
+                document.getElementById('sim-status-log').textContent = `> [TOPOLOGY STABLE] Root Bridge нь Switch ${root} (Priority: ${prioA + activeVlan}).
+> PVST+ ачаалал тэнцвэржүүлэлт идэвхтэй. Гогцоо үүсэхээс сэргийлж нөөц зам амжилттай Blocked төлөвт орлоо.`;
+            } else {
+                handleCableCutDisplay(root);
+            }
+        }
+
+        function toggleCableCut() {
+            cableCut = !cableCut;
+            const btn = document.getElementById('btn-cut-link');
+            const mode = document.getElementById('sim-stp-mode').value;
+
+            if (cableCut) {
+                playBeep(320, 'sawtooth', 0.25);
+                btn.innerText = '🔄 ШУГАМЫГ БУЦААЖ ЗАЛГАХ (RESTORE LINK)';
+                btn.className = 'w-full py-2.5 bg-tactical-neonGreen text-black font-bold rounded hover:bg-tactical-radarGreen transition shadow-lg';
+
+                const timerEl = document.getElementById('convergence-timer');
+                let seconds = mode === 'rapid' ? 1 : 50;
+
+                timerEl.innerText = `FAILOVER IN PROGRESS (${seconds}s)`;
+                timerEl.className = 'text-tactical-red font-bold animate-pulse';
+
+                if (convergenceInterval) clearInterval(convergenceInterval);
+
+                convergenceInterval = setInterval(() => {
+                    seconds--;
+                    if (seconds > 0) {
+                        timerEl.innerText = `FAILOVER (${seconds}s remaining)`;
+                    } else {
+                        clearInterval(convergenceInterval);
+                        timerEl.innerText = mode === 'rapid' ? 'RSTP CONVERGED (1s)' : 'STP CONVERGED (50s)';
+                        timerEl.className = 'text-tactical-neonGreen font-bold';
+                        playBeep(1200, 'sine', 0.15);
+                    }
+                }, mode === 'rapid' ? 1000 : 200);
+
+            } else {
+                playBeep(700, 'sine', 0.1);
+                btn.innerText = '✂ ҮНДСЭН ШУГАМЫГ ТАСЛАХ (SEVER LINK)';
+                btn.className = 'w-full py-2.5 bg-tactical-red text-white font-bold rounded hover:bg-red-600 transition shadow-lg';
+                document.getElementById('convergence-timer').innerText = 'CONVERGED (0s)';
+                document.getElementById('convergence-timer').className = 'text-tactical-amber font-bold';
+                if (convergenceInterval) clearInterval(convergenceInterval);
+            }
+            updateStpSimulation();
+        }
+
+        function handleCableCutDisplay(root) {
+            const linkAC = document.getElementById('link-ac');
+            const linkBC = document.getElementById('link-bc');
+            const portCLeft = document.getElementById('port-c-left');
+            const txtCLeft = document.getElementById('txt-port-c-left');
+
+            linkAC.setAttribute('stroke', '#ff3344');
+            linkAC.setAttribute('stroke-dasharray', '2 4');
+
+            linkBC.setAttribute('stroke', '#00ff66');
+            linkBC.setAttribute('stroke-dasharray', '6 4');
+
+            portCLeft.setAttribute('fill', '#00ff66');
+            txtCLeft.setAttribute('fill', '#00ff66');
+            txtCLeft.textContent = 'RP (FWD)';
+
+            document.getElementById('sim-status-log').textContent = `[⚠️ ALERT: FIBER CABLE SEVERED]
+1. Switch A болон Switch C хоорондын үндсэн кабель тасарлаа!
+2. Түгжигдсэн байсан Switch C-ийн нөөц порт (AP) нь шууд Forwarding (RP) төлөвт шилжиж сүлжээний тасралтгүй ажиллагааг сэргээв.
+3. Rapid-PVST+ (802.1w) ашигласан үед энэхүү сэргэлт ердөө 1 секундын дотор Proposals/Agreements-аар явагддаг!`;
+        }
+
+        function resetStpSimulation() {
+            cableCut = false;
+            if (convergenceInterval) clearInterval(convergenceInterval);
+            document.getElementById('btn-cut-link').innerText = '✂ ҮНДСЭН ШУГАМЫГ ТАСЛАХ (SEVER LINK)';
+            document.getElementById('btn-cut-link').className = 'w-full py-2.5 bg-tactical-red text-white font-bold rounded hover:bg-red-600 transition shadow-lg';
+            document.getElementById('convergence-timer').innerText = 'CONVERGED (0s)';
+            document.getElementById('convergence-timer').className = 'text-tactical-amber font-bold';
+            document.getElementById('sw-a-prio').value = '32768';
+            document.getElementById('sw-b-prio').value = '32768';
+            document.getElementById('sw-c-prio').value = '32768';
+            document.getElementById('sim-active-vlan').value = '10';
+            updateStpSimulation();
+        }
+
+        // TACTICAL CISCO IOS STP TERMINAL EMULATOR
+        const terminalScreen = document.getElementById('tactical-terminal-screen');
+        const cliInput = document.getElementById('cli-user-input');
+
+        const cliCmdResponses = {
+            'show spanning-tree vlan 10': `VLAN0010
+  Spanning tree enabled protocol rstp
+  Root ID    Priority    24586
+             Address     0001.44AA.1111
+             This bridge is the root
+             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec
+
+  Bridge ID  Priority    24586  (priority 24576 sys-id-ext 10)
+             Address     0001.44AA.1111
+             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec
+             Aging Time  300 sec
+
+Interface           Role Sts Cost      Prio.Nbr Type
+------------------- ---- --- --------- -------- --------------------------------
+Gi0/1               Desg FWD 4         128.1    P2p 
+Gi0/2               Desg FWD 4         128.2    P2p 
+Fa0/1               Desg FWD 19        128.3    P2p Edge`,
+
+            'show spanning-tree summary': `Switch is in rapid-pvst mode
+Root bridge for: VLAN0010, VLAN0030
+Extended system ID           is enabled
+Portfast Default             is enabled
+Portfast Edge BPDU Guard     is enabled
+Loopguard Default            is disabled
+EtherChannel misconfig guard is enabled
+
+Name                   Blocking Listening Learning Forwarding STP Active
+---------------------- -------- --------- -------- ---------- ----------
+VLAN0010                      0         0        0          3          3
+VLAN0020                      1         0        0          2          3
+---------------------- -------- --------- -------- ---------- ----------
+2 operating instances`,
+
+            'show spanning-tree root': `                                        Root    Hello Max Fwd
+Vlan                   Root ID          Cost    Time  Age Dly  Root Port
+---------------- -------------------- --------- ----- --- ---  ------------
+VLAN0010         24586.0001.44AA.1111         0     2  20  15  
+VLAN0020         24596.0002.55BB.2222         4     2  20  15  Gi0/2`,
+
+            'show interfaces status': `Port      Name               Status       Vlan       Duplex  Speed Type
+Gi0/1     UPLINK_TO_SW_B     connected    trunk      a-full a-1000 1000BaseSX
+Gi0/2     UPLINK_TO_SW_C     connected    trunk      a-full a-1000 1000BaseSX
+Fa0/1     TACTICAL_PC_01     connected    10         a-full  a-100 10/100BaseTX
+Fa0/2     TACTICAL_PC_02     connected    10         a-full  a-100 10/100BaseTX`,
+
+            'spanning-tree vlan 10 root primary': `SW-DIST-01(config)# spanning-tree vlan 10 root primary
+% Updating Spanning-Tree Bridge Priority for VLAN 10 to 24576
+% Extended System ID 10 added: Final Priority = 24586
+% SW-DIST-01 is now verified as the ROOT BRIDGE for VLAN 10.`,
+
+            'show spanning-tree detail': ` VLAN0010 is executing the rstp compatible Spanning Tree protocol
+  Bridge Identifier has priority 24576, sysid 10, address 0001.44AA.1111
+  Configured hello time 2, max age 20, forward delay 15
+  Current root has priority 24586, address 0001.44AA.1111
+  Root port is none, cost of root path is 0
+  Topology change flag not set, detected flag not set
+  Number of topology changes 2 last change occurred 00:04:12 ago
+          from GigabitEthernet0/2`,
+
+            'help': `Боломжит оношилгооны тушаалууд:
+  show spanning-tree vlan 10
+  show spanning-tree summary
+  show spanning-tree root
+  show spanning-tree detail
+  show interfaces status
+  spanning-tree vlan 10 root primary
+  clear`
+        };
+
+        function executeTerminal(cmd) {
+            playBeep(920, 'sine', 0.05);
+            appendTerminal(`SW-DIST-01# ${cmd}`, 'text-tactical-amber');
+            const normalized = cmd.trim().toLowerCase();
+
+            setTimeout(() => {
+                if (cliCmdResponses[normalized]) {
+                    appendTerminal(cliCmdResponses[normalized], 'text-tactical-neonGreen');
+                } else if (normalized === 'clear') {
+                    clearTerminalScreen();
+                    return;
+                } else {
+                    appendTerminal(`% Тушаал олдсонгүй: "${cmd}". Боломжит командууд харах бол 'help' бичнэ үү.`, 'text-tactical-red');
+                }
+                appendTerminal(`SW-DIST-01# _`, 'text-tactical-amber');
+            }, 70);
+        }
+
+        function appendTerminal(text, color) {
+            const pre = document.createElement('pre');
+            pre.className = `${color} whitespace-pre-wrap leading-relaxed font-mono`;
+            pre.textContent = text;
+            terminalScreen.appendChild(pre);
+            terminalScreen.scrollTop = terminalScreen.scrollHeight;
+        }
+
+        function handleTerminalSubmit(e) {
+            e.preventDefault();
+            const val = cliInput.value.trim();
+            if (!val) return;
+            executeTerminal(val);
+            cliInput.value = '';
+        }
+
+        function clearTerminalScreen() {
+            terminalScreen.innerHTML = `
+                <div class="text-slate-400">// TACTICAL CISCO ENTERPRISE CORE SWITCH [SW-DIST-01]</div>
+                <div class="text-tactical-amber">SW-DIST-01# _</div>
+            `;
+        }
+
+        // TACTICAL DRILL / COMBAT QUIZ (5 QUESTIONS)
+        let userScore = 0;
+        const answeredQuestions = {};
+
+        const drillAnswers = {
+            1: 'correct',
+            2: 'correct',
+            3: 'correct',
+            4: 'correct',
+            5: 'correct'
+        };
+
+        const ranks = ['CADET', 'SERGEANT', 'LIEUTENANT', 'CAPTAIN', 'MAJOR', 'CYBER GENERAL'];
+
+        function answerDrill(qNum, selected, btn) {
+            if (answeredQuestions[qNum]) return;
+            answeredQuestions[qNum] = true;
+
+            const resDiv = document.getElementById(`q${qNum}-result`);
+            resDiv.classList.remove('hidden');
+
+            const parent = btn.parentElement;
+            parent.querySelectorAll('button').forEach(b => {
+                b.disabled = true;
+                b.classList.add('opacity-60');
+            });
+
+            if (selected === drillAnswers[qNum]) {
+                playBeep(1200, 'sine', 0.15);
+                userScore++;
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-neonGreen', 'text-black', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-neonGreen pt-1';
+                resDiv.textContent = '✔ ЗӨВ! Тактикийн стандартыг амжилттай хангалаа.';
+            } else {
+                playBeep(240, 'sawtooth', 0.2);
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-red', 'text-white', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-red pt-1';
+                resDiv.textContent = '✖ АЛДАА! Хичээлийн онол болон STP дүрэмтэй дахин танилцана уу.';
+            }
+
+            const currentRank = ranks[userScore];
+            document.getElementById('drill-score-status').innerText = `ОНОО: ${userScore} / 5 | ЗЭРЭГ: ${currentRank}`;
+        }
+    </script>
+</body>
+</html>

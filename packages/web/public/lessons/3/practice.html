@@ -1,0 +1,1653 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OP-NAT-03-LAB3 // Сэдэв 3. Хичээл 3: IP Хаяглалт, Дэд Сүлжээ & NAT/PAT Лаборатори</title>
+  <!-- Tailwind CSS -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Fonts: Orbitron, Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cyber: {
+              bg: '#070b14',
+              panel: '#0f172a',
+              surface: '#162038',
+              border: '#1e2f52',
+              cyan: '#00f0ff',
+              emerald: '#00ff88',
+              amber: '#ffb800',
+              rose: '#ff3366',
+              purple: '#a855f7'
+            }
+          },
+          fontFamily: {
+            display: ['Orbitron', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 28px 28px;
+      background-image:
+        linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+    }
+    .glow-cyan { box-shadow: 0 0 20px -3px rgba(0, 240, 255, 0.35); }
+    .glow-emerald { box-shadow: 0 0 20px -3px rgba(0, 255, 136, 0.35); }
+    .glow-amber { box-shadow: 0 0 20px -3px rgba(255, 184, 0, 0.35); }
+    .glow-rose { box-shadow: 0 0 22px -2px rgba(255, 51, 102, 0.45); }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #070b14; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e2f52; border-radius: 3px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+    @keyframes pulse-led {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #00ff88); }
+      50% { opacity: 0.35; filter: none; }
+    }
+    .led-active { animation: pulse-led 1.8s infinite ease-in-out; }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -24; }
+    }
+    .wan-flow {
+      stroke-dasharray: 6, 6;
+      animation: dash-flow 1s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-cyber-bg text-slate-200 font-sans min-h-screen selection:bg-cyber-cyan selection:text-black custom-scrollbar tactical-grid">
+
+  <!-- Tactical Notification Toast -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-cyber-surface border border-cyber-cyan text-cyan-300 px-4 py-3 rounded-lg shadow-2xl">
+    <svg class="w-5 h-5 text-cyber-cyan shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND EXECUTED</span>
+  </div>
+
+  <!-- Top Military Cyber-Command HUD Header -->
+  <header class="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <!-- Operation Identity -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-lg bg-cyan-950/90 border border-cyber-cyan flex items-center justify-center glow-cyan text-cyber-cyan shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-cyan-500/15 text-cyber-cyan border border-cyan-500/40 rounded">
+              OP-NAT-03-LAB3 // СЭДЭВ 3. ХИЧЭЭЛ 3
+            </span>
+            <span class="text-xs font-mono text-cyber-emerald flex items-center gap-1.5 font-semibold">
+              <span class="inline-block w-2 h-2 rounded-full bg-cyber-emerald animate-pulse"></span>
+              OPERATION NAT OVERLORD // DUAL-ROUTER PAT LAB
+            </span>
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-amber-500/15 text-cyber-amber border border-amber-500/40 rounded">
+              DEFCON 3 // 4,5-Р ДОЛОО ХОНОГ (4 ЦАГ)
+            </span>
+          </div>
+          <h1 class="text-sm sm:text-base md:text-lg font-bold font-display text-white tracking-wide mt-0.5">
+            IP хаяг тохируулах, дэд сүлжээ байгуулах ба Router дээр NAT тохируулах
+          </h1>
+        </div>
+      </div>
+
+      <!-- Telemetry HUD & Lab Timer -->
+      <div class="flex items-center space-x-2.5 text-xs font-mono">
+        <div class="hidden md:flex bg-cyber-surface px-3 py-1.5 rounded-lg border border-cyber-border items-center space-x-2">
+          <span class="text-slate-400">LAB TIMER:</span>
+          <span id="lab-timer" class="text-cyber-cyan font-bold">00:00:00</span>
+        </div>
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded-lg border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">INSIDE:</span>
+          <span class="text-cyber-emerald font-bold">.10.0 & .20.0/24</span>
+        </div>
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded-lg border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">GLOBAL:</span>
+          <span class="text-cyber-amber font-bold">203.0.113.1</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition" title="Системийн дууны дохио сэлгэх">
+          <svg id="audio-svg" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 7-Tab Navigation Bar -->
+    <div class="border-t border-cyber-border/50 bg-cyber-bg/90 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-1.5 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-theory">
+          <span>1. Даалгавар ба Онол</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-topology">
+          <span>2. Топологи ба Хаяглалт</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-cli">
+          <span>3. Cisco CLI Тохиргоо</span>
+        </button>
+        <button onclick="switchTab('tab-simulator')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-simulator">
+          <span>4. Интерактив NAT/PAT Симулятор</span>
+        </button>
+        <button onclick="switchTab('tab-terminal')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-terminal">
+          <span>5. Виртуал CLI Терминал</span>
+        </button>
+        <button onclick="switchTab('tab-drills')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-drills">
+          <span>6. Алдаа Оношилгоо</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-quiz">
+          <span>7. Сорил ба Тайлан</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: MISSION BRIEFING & IPv4 / CIDR / NAT / PAT THEORY  -->
+    <!-- ========================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Official Lab Objective Card -->
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-5 rounded-r-xl border-y border-r border-cyber-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <div class="text-[11px] font-mono font-bold text-cyber-cyan tracking-widest uppercase">
+            ДАДЛАГЫН ТАКТИК ДААЛГАВАР // SYLLABUS LAB DIRECTIVE
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold text-white">2 Router, 2 Switch, 4 PC Бүхий Хос Дэд Сүлжээнд NAT/PAT Overload Тохируулах</h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-4xl leading-relaxed">
+            <strong>R1-EDGE</strong> (Байгууллагын гарц), <strong>R2-ISP</strong> (Интернэт үйлчилгээ үзүүлэгч, Loopback0: <code>8.8.8.8/32</code>), <strong>SW1-LAN1</strong>, <strong>SW2-LAN2</strong> свичүүд болон 4 компьютерийг (<strong>PC-1, PC-2</strong> in <code>192.168.10.0/24</code>; <strong>PC-3, PC-4</strong> in <code>192.168.20.0/24</code>) холбоно. 
+            R1-EDGE чиглүүлэгч дээр бүх интерфэйсийн IP хаяг болон <strong>PAT (NAT Overload)</strong> тохируулан, дотоод хувийн IP хаягуудыг (RFC 1918) нийтийн гадаад IP хаяг (<code>203.0.113.1</code>) руу хөрвүүлж, R2-ISP дээрх гадаад <code>8.8.8.8</code> сервер рүү <code>ping</code> болон <code>show ip nat translations</code> командаар шалгана.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-cyan-300">
+            Бүрэлдэхүүн: <strong>2 RTR + 2 SW + 4 PC</strong>
+          </div>
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-emerald-300">
+            Технологи: <strong>CIDR + PAT Overload</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- CIDR / Subnetting Breakdown Cards (3 Subnets) -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between font-mono text-xs">
+          <span class="font-bold text-white uppercase">1. Дэд Сүлжээний Маск ба CIDR Задаргаа (Subnetting Matrix)</span>
+          <span class="text-cyber-cyan">Usable Hosts = 2^(32 - CIDR) - 2</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
+          <!-- Subnet 1 -->
+          <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-t-4 border-t-cyber-cyan space-y-2.5">
+            <div class="flex items-center justify-between border-b border-cyber-border pb-2">
+              <span class="font-bold text-cyber-cyan text-sm">LAN 1: 192.168.10.0/24</span>
+              <span class="text-[10px] bg-cyan-950 text-cyan-300 px-2 py-0.5 rounded border border-cyan-800">254 Hosts</span>
+            </div>
+            <div class="space-y-1 text-[11px] text-slate-300">
+              <div class="flex justify-between"><span class="text-slate-400">Network ID:</span> <strong class="text-white">192.168.10.0</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">First Usable (GW):</span> <strong class="text-cyber-emerald">192.168.10.1</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Last Usable IP:</span> <strong class="text-white">192.168.10.254</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Broadcast IP:</span> <strong class="text-cyber-amber">192.168.10.255</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Subnet Mask:</span> <strong class="text-cyan-300">255.255.255.0</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Wildcard Mask:</span> <strong class="text-purple-300">0.0.0.255</strong></div>
+            </div>
+          </div>
+
+          <!-- Subnet 2 -->
+          <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-t-4 border-t-cyber-emerald space-y-2.5">
+            <div class="flex items-center justify-between border-b border-cyber-border pb-2">
+              <span class="font-bold text-cyber-emerald text-sm">LAN 2: 192.168.20.0/24</span>
+              <span class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-800">254 Hosts</span>
+            </div>
+            <div class="space-y-1 text-[11px] text-slate-300">
+              <div class="flex justify-between"><span class="text-slate-400">Network ID:</span> <strong class="text-white">192.168.20.0</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">First Usable (GW):</span> <strong class="text-cyber-emerald">192.168.20.1</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Last Usable IP:</span> <strong class="text-white">192.168.20.254</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Broadcast IP:</span> <strong class="text-cyber-amber">192.168.20.255</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Subnet Mask:</span> <strong class="text-cyan-300">255.255.255.0</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Wildcard Mask:</span> <strong class="text-purple-300">0.0.0.255</strong></div>
+            </div>
+          </div>
+
+          <!-- Subnet 3: WAN /30 -->
+          <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-t-4 border-t-cyber-amber space-y-2.5">
+            <div class="flex items-center justify-between border-b border-cyber-border pb-2">
+              <span class="font-bold text-cyber-amber text-sm">WAN P2P: 203.0.113.0/30</span>
+              <span class="text-[10px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800">2 Hosts</span>
+            </div>
+            <div class="space-y-1 text-[11px] text-slate-300">
+              <div class="flex justify-between"><span class="text-slate-400">Network ID:</span> <strong class="text-white">203.0.113.0</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">First Usable (R1):</span> <strong class="text-cyber-emerald">203.0.113.1</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Last Usable (ISP):</span> <strong class="text-white">203.0.113.2</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Broadcast IP:</span> <strong class="text-cyber-amber">203.0.113.3</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Subnet Mask:</span> <strong class="text-cyan-300">255.255.255.252</strong></div>
+              <div class="flex justify-between"><span class="text-slate-400">Wildcard Mask:</span> <strong class="text-purple-300">0.0.0.3</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RFC 1918 & NAT/PAT Types + 4 Cisco NAT Terms -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- RFC 1918 & Static vs Dynamic vs PAT -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="border-b border-cyber-border pb-2 flex items-center justify-between">
+            <span class="font-bold text-cyber-cyan text-sm">2. RFC 1918 Хувийн IP ба NAT/PAT Төрлүүд</span>
+            <span class="text-[10px] text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded">RFC 1918 / RFC 3022</span>
+          </div>
+          <p class="text-slate-300 text-xs font-sans leading-relaxed">
+            <strong>RFC 1918</strong> хувийн хаягуудыг (<code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, <code>192.168.0.0/16</code>) интернэтийн ISP чиглүүлэгчид шууд дамжуулдаггүй (drop хийдэг). Тиймээс хилийн чиглүүлэгч дээр <strong>NAT (Network Address Translation)</strong> ашиглана.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1.5 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-cyan font-bold">Static NAT (1:1):</span> Нэг дотоод IP-г нэг нийтийн IP-тай тогтмол холбоно (Вэб серверт тохиромжтой).</div>
+            <div>• <span class="text-cyber-amber font-bold">Dynamic NAT (N:M):</span> Нийтийн IP хаягийн сангаас (Pool) сул хаягийг түр олгоно.</div>
+            <div>• <span class="text-cyber-emerald font-bold">PAT / NAT Overload (Many:1):</span> Layer 4 TCP/UDP порт дугаарыг ашиглан <strong>65,000+</strong> дотоод компьютерийг ганцхан нийтийн IP (<code>203.0.113.1</code>)-аар интернэтэд гаргана!</div>
+          </div>
+        </div>
+
+        <!-- 4 Cisco NAT Terminology Matrix -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="border-b border-cyber-border pb-2 flex items-center justify-between">
+            <span class="font-bold text-cyber-emerald text-sm">3. Cisco NAT-ийн 4 Үндсэн Нэршлийн Матриц</span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950 px-2 py-0.5 rounded">4 NAT Terms</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+            <div class="p-3 rounded-lg bg-cyber-bg border border-cyber-cyan/40">
+              <strong class="text-cyber-cyan block mb-1">1. Inside Local Address</strong>
+              <span class="text-slate-300 font-sans">Дотоод сүлжээний компьютерт оноосон хувийн IP хаяг.</span>
+              <code class="text-white block mt-1">Жнь: 192.168.10.10</code>
+            </div>
+            <div class="p-3 rounded-lg bg-cyber-bg border border-cyber-emerald/40">
+              <strong class="text-cyber-emerald block mb-1">2. Inside Global Address</strong>
+              <span class="text-slate-300 font-sans">Дотоод компьютерийг гадаад интернэтэд төлөөлөх нийтийн IP.</span>
+              <code class="text-white block mt-1">Жнь: 203.0.113.1</code>
+            </div>
+            <div class="p-3 rounded-lg bg-cyber-bg border border-cyber-amber/40">
+              <strong class="text-cyber-amber block mb-1">3. Outside Local Address</strong>
+              <span class="text-slate-300 font-sans">Гадаад серверийг дотоод сүлжээнд харагдуулах IP хаяг.</span>
+              <code class="text-white block mt-1">Жнь: 8.8.8.8</code>
+            </div>
+            <div class="p-3 rounded-lg bg-cyber-bg border border-purple-400/40">
+              <strong class="text-purple-300 block mb-1">4. Outside Global Address</strong>
+              <span class="text-slate-300 font-sans">Гадаад интернэт дэх серверийн бодит нийтийн IP хаяг.</span>
+              <code class="text-white block mt-1">Жнь: 8.8.8.8</code>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: TOPOLOGY BLUEPRINT & ADDRESSING MATRIX             -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-4 rounded-r-xl border-y border-r border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyber-cyan font-bold uppercase tracking-widest">ТОПОЛОГИЙН ЗУРАГ ТӨСӨЛ // DUAL-ROUTER PAT LAB</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">2 Router (R1-EDGE, R2-ISP), 2 Switch (SW1, SW2), 4 PC Топологи</h2>
+          <p class="text-xs text-slate-300 mt-1">R2-ISP нь 192.168.10.0/24 болон 192.168.20.0/24 сүлжээний талаар ямар ч маршрут мэдэхгүй тул зөвхөн NAT хөрвүүлэлтээр холбогдоно.</p>
+        </div>
+        <div class="bg-cyber-surface px-3 py-1.5 rounded-lg border border-cyber-border text-xs font-mono text-cyber-amber font-bold">
+          Inside: G0/0/0, G0/0/1 | Outside: G0/0/2
+        </div>
+      </div>
+
+      <!-- Detailed Interactive SVG Topology -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border p-5 overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-cyber-border pb-2.5 font-mono text-xs">
+          <span class="font-bold text-white uppercase">Cisco Packet Tracer 9.0.1 Угсралтын Схем</span>
+          <span class="text-[11px] text-cyber-emerald">Кабель: PC–Switch & Router–Switch (Straight-Through) | R1–R2 (Crossover)</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[920px] h-[460px]" viewBox="0 0 920 460" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="grid-nat" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#16233b" stroke-width="0.8"/>
+            </pattern>
+            <rect width="920" height="460" fill="url(#grid-nat)" rx="10" />
+
+            <!-- INTERNAL PRIVATE ZONE BOUNDARY -->
+            <rect x="18" y="18" width="560" height="422" rx="12" fill="#071626" stroke="#00f0ff" stroke-dasharray="5,5" stroke-width="1.4"/>
+            <text x="35" y="42" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold">INSIDE PRIVATE ENTERPRISE DOMAIN (RFC 1918)</text>
+
+            <!-- EXTERNAL PUBLIC INTERNET ZONE -->
+            <rect x="615" y="18" width="288" height="422" rx="12" fill="#1b1408" stroke="#ffb800" stroke-dasharray="5,5" stroke-width="1.4"/>
+            <text x="632" y="42" fill="#ffb800" font-size="11" font-family="monospace" font-weight="bold">OUTSIDE PUBLIC INTERNET (ISP)</text>
+
+            <!-- WAN LINK BETWEEN R1-EDGE & R2-ISP -->
+            <line x1="415" y1="102" x2="660" y2="102" stroke="#ffb800" stroke-width="4" class="wan-flow"/>
+            <rect x="445" y="62" width="190" height="32" rx="5" fill="#241b09" stroke="#ffb800" stroke-width="1.1"/>
+            <text x="540" y="76" fill="#ffb800" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">WAN P2P: 203.0.113.0/30</text>
+            <text x="540" y="88" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">.1 (Outside) ◄► .2 (ISP)</text>
+
+            <!-- LAN 1 & LAN 2 LINKS FROM R1-EDGE -->
+            <line x1="250" y1="142" x2="145" y2="215" stroke="#00f0ff" stroke-width="3"/>
+            <text x="135" y="172" fill="#00f0ff" font-size="9" font-family="monospace" font-weight="bold">G0/0/0 (.10.1)</text>
+            <text x="135" y="184" fill="#00ff88" font-size="8" font-family="monospace">[ip nat inside]</text>
+
+            <line x1="350" y1="142" x2="435" y2="215" stroke="#00ff88" stroke-width="3"/>
+            <text x="398" y="172" fill="#00ff88" font-size="9" font-family="monospace" font-weight="bold">G0/0/1 (.20.1)</text>
+            <text x="398" y="184" fill="#00ff88" font-size="8" font-family="monospace">[ip nat inside]</text>
+
+            <!-- R1-EDGE -->
+            <g transform="translate(185, 68)">
+              <rect width="230" height="74" rx="9" fill="#131c33" stroke="#00f0ff" stroke-width="2.2"/>
+              <text x="115" y="21" fill="#00f0ff" font-size="11.5" font-family="monospace" font-weight="bold" text-anchor="middle">R1-EDGE (Cisco 2911/4321)</text>
+              <text x="115" y="37" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">PAT / NAT Overload Translation Engine</text>
+              <text x="115" y="52" fill="#ffb800" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">G0/0/2: 203.0.113.1 [ip nat outside]</text>
+              <text x="115" y="65" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Default Route ➔ 203.0.113.2</text>
+              <circle cx="16" cy="16" r="4" fill="#00ff88" class="led-active"/>
+            </g>
+
+            <!-- R2-ISP -->
+            <g transform="translate(650, 68)">
+              <rect width="225" height="74" rx="9" fill="#211808" stroke="#ffb800" stroke-width="2.2"/>
+              <text x="112" y="21" fill="#ffb800" font-size="11.5" font-family="monospace" font-weight="bold" text-anchor="middle">R2-ISP (Upstream Router)</text>
+              <text x="112" y="38" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">G0/0/2: 203.0.113.2/30</text>
+              <text x="112" y="53" fill="#ff3366" font-size="8" font-family="monospace" font-weight="bold" text-anchor="middle">NO route to 192.168.x.x!</text>
+              <circle cx="16" cy="16" r="4" fill="#00ff88" class="led-active"/>
+            </g>
+
+            <!-- ISP LOOPBACK 8.8.8.8 -->
+            <line x1="762" y1="142" x2="762" y2="215" stroke="#ffb800" stroke-width="3" stroke-dasharray="4,4"/>
+            <g transform="translate(655, 215)">
+              <rect width="215" height="95" rx="9" fill="#170d29" stroke="#a855f7" stroke-width="2"/>
+              <text x="107" y="24" fill="#d8b4fe" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">INTERNET DNS / WEB</text>
+              <text x="107" y="44" fill="#ffffff" font-size="12" font-family="monospace" font-weight="bold" text-anchor="middle">Loopback0: 8.8.8.8/32</text>
+              <text x="107" y="64" fill="#00ff88" font-size="8.5" font-family="monospace" text-anchor="middle">External Ping & HTTP Target</text>
+              <text x="107" y="80" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Sees src = 203.0.113.1</text>
+            </g>
+
+            <!-- SW1-LAN1 -->
+            <rect x="65" y="215" width="175" height="40" rx="7" fill="#0f2342" stroke="#00f0ff" stroke-width="1.8"/>
+            <text x="152" y="233" fill="#00f0ff" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">SW1-LAN1 (2960)</text>
+            <text x="152" y="246" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">192.168.10.0/24</text>
+
+            <line x1="110" y1="255" x2="85" y2="305" stroke="#00f0ff" stroke-width="2"/>
+            <line x1="195" y1="255" x2="215" y2="305" stroke="#00f0ff" stroke-width="2"/>
+
+            <!-- PC-1 -->
+            <g transform="translate(32, 305)">
+              <rect width="112" height="115" rx="7" fill="#0b1f36" stroke="#00f0ff" stroke-width="1.8"/>
+              <text x="56" y="22" fill="#00f0ff" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-1</text>
+              <text x="56" y="40" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">192.168.10.10</text>
+              <text x="56" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Mask: /24</text>
+              <text x="56" y="72" fill="#00ff88" font-size="8" font-family="monospace" text-anchor="middle">GW: .10.1</text>
+              <text x="56" y="96" fill="#cyan" font-size="7.8" font-family="monospace" text-anchor="middle">Inside Local</text>
+            </g>
+
+            <!-- PC-2 -->
+            <g transform="translate(158, 305)">
+              <rect width="112" height="115" rx="7" fill="#0b1f36" stroke="#00f0ff" stroke-width="1.8"/>
+              <text x="56" y="22" fill="#00f0ff" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-2</text>
+              <text x="56" y="40" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">192.168.10.20</text>
+              <text x="56" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Mask: /24</text>
+              <text x="56" y="72" fill="#00ff88" font-size="8" font-family="monospace" text-anchor="middle">GW: .10.1</text>
+              <text x="56" y="96" fill="#cyan" font-size="7.8" font-family="monospace" text-anchor="middle">Inside Local</text>
+            </g>
+
+            <!-- SW2-LAN2 -->
+            <rect x="345" y="215" width="175" height="40" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+            <text x="432" y="233" fill="#00ff88" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">SW2-LAN2 (2960)</text>
+            <text x="432" y="246" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">192.168.20.0/24</text>
+
+            <line x1="390" y1="255" x2="365" y2="305" stroke="#00ff88" stroke-width="2"/>
+            <line x1="475" y1="255" x2="495" y2="305" stroke="#00ff88" stroke-width="2"/>
+
+            <!-- PC-3 -->
+            <g transform="translate(312, 305)">
+              <rect width="112" height="115" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+              <text x="56" y="22" fill="#00ff88" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-3</text>
+              <text x="56" y="40" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">192.168.20.10</text>
+              <text x="56" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Mask: /24</text>
+              <text x="56" y="72" fill="#00f0ff" font-size="8" font-family="monospace" text-anchor="middle">GW: .20.1</text>
+              <text x="56" y="96" fill="#emerald" font-size="7.8" font-family="monospace" text-anchor="middle">Inside Local</text>
+            </g>
+
+            <!-- PC-4 -->
+            <g transform="translate(438, 305)">
+              <rect width="112" height="115" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+              <text x="56" y="22" fill="#00ff88" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-4</text>
+              <text x="56" y="40" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">192.168.20.20</text>
+              <text x="56" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Mask: /24</text>
+              <text x="56" y="72" fill="#00f0ff" font-size="8" font-family="monospace" text-anchor="middle">GW: .20.1</text>
+              <text x="56" y="96" fill="#emerald" font-size="7.8" font-family="monospace" text-anchor="middle">Inside Local</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Complete Device IP Addressing Matrix Table -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <span class="font-bold text-white uppercase">Бүх Төхөөрөмжийн Интерфэйс ба IPv4 Хаяглалтын Матриц</span>
+          <span class="text-[11px] text-cyber-emerald font-bold">Total Devices: 2 Routers, 2 Switches, 4 PCs</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left">
+            <thead class="bg-cyber-bg text-slate-400 border-b border-cyber-border">
+              <tr>
+                <th class="p-3">Төхөөрөмж</th>
+                <th class="p-3">Интерфэйс</th>
+                <th class="p-3">IPv4 Хаяг</th>
+                <th class="p-3">Subnet Mask</th>
+                <th class="p-3">Default Gateway</th>
+                <th class="p-3">NAT Үүрэг / Тайлбар</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-cyber-border/50 text-slate-300">
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-cyan" rowspan="3">R1-EDGE</td>
+                <td class="p-3">GigabitEthernet0/0/0</td>
+                <td class="p-3 text-white font-bold">192.168.10.1</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-cyber-emerald font-bold">ip nat inside (LAN 1 Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/1</td>
+                <td class="p-3 text-white font-bold">192.168.20.1</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-cyber-emerald font-bold">ip nat inside (LAN 2 Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/2</td>
+                <td class="p-3 text-cyber-amber font-bold">203.0.113.1</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-slate-500">203.0.113.2 (Static)</td>
+                <td class="p-3 text-cyber-amber font-bold">ip nat outside (Inside Global Public IP)</td>
+              </tr>
+
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-amber" rowspan="2">R2-ISP</td>
+                <td class="p-3">GigabitEthernet0/0/2</td>
+                <td class="p-3 text-white font-bold">203.0.113.2</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3">ISP Edge WAN Interface (Crossover to R1)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">Loopback0</td>
+                <td class="p-3 text-purple-300 font-bold">8.8.8.8</td>
+                <td class="p-3">255.255.255.255</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-purple-300">Simulated Public Internet Server</td>
+              </tr>
+
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-slate-200">SW1-LAN1 & SW2-LAN2</td>
+                <td class="p-3">VLAN 1 SVI</td>
+                <td class="p-3">192.168.10.2 & .20.2</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3">192.168.10.1 & .20.1</td>
+                <td class="p-3">Layer 2 Access Switches (Straight-Through)</td>
+              </tr>
+
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-cyan">PC-1 & PC-2</td>
+                <td class="p-3">FastEthernet0</td>
+                <td class="p-3">192.168.10.10 & .10.20</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-cyber-cyan">192.168.10.1</td>
+                <td class="p-3">LAN 1 Hosts (Inside Local)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-emerald">PC-3 & PC-4</td>
+                <td class="p-3">FastEthernet0</td>
+                <td class="p-3">192.168.20.10 & .20.20</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-cyber-emerald">192.168.20.1</td>
+                <td class="p-3">LAN 2 Hosts (Inside Local)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: STEP-BY-STEP CISCO CLI CONFIGURATIONS              -->
+    <!-- ========================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-cyan uppercase">
+          Cisco Packet Tracer 9.0.1 Алхамчилсан Тохиргооны Скриптүүд (Copy-Ready CLI)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Доорх 4 алхмыг дарааллаар нь гүйцэтгэнэ үү. Баруун дээд буланд буй ХУУЛАХ товчийг дарж CLI руу шууд буулгана.
+        </p>
+      </div>
+
+      <!-- STEP 1 & STEP 2: R1-EDGE Base + PAT Overload -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyber-cyan font-bold border border-cyan-500/40">АЛХАМ 1 & 2</span>
+            <span class="font-bold text-white uppercase">R1-EDGE: Интерфэйс, Default Route ба PAT (NAT Overload) Бүрэн Тохиргоо</span>
+          </div>
+          <button onclick="copyCode('cli-r1-full')" class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan border border-cyan-500/40 font-bold transition">
+            ХУУЛАХ
+          </button>
+        </div>
+        <div class="p-4 bg-cyber-bg text-slate-300">
+          <pre id="cli-r1-full" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+
+hostname R1-EDGE
+no ip domain-lookup
+
+! ======================================================================
+! АЛХАМ 1: ИНТЕРФЭЙСҮҮДИЙН IP ХАЯГ БА STATIC DEFAULT ROUTE ТОХИРУУЛАХ
+! ======================================================================
+! 1. Дотоод дэд сүлжээ 1 (LAN 1: 192.168.10.0/24)
+interface GigabitEthernet0/0/0
+ description LAN1-GATEWAY-192.168.10.0/24
+ ip address 192.168.10.1 255.255.255.0
+ ip nat inside
+ no shutdown
+ exit
+
+! 2. Дотоод дэд сүлжээ 2 (LAN 2: 192.168.20.0/24)
+interface GigabitEthernet0/0/1
+ description LAN2-GATEWAY-192.168.20.0/24
+ ip address 192.168.20.1 255.255.255.0
+ ip nat inside
+ no shutdown
+ exit
+
+! 3. Гадаад ISP чиглэлийн WAN интерфэйс (Outside Global IP)
+interface GigabitEthernet0/0/2
+ description WAN-TO-R2-ISP-OUTSIDE
+ ip address 203.0.113.1 255.255.255.252
+ ip nat outside
+ no shutdown
+ exit
+
+! 4. Интернэт (R2-ISP) руу гарах үндсэн зам (Default Static Route)
+ip route 0.0.0.0 0.0.0.0 203.0.113.2
+
+! ======================================================================
+! АЛХАМ 2: STANDARD ACL БОЛОН PAT (NAT OVERLOAD) ИДЭВХЖҮҮЛЭХ
+! ======================================================================
+! Аль дотоод сүлжээнүүдийг орчуулахыг Standard ACL 1-ээр заана (Wildcard Mask!)
+access-list 1 remark PERMIT-LAN1-AND-LAN2-FOR-PAT
+access-list 1 permit 192.168.10.0 0.0.0.255
+access-list 1 permit 192.168.20.0 0.0.0.255
+
+! PAT Overload тушаал ('overload' түлхүүр үг олон PC-г 1 IP-аар гаргана)
+ip nat inside source list 1 interface GigabitEthernet0/0/2 overload
+
+end
+write memory</pre>
+        </div>
+      </div>
+
+      <!-- STEP 3 & STEP 4: R2-ISP + Switches + PCs -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- R2-ISP Configuration -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden">
+          <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+            <span class="font-bold text-cyber-amber uppercase">АЛХАМ 3: R2-ISP (WAN & Loopback0 8.8.8.8)</span>
+            <button onclick="copyCode('cli-r2-isp')" class="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-cyber-amber hover:text-black text-cyber-amber border border-amber-500/40 font-bold transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <pre id="cli-r2-isp" class="p-4 bg-cyber-bg text-slate-300 text-[10.5px] leading-relaxed overflow-x-auto custom-scrollbar">enable
+configure terminal
+
+hostname R2-ISP
+no ip domain-lookup
+
+! R1-EDGE рүү холбогдсон WAN интерфэйс
+interface GigabitEthernet0/0/2
+ description WAN-FROM-R1-EDGE
+ ip address 203.0.113.2 255.255.255.252
+ no shutdown
+ exit
+
+! Интернэт дэх нийтийн серверийг төлөөлөх Loopback0
+interface Loopback0
+ description SIMULATED-PUBLIC-INTERNET-SERVER
+ ip address 8.8.8.8 255.255.255.255
+ exit
+
+! АНХААР: R2-ISP дээр 192.168.10.0 эсвэл 192.168.20.0
+! руу буцах ямар ч Static Route БИЧИХГҮЙ!
+! Ингэснээр зөвхөн R1-EDGE-ийн NAT орчуулга амжилттай
+! ажиллаж байгааг 100% баталгаажуулна.
+
+end
+write memory</pre>
+        </div>
+
+        <!-- SW1, SW2 & PC Setup -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden flex flex-col justify-between">
+          <div>
+            <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+              <span class="font-bold text-cyber-emerald uppercase">АЛХАМ 4: SW1, SW2 & 4 PC Хаяглалт</span>
+              <button onclick="copyCode('cli-sw-setup')" class="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald border border-emerald-500/40 font-bold transition">
+                ХУУЛАХ
+              </button>
+            </div>
+            <pre id="cli-sw-setup" class="p-3.5 bg-cyber-bg text-slate-300 text-[10.5px] leading-relaxed overflow-x-auto custom-scrollbar">! --- SW1-LAN1 (Catalyst 2960) ---
+enable
+configure terminal
+hostname SW1-LAN1
+interface Vlan1
+ ip address 192.168.10.2 255.255.255.0
+ no shutdown
+ exit
+ip default-gateway 192.168.10.1
+end
+
+! --- SW2-LAN2 (Catalyst 2960) ---
+enable
+configure terminal
+hostname SW2-LAN2
+interface Vlan1
+ ip address 192.168.20.2 255.255.255.0
+ no shutdown
+ exit
+ip default-gateway 192.168.20.1
+end</pre>
+          </div>
+          <div class="p-3.5 bg-black/60 border-t border-cyber-border text-[11px] text-slate-300 space-y-1">
+            <strong class="text-cyber-cyan block">4 Компьютерийн IP Тохиргоо (Desktop ➔ IP Config):</strong>
+            <div>• <strong>PC-1:</strong> IP <code>192.168.10.10</code> | Mask <code>255.255.255.0</code> | GW <code>192.168.10.1</code></div>
+            <div>• <strong>PC-2:</strong> IP <code>192.168.10.20</code> | Mask <code>255.255.255.0</code> | GW <code>192.168.10.1</code></div>
+            <div>• <strong>PC-3:</strong> IP <code>192.168.20.10</code> | Mask <code>255.255.255.0</code> | GW <code>192.168.20.1</code></div>
+            <div>• <strong>PC-4:</strong> IP <code>192.168.20.20</code> | Mask <code>255.255.255.0</code> | GW <code>192.168.20.1</code></div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INTERACTIVE NAT/PAT PACKET TRANSLATION SIMULATOR   -->
+    <!-- ========================================================= -->
+    <section id="tab-simulator" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-cyber-border pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan">
+              Интерактив PAT (NAT Overload) Багц Хөрвүүлэгч & Амьд NAT Хүснэгт
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">PC-1..4-ийг сонгон гадаад сервер рүү багц илгээхэд R1-EDGE порт дугаар оноож хэрхэн орчуулахыг ажиглана уу.</p>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="nat-src-pc" class="bg-cyber-surface border border-cyber-border text-cyan-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="192.168.10.10">Эх: PC-1 (192.168.10.10)</option>
+              <option value="192.168.10.20">Эх: PC-2 (192.168.10.20)</option>
+              <option value="192.168.20.10">Эх: PC-3 (192.168.20.10)</option>
+              <option value="192.168.20.20">Эх: PC-4 (192.168.20.20)</option>
+            </select>
+
+            <select id="nat-proto" class="bg-cyber-surface border border-cyber-border text-emerald-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="icmp">Протокол: ICMP Ping</option>
+              <option value="tcp">Протокол: TCP HTTP (Port 80)</option>
+              <option value="udp">Протокол: UDP DNS (Port 53)</option>
+            </select>
+
+            <select id="nat-dst" class="bg-cyber-surface border border-cyber-border text-amber-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="8.8.8.8">Зорилго: 8.8.8.8 (Internet Loopback0)</option>
+              <option value="203.0.113.2">Зорилго: 203.0.113.2 (R2-ISP WAN)</option>
+            </select>
+
+            <button onclick="sendNatPacket()" class="px-4 py-1.5 rounded-lg bg-cyber-cyan hover:bg-cyan-300 text-black font-bold text-xs transition glow-cyan shrink-0">
+              Багц илгээх (Send Packet)
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-Stage Packet Translation Visual Pipeline -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-center text-[11px]">
+          <div id="nat-stage-1" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">1. LAN Origination</span>
+            <span id="st1-txt">Inside Local IP:Port</span>
+          </div>
+          <div id="nat-stage-2" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">2. R1-EDGE PAT Translate</span>
+            <span id="st2-txt">203.0.113.1:Port</span>
+          </div>
+          <div id="nat-stage-3" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">3. WAN Transit & Reply</span>
+            <span id="st3-txt">R2-ISP (8.8.8.8) Reply</span>
+          </div>
+          <div id="nat-stage-4" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">4. De-NAT & Return</span>
+            <span id="st4-txt">Delivered to Source PC</span>
+          </div>
+        </div>
+
+        <!-- Step-by-Step Telemetry Log -->
+        <div id="nat-sim-log" class="p-3.5 rounded-xl bg-cyber-bg border border-cyber-border text-[11px] text-slate-300 min-h-[85px] space-y-1">
+          <div class="text-slate-500 italic">Эх компьютер, протокол болон зорилгын IP-г сонгоод "Багц илгээх (Send Packet)" товчийг дарна уу.</div>
+        </div>
+
+        <!-- Live Dynamic NAT Translation Table -->
+        <div class="bg-cyber-bg rounded-xl border border-cyber-border overflow-hidden">
+          <div class="px-3.5 py-2.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between text-[11px]">
+            <span class="font-bold text-cyber-emerald">R1-EDGE# show ip nat translations (Амьд орчуулгын хүснэгт):</span>
+            <button onclick="clearNatTable()" class="px-2.5 py-0.5 rounded bg-rose-500/20 hover:bg-cyber-rose hover:text-white text-cyber-rose border border-rose-500/40 font-bold transition">
+              Хүснэгт цэвэрлэх
+            </button>
+          </div>
+          <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left text-[11px]">
+              <thead class="bg-black/60 text-slate-400 border-b border-cyber-border">
+                <tr>
+                  <th class="p-2.5">Pro</th>
+                  <th class="p-2.5">Inside global</th>
+                  <th class="p-2.5">Inside local</th>
+                  <th class="p-2.5">Outside local</th>
+                  <th class="p-2.5">Outside global</th>
+                </tr>
+              </thead>
+              <tbody id="nat-table-body" class="divide-y divide-cyber-border/50 text-slate-300">
+                <tr>
+                  <td colspan="5" class="p-3 text-center text-slate-500 italic">Хүснэгт хоосон байна. Дээрээс багц илгээж PAT орчуулга үүсгэнэ үү.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: MULTI-DEVICE VIRTUAL CLI TERMINAL                  -->
+    <!-- ========================================================= -->
+    <section id="tab-terminal" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">MULTI-DEVICE VIRTUAL CONSOLE</span>
+          <h2 class="text-base font-bold text-white mt-0.5">Интерактив CLI Терминал (R1-EDGE#, R2-ISP#, PC-1&gt;)</h2>
+          <p class="text-slate-400 mt-1">Төхөөрөмжийг сэлгэж командуудыг бичих эсвэл бэлэн товчлуур дээр дарна уу.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div class="inline-flex rounded-lg bg-cyber-bg p-1 border border-cyber-border">
+            <button onclick="switchTermDev('R1')" id="tdev-R1" class="px-3 py-1 rounded font-bold bg-cyber-cyan text-black transition">R1-EDGE#</button>
+            <button onclick="switchTermDev('R2')" id="tdev-R2" class="px-3 py-1 rounded font-bold text-slate-400 hover:text-white transition">R2-ISP#</button>
+            <button onclick="switchTermDev('PC1')" id="tdev-PC1" class="px-3 py-1 rounded font-bold text-slate-400 hover:text-white transition">PC-1&gt;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Command Chips -->
+      <div id="quick-chips" class="flex flex-wrap gap-2 font-mono text-[11px]">
+        <!-- Populated dynamically per device -->
+      </div>
+
+      <!-- Terminal Window -->
+      <div class="bg-black/95 rounded-xl border border-cyber-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-cyber-surface px-4 py-2 border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="term-win-title" class="text-slate-300 font-bold ml-2">R1-EDGE# - Cisco IOS Software, ISR4300 (NAT/PAT Edge)</span>
+          </div>
+          <span class="text-[10px] text-cyber-emerald font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyber-emerald animate-pulse"></span> CONSOLE ONLINE
+          </span>
+        </div>
+
+        <div id="term-output" class="p-4 overflow-y-auto custom-scrollbar text-cyan-300 min-h-[300px] max-h-[420px] space-y-2 whitespace-pre-wrap">
+          <div class="text-slate-400">Cisco IOS & Host Lab Console // <span class="text-white font-bold">R1-EDGE#</span>
+Боломжит командуудыг харахын тулд <span class="text-cyber-cyan">help</span> гэж бичих эсвэл дээрх бэлэн товчнууд дээр дарна уу.</div>
+        </div>
+
+        <div class="p-3 bg-cyber-surface/90 border-t border-cyber-border flex items-center space-x-2">
+          <span id="term-prompt" class="text-cyber-cyan font-bold select-none">R1-EDGE# </span>
+          <input type="text" id="term-input" placeholder="Командоо бичнэ үү..." 
+                 class="bg-transparent border-none outline-none text-cyan-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="submitTermCmd()" class="px-3.5 py-1 bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan border border-cyan-500/40 rounded-lg font-bold transition">
+            RUN
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: 4 REAL-WORLD TROUBLESHOOTING DRILLS                -->
+    <!-- ========================================================= -->
+    <section id="tab-drills" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-amber uppercase">
+          NAT/PAT ба Дэд Сүлжээний Алдаа Оношилгооны 4 Бодит Кэйс (Дарж дэлгэрэнгүйг харах)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Packet Tracer дээр лаборатори хийх үед хамгийн их гардаг 4 алдаа ба засах аргачлал.
+        </p>
+      </div>
+
+      <div class="space-y-3 font-mono text-xs">
+        
+        <!-- Expandable Card 1 -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border border-l-4 border-l-cyber-rose overflow-hidden">
+          <button onclick="toggleDrill(1)" class="w-full p-4 text-left flex items-center justify-between hover:bg-cyber-surface/40 transition">
+            <span class="font-bold text-white text-sm">1. 'ip nat outside' эсвэл 'ip nat inside' интерфэйс дээр орхигдох</span>
+            <span class="px-2 py-0.5 rounded bg-rose-950 text-cyber-rose border border-rose-800 text-[10px]">ДЭЛГЭРЭНГҮЙ ▼</span>
+          </button>
+          <div id="drill-body-1" class="p-4 pt-0 border-t border-cyber-border/50 space-y-2 text-[11px]">
+            <p class="text-slate-300 font-sans pt-2">
+              ⚠️ <strong>Шинж тэмдэг:</strong> PC-1-ээс <code>8.8.8.8</code> руу пинг хийхэд унаж, <code>show ip nat translations</code> хүснэгт хоосон харагдана.
+            </p>
+            <p class="text-slate-300 font-sans">
+              🔍 <strong>Шалтгаан:</strong> R1-EDGE чиглүүлэгч аль портоос дотоод урсгал орж, аль портоор гадаад руу гарч байгааг мэдэхгүй тул орчуулга хийхгүйгээр хувийн IP-г шууд ISP рүү явуулж хаягдана.
+            </p>
+            <pre class="bg-black/75 p-3 rounded-lg text-cyber-emerald border border-cyber-border/50">R1-EDGE(config)# interface GigabitEthernet0/0/0
+R1-EDGE(config-if)# ip nat inside
+R1-EDGE(config)# interface GigabitEthernet0/0/1
+R1-EDGE(config-if)# ip nat inside
+R1-EDGE(config)# interface GigabitEthernet0/0/2
+R1-EDGE(config-if)# ip nat outside</pre>
+          </div>
+        </div>
+
+        <!-- Expandable Card 2 -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border border-l-4 border-l-cyber-amber overflow-hidden">
+          <button onclick="toggleDrill(2)" class="w-full p-4 text-left flex items-center justify-between hover:bg-cyber-surface/40 transition">
+            <span class="font-bold text-white text-sm">2. ACL дээр 192.168.20.0/24 дэд сүлжээ орхигдох эсвэл Subnet Mask (255.255.255.0) андуурч бичих</span>
+            <span class="px-2 py-0.5 rounded bg-amber-950 text-cyber-amber border border-amber-800 text-[10px]">ДЭЛГЭРЭНГҮЙ ▼</span>
+          </button>
+          <div id="drill-body-2" class="hidden p-4 pt-0 border-t border-cyber-border/50 space-y-2 text-[11px]">
+            <p class="text-slate-300 font-sans pt-2">
+              ⚠️ <strong>Шинж тэмдэг:</strong> PC-1, PC-2 (<code>192.168.10.x</code>) интернэтэд гарч байхад PC-3, PC-4 (<code>192.168.20.x</code>) гадагш гарч чадахгүй. Эсвэл ACL дээр <code>255.255.255.0</code> бичсэнээс болж зөвхөн <code>.0</code> хаяг таарсан.
+            </p>
+            <p class="text-slate-300 font-sans">
+              🔍 <strong>Шалтгаан:</strong> Cisco ACL нь заавал урвуу <strong>Wildcard Mask (0.0.0.255)</strong> шаарддаг бөгөөд хоёр дэд сүлжээ хоёулаа ACL 1-д бүртгэгдсэн байх ёстой.
+            </p>
+            <pre class="bg-black/75 p-3 rounded-lg text-cyber-emerald border border-cyber-border/50">R1-EDGE(config)# no access-list 1
+R1-EDGE(config)# access-list 1 permit 192.168.10.0 0.0.0.255
+R1-EDGE(config)# access-list 1 permit 192.168.20.0 0.0.0.255</pre>
+          </div>
+        </div>
+
+        <!-- Expandable Card 3 -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border border-l-4 border-l-purple-500 overflow-hidden">
+          <button onclick="toggleDrill(3)" class="w-full p-4 text-left flex items-center justify-between hover:bg-cyber-surface/40 transition">
+            <span class="font-bold text-white text-sm">3. 'overload' түлхүүр үг орхигдож зөвхөн 1 компьютер гадагш гарах</span>
+            <span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[10px]">ДЭЛГЭРЭНГҮЙ ▼</span>
+          </button>
+          <div id="drill-body-3" class="hidden p-4 pt-0 border-t border-cyber-border/50 space-y-2 text-[11px]">
+            <p class="text-slate-300 font-sans pt-2">
+              ⚠️ <strong>Шинж тэмдэг:</strong> PC-1 эхэлж <code>8.8.8.8</code> руу пинг хийхэд ажиллах боловч зэрэгцээд PC-2 эсвэл PC-3 пинг хийхэд огт гарахгүй гацна.
+            </p>
+            <p class="text-slate-300 font-sans">
+              🔍 <strong>Шалтгаан:</strong> <code>overload</code> түлхүүр үг бичихгүй бол 1:1 Dynamic NAT горимоор ганцхан <code>203.0.113.1</code> хаяг эхний компьютерт түгжигдэж, бусад 3 компьютерт хаяг хүрэлцэхгүй болдог.
+            </p>
+            <pre class="bg-black/75 p-3 rounded-lg text-cyber-emerald border border-cyber-border/50">R1-EDGE(config)# no ip nat inside source list 1 interface GigabitEthernet0/0/2
+R1-EDGE(config)# ip nat inside source list 1 interface GigabitEthernet0/0/2 overload</pre>
+          </div>
+        </div>
+
+        <!-- Expandable Card 4 -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border border-l-4 border-l-cyber-cyan overflow-hidden">
+          <button onclick="toggleDrill(4)" class="w-full p-4 text-left flex items-center justify-between hover:bg-cyber-surface/40 transition">
+            <span class="font-bold text-white text-sm">4. R1-EDGE дээр 'ip route 0.0.0.0 0.0.0.0 203.0.113.2' дутуу байх</span>
+            <span class="px-2 py-0.5 rounded bg-cyan-950 text-cyber-cyan border border-cyan-800 text-[10px]">ДЭЛГЭРЭНГҮЙ ▼</span>
+          </button>
+          <div id="drill-body-4" class="hidden p-4 pt-0 border-t border-cyber-border/50 space-y-2 text-[11px]">
+            <p class="text-slate-300 font-sans pt-2">
+              ⚠️ <strong>Шинж тэмдэг:</strong> PC-1 нь <code>203.0.113.2</code> руу пинг хийдэг боловч <code>8.8.8.8</code> руу пинг хийхэд <em>Destination host unreachable</em> хариу ирнэ.
+            </p>
+            <p class="text-slate-300 font-sans">
+              🔍 <strong>Шалтгаан:</strong> R1-EDGE чиглүүлэгчийн Routing Table дотор <code>8.8.8.8</code> сүлжээ рүү чиглүүлэх Default Route байхгүй тул багцыг хаяж байна.
+            </p>
+            <pre class="bg-black/75 p-3 rounded-lg text-cyber-emerald border border-cyber-border/50">R1-EDGE(config)# ip route 0.0.0.0 0.0.0.0 203.0.113.2</pre>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: 10 CCNA QUIZ QUESTIONS & LAB REPORT GENERATOR      -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">МЭДЛЭГИЙН ҮНЭЛГЭЭ // CCNA ASSESSMENT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">IPv4 Дэд Сүлжээ, CIDR & NAT/PAT 10 Сорил</h2>
+          <p class="text-slate-300 mt-1">Асуулт бүрт зөв хариултыг сонгож тайлбарыг шалгана уу.</p>
+        </div>
+
+        <div class="bg-cyber-surface px-4 py-2 rounded-xl border border-cyber-border text-center shrink-0">
+          <span class="text-[10px] text-slate-400 block">НИЙТ ОНОО</span>
+          <span id="quiz-score" class="text-xl font-bold text-cyber-cyan">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div class="flex justify-end font-mono text-xs">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded-lg bg-cyber-surface hover:bg-cyber-border text-slate-300 border border-cyber-border transition font-bold">
+          Сорилыг дахин эхлүүлэх
+        </button>
+      </div>
+
+      <!-- Student Lab Report Generator -->
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs mt-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-cyber-border pb-3">
+          <div>
+            <span class="text-[10px] text-cyber-emerald font-bold uppercase tracking-widest">ДАДЛАГЫН ТАЙЛАН // EXPORTABLE MARKDOWN</span>
+            <h3 class="text-base font-bold text-white mt-0.5">Багшид Хураалгах Албан Ёсны Лабораторийн Тайлан</h3>
+          </div>
+          <button onclick="copyReport()" class="px-4 py-2 rounded-lg bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald border border-emerald-500/40 text-xs font-bold transition shrink-0">
+            Тайланг хуулах (Markdown)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Тэмүүлэн" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-id" value="B220910104" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Анги / Бүлэг:</label>
+            <input type="text" id="rep-group" value="МТ-3А" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+        </div>
+
+        <!-- Lab Completion Checklist -->
+        <div class="bg-black/50 p-3.5 rounded-lg border border-cyber-border/70 space-y-2">
+          <span class="text-slate-400 block font-bold">Гүйцэтгэсэн Алхмуудыг Тэмдэглэх:</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-200">
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="chk-1" checked onchange="generateReport()" class="accent-cyber-cyan">
+              <span>1. 2 Router, 2 Switch, 4 PC топологи угсарсан</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="chk-2" checked onchange="generateReport()" class="accent-cyber-cyan">
+              <span>2. 192.168.10.0/24 ба 192.168.20.0/24 дэд сүлжээ тохируулсан</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="chk-3" checked onchange="generateReport()" class="accent-cyber-cyan">
+              <span>3. R1-EDGE дээр PAT Overload (ACL 1 + overload) тохируулсан</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="chk-4" checked onchange="generateReport()" class="accent-cyber-cyan">
+              <span>4. PC-1..4-өөс 8.8.8.8 руу ping & show ip nat translations шалгасан</span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Автомат Үүсгэгдсэн Тайлангийн Эх:</label>
+          <pre id="report-preview" class="bg-black/90 p-4 rounded-xl border border-cyber-border text-cyan-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[340px]"></pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-cyber-border bg-cyber-panel/80 mt-12 py-4 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ // СЭДЭВ 3. ХИЧЭЭЛ 3: IP ХАЯГЛАЛТ, ДЭД СҮЛЖЭЭ БА NAT/PAT</span>
+      <span class="text-cyber-cyan/80">CISCO PACKET TRACER 9.0.1 // 2 ROUTER + 2 SWITCH + 4 PC</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT INTERACTIVE ENGINE -->
+  <script>
+    // 1. Live Lab Timer
+    let elapsedSec = 0;
+    setInterval(() => {
+      elapsedSec++;
+      const h = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+      const s = String(elapsedSec % 60).padStart(2, '0');
+      const el = document.getElementById('lab-timer');
+      if (el) el.innerText = `${h}:${m}:${s}`;
+    }, 1000);
+
+    // 2. Procedural Web Audio API Sound Synthesizer
+    let audioOn = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playTone(freq = 780, duration = 0.05, type = 'sine') {
+      if (!audioOn || !audioCtx) return;
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      showToast(audioOn ? "ДУУНЫ ДОХИО: ИДЭВХТЭЙ" : "ДУУНЫ ДОХИО: ХААЛТТАЙ");
+    }
+
+    // 3. Tab Switching Logic
+    function switchTab(targetId) {
+      playTone(820, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById(targetId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === targetId) {
+          btn.classList.add('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 4. Toast & Clipboard Copy
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').innerText = message;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2400);
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function copyCode(elId) {
+      playTone(960, 0.06);
+      const text = document.getElementById(elId).innerText;
+      fallbackCopyText(text);
+      showToast("CISCO CLI КОМАНДУУД ХУУЛАГДЛАА!");
+    }
+
+    // 5. Interactive NAT/PAT Packet Simulator & Table
+    let natEntries = [];
+    let ephemeralCounter = 51024;
+    let simActive = false;
+
+    function renderNatTable() {
+      const tbody = document.getElementById('nat-table-body');
+      if (natEntries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-slate-500 italic">Хүснэгт хоосон байна. Дээрээс багц илгээж PAT орчуулга үүсгэнэ үү.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = natEntries.map(e => `
+        <tr class="hover:bg-cyber-surface/40">
+          <td class="p-2.5 font-bold text-cyber-amber">${e.pro}</td>
+          <td class="p-2.5 text-cyber-emerald font-bold">${e.inGlobal}</td>
+          <td class="p-2.5 text-cyber-cyan">${e.inLocal}</td>
+          <td class="p-2.5 text-slate-300">${e.outLocal}</td>
+          <td class="p-2.5 text-purple-300">${e.outGlobal}</td>
+        </tr>
+      `).join('');
+    }
+
+    function clearNatTable() {
+      playTone(620, 0.05);
+      natEntries = [];
+      renderNatTable();
+      showToast("NAT ОРЧУУЛГЫН ХҮСНЭГТ ЦЭВЭРЛЭГДЛЭЭ");
+    }
+
+    function sendNatPacket() {
+      if (simActive) return;
+      simActive = true;
+
+      const srcIp = document.getElementById('nat-src-pc').value;
+      const proto = document.getElementById('nat-proto').value;
+      const dstIp = document.getElementById('nat-dst').value;
+
+      ephemeralCounter += Math.floor(Math.random() * 17) + 3;
+      const srcPort = ephemeralCounter;
+      const dstPort = proto === 'tcp' ? 80 : (proto === 'udp' ? 53 : srcPort);
+
+      const stages = [1, 2, 3, 4].map(i => document.getElementById(`nat-stage-${i}`));
+      stages.forEach(s => s.className = "p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition");
+
+      const logBox = document.getElementById('nat-sim-log');
+      logBox.innerHTML = '';
+
+      // Stage 1
+      setTimeout(() => {
+        playTone(720, 0.05);
+        stages[0].className = "p-3 rounded-lg bg-cyan-950 border border-cyber-cyan text-cyber-cyan font-bold glow-cyan";
+        document.getElementById('st1-txt').innerText = `${srcIp}:${srcPort}`;
+        logBox.innerHTML += `<div><span class="text-cyber-cyan font-bold">[1. LAN ORIGINATION]:</span> Дотоод компьютер (Inside Local: <code>${srcIp}:${srcPort}</code>)-аас <code>${dstIp}:${dstPort}</code> чиглэлд багц гарлаа.</div>`;
+      }, 200);
+
+      // Stage 2
+      setTimeout(() => {
+        playTone(860, 0.05);
+        stages[1].className = "p-3 rounded-lg bg-amber-950 border border-cyber-amber text-cyber-amber font-bold glow-amber";
+        document.getElementById('st2-txt').innerText = `203.0.113.1:${srcPort}`;
+        logBox.innerHTML += `<div><span class="text-cyber-amber font-bold">[2. R1-EDGE PAT TRANSLATE]:</span> R1-EDGE нь ACL 1-ийн дагуу эх IP-г <strong>Inside Global (203.0.113.1:${srcPort})</strong> болгон хөрвүүлж хүснэгтэд бүртгэв.</div>`;
+      }, 1050);
+
+      // Stage 3
+      setTimeout(() => {
+        playTone(960, 0.06);
+        stages[2].className = "p-3 rounded-lg bg-purple-950 border border-purple-400 text-purple-300 font-bold";
+        document.getElementById('st3-txt').innerText = `${dstIp} ➔ 203.0.113.1`;
+        logBox.innerHTML += `<div><span class="text-purple-300 font-bold">[3. WAN TRANSIT & REPLY]:</span> R2-ISP (<code>${dstIp}</code>) сервер багцыг нийтийн <code>203.0.113.1</code> хаягаас ирсэн гэж хүлээн авч хариу багцыг R1-EDGE рүү буцаалаа.</div>`;
+      }, 1950);
+
+      // Stage 4
+      setTimeout(() => {
+        playTone(1120, 0.08);
+        stages[3].className = "p-3 rounded-lg bg-emerald-950 border border-cyber-emerald text-cyber-emerald font-bold glow-emerald";
+        document.getElementById('st4-txt').innerText = `${srcIp}:${srcPort} (OK)`;
+        logBox.innerHTML += `<div><span class="text-cyber-emerald font-bold">[4. DE-NAT & RETURN]:</span> R1-EDGE нь порт <code>:${srcPort}</code>-аар таньж зорилгын IP-г буцаан <code>${srcIp}</code> болгоод амжилттай хүргэлээ!</div>`;
+
+        natEntries.unshift({
+          pro: proto,
+          inGlobal: `203.0.113.1:${srcPort}`,
+          inLocal: `${srcIp}:${srcPort}`,
+          outLocal: `${dstIp}:${dstPort}`,
+          outGlobal: `${dstIp}:${dstPort}`
+        });
+        renderNatTable();
+        simActive = false;
+      }, 2850);
+    }
+
+    // 6. Multi-Device Virtual CLI Terminal
+    let currentTermDev = 'R1';
+    const termOut = document.getElementById('term-output');
+    const termIn = document.getElementById('term-input');
+    const termPrompt = document.getElementById('term-prompt');
+    const termWinTitle = document.getElementById('term-win-title');
+
+    const deviceQuickCmds = {
+      R1: ['show ip nat translations', 'show ip nat statistics', 'clear ip nat translation *', 'show ip interface brief', 'show ip route', 'show access-lists', 'ping 8.8.8.8'],
+      R2: ['show ip interface brief', 'show ip route', 'ping 203.0.113.1', 'ping 192.168.10.10'],
+      PC1: ['ipconfig', 'ipconfig /all', 'ping 192.168.10.1', 'ping 192.168.20.10', 'ping 8.8.8.8', 'tracert 8.8.8.8']
+    };
+
+    function renderQuickChips() {
+      const box = document.getElementById('quick-chips');
+      box.innerHTML = deviceQuickCmds[currentTermDev].map(c => `
+        <button onclick="execTermCmd('${c}')" class="px-2.5 py-1 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition">
+          ${c}
+        </button>
+      `).join('');
+    }
+
+    function switchTermDev(dev) {
+      playTone(760, 0.04);
+      currentTermDev = dev;
+      ['R1', 'R2', 'PC1'].forEach(d => {
+        const b = document.getElementById(`tdev-${d}`);
+        if (d === dev) {
+          b.className = 'px-3 py-1 rounded font-bold bg-cyber-cyan text-black transition';
+        } else {
+          b.className = 'px-3 py-1 rounded font-bold text-slate-400 hover:text-white transition';
+        }
+      });
+
+      if (dev === 'R1') {
+        termPrompt.innerText = 'R1-EDGE# ';
+        termWinTitle.innerText = 'R1-EDGE# - Cisco IOS Software, ISR4300 (NAT/PAT Edge)';
+      } else if (dev === 'R2') {
+        termPrompt.innerText = 'R2-ISP# ';
+        termWinTitle.innerText = 'R2-ISP# - Cisco IOS Software, ISR4300 (Upstream ISP)';
+      } else {
+        termPrompt.innerText = 'C:\\Users\\PC-1> ';
+        termWinTitle.innerText = 'PC-1 - Windows Command Prompt (192.168.10.10)';
+      }
+      renderQuickChips();
+      termIn.focus();
+    }
+
+    termIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitTermCmd();
+    });
+
+    function submitTermCmd() {
+      const cmd = termIn.value.trim();
+      if (!cmd) return;
+      execTermCmd(cmd);
+      termIn.value = '';
+    }
+
+    function execTermCmd(cmd) {
+      playTone(860, 0.04);
+      const low = cmd.trim().toLowerCase();
+
+      if (low === 'clear' || low === 'cls') {
+        termOut.innerHTML = '';
+        return;
+      }
+
+      const cmdDiv = document.createElement('div');
+      cmdDiv.className = 'text-white font-bold mt-2';
+      cmdDiv.innerHTML = `${termPrompt.innerText}<span class="text-cyber-cyan">${cmd}</span>`;
+      termOut.appendChild(cmdDiv);
+
+      const resDiv = document.createElement('div');
+      resDiv.className = 'text-slate-300 mt-1 leading-relaxed';
+
+      if (low === 'help') {
+        resDiv.innerText = `Энэ төхөөрөмжийн командууд (${currentTermDev}):\n• ` + deviceQuickCmds[currentTermDev].join('\n• ') + '\n• clear';
+      } else if (currentTermDev === 'R1') {
+        if (low === 'show ip nat translations') {
+          if (natEntries.length === 0) {
+            resDiv.innerText = `Pro  Inside global          Inside local           Outside local          Outside global
+icmp 203.0.113.1:51024    192.168.10.10:51024    8.8.8.8:51024          8.8.8.8:51024`;
+          } else {
+            let lines = `Pro  Inside global          Inside local           Outside local          Outside global\n`;
+            natEntries.forEach(e => {
+              lines += `${e.pro.padEnd(5)}${e.inGlobal.padEnd(23)}${e.inLocal.padEnd(23)}${e.outLocal.padEnd(23)}${e.outGlobal}\n`;
+            });
+            resDiv.innerText = lines.trim();
+          }
+        } else if (low === 'show ip nat statistics') {
+          resDiv.innerText = `Total active translations: ${natEntries.length || 1} (0 static, ${natEntries.length || 1} dynamic; ${natEntries.length || 1} extended)
+Outside interfaces:
+  GigabitEthernet0/0/2
+Inside interfaces:
+  GigabitEthernet0/0/0, GigabitEthernet0/0/1
+Hits: ${(natEntries.length || 1) * 4}  Misses: 0
+Dynamic mappings:
+-- Inside Source
+[Id: 1] access-list 1 interface GigabitEthernet0/0/2 refcount ${natEntries.length || 1}`;
+        } else if (low === 'clear ip nat translation *') {
+          clearNatTable();
+          resDiv.innerText = `Dynamic NAT translations cleared.`;
+        } else if (low === 'show ip interface brief') {
+          resDiv.innerText = `Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   192.168.10.1    YES manual up                    up
+GigabitEthernet0/0/1   192.168.20.1    YES manual up                    up
+GigabitEthernet0/0/2   203.0.113.1     YES manual up                    up`;
+        } else if (low === 'show ip route') {
+          resDiv.innerText = `Codes: L - local, C - connected, S - static, * - candidate default
+
+Gateway of last resort is 203.0.113.2 to network 0.0.0.0
+
+S*    0.0.0.0/0 [1/0] via 203.0.113.2
+C     192.168.10.0/24 is directly connected, GigabitEthernet0/0/0
+C     192.168.20.0/24 is directly connected, GigabitEthernet0/0/1
+      203.0.113.0/30 is subnetted, 1 subnets
+C        203.0.113.0 is directly connected, GigabitEthernet0/0/2`;
+        } else if (low === 'show access-lists') {
+          resDiv.innerText = `Standard IP access list 1
+    10 permit 192.168.10.0, wildcard bits 0.0.0.255 (8 matches)
+    20 permit 192.168.20.0, wildcard bits 0.0.0.255 (4 matches)`;
+        } else if (low === 'ping 8.8.8.8') {
+          resDiv.innerText = `Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 8.8.8.8, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms`;
+        } else {
+          resDiv.innerHTML = `<span class="text-cyber-rose">% Танигдахгүй тушаал. 'help' гэж бичнэ үү.</span>`;
+        }
+      } else if (currentTermDev === 'R2') {
+        if (low === 'show ip interface brief') {
+          resDiv.innerText = `Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/2   203.0.113.2     YES manual up                    up
+Loopback0              8.8.8.8         YES manual up                    up`;
+        } else if (low === 'show ip route') {
+          resDiv.innerText = `Codes: L - local, C - connected, S - static
+
+      8.0.0.0/32 is subnetted, 1 subnets
+C        8.8.8.8 is directly connected, Loopback0
+      203.0.113.0/30 is subnetted, 1 subnets
+C        203.0.113.0 is directly connected, GigabitEthernet0/0/2
+(Тэмдэглэл: R2-ISP дээр 192.168.10.0/24 болон 192.168.20.0/24 маршрут байхгүй!)`;
+        } else if (low === 'ping 203.0.113.1') {
+          resDiv.innerText = `Sending 5, 100-byte ICMP Echos to 203.0.113.1, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms`;
+        } else if (low === 'ping 192.168.10.10') {
+          resDiv.innerHTML = `<span class="text-cyber-rose">Sending 5, 100-byte ICMP Echos to 192.168.10.10, timeout is 2 seconds:
+.....
+Success rate is 0 percent (0/5) — 192.168.10.10 нь RFC 1918 хувийн хаяг тул ISP чиглүүлж чадахгүй!</span>`;
+        } else {
+          resDiv.innerHTML = `<span class="text-cyber-rose">% Танигдахгүй тушаал. 'help' гэж бичнэ үү.</span>`;
+        }
+      } else {
+        // PC1
+        if (low === 'ipconfig') {
+          resDiv.innerText = `Ethernet adapter FastEthernet0:
+   IPv4 Address. . . . . . . . . . . : 192.168.10.10
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.10.1`;
+        } else if (low === 'ipconfig /all') {
+          resDiv.innerText = `Windows IP Configuration
+   Host Name . . . . . . . . . . . . : PC-1
+   Physical Address. . . . . . . . . : 00-10-A4-7B-10-10
+   IPv4 Address. . . . . . . . . . . : 192.168.10.10
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.10.1`;
+        } else if (low === 'ping 192.168.10.1' || low === 'ping 192.168.20.10' || low === 'ping 8.8.8.8') {
+          const target = low.split(' ')[1];
+          if (target === '8.8.8.8') {
+            natEntries.unshift({
+              pro: 'icmp',
+              inGlobal: '203.0.113.1:51099',
+              inLocal: '192.168.10.10:51099',
+              outLocal: '8.8.8.8:51099',
+              outGlobal: '8.8.8.8:51099'
+            });
+            renderNatTable();
+          }
+          resDiv.innerHTML = `<span class="text-cyber-emerald">Pinging ${target} with 32 bytes of data:
+Reply from ${target}: bytes=32 time=2ms TTL=126
+Reply from ${target}: bytes=32 time=1ms TTL=126
+Reply from ${target}: bytes=32 time=1ms TTL=126
+Reply from ${target}: bytes=32 time=1ms TTL=126
+
+Ping statistics for ${target}: Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)</span>`;
+        } else if (low === 'tracert 8.8.8.8') {
+          resDiv.innerText = `Tracing route to 8.8.8.8 over a maximum of 30 hops:
+  1     1 ms     1 ms     1 ms  192.168.10.1 (R1-EDGE Inside Gateway)
+  2     2 ms     2 ms     1 ms  203.0.113.2 (R2-ISP WAN)
+  3     2 ms     2 ms     2 ms  8.8.8.8 (Public Internet Server)
+
+Trace complete.`;
+        } else {
+          resDiv.innerHTML = `<span class="text-cyber-rose">% Танигдахгүй тушаал. 'help' гэж бичнэ үү.</span>`;
+        }
+      }
+
+      termOut.appendChild(resDiv);
+      termOut.scrollTop = termOut.scrollHeight;
+    }
+
+    // 7. Troubleshooting Cards Accordion
+    function toggleDrill(num) {
+      playTone(740, 0.04);
+      const body = document.getElementById(`drill-body-${num}`);
+      body.classList.toggle('hidden');
+    }
+
+    // 8. 10 CCNA-Grade Assessment Questions
+    const quizQuestions = [
+      {
+        q: "1. RFC 1918 стандартын дагуу доорх IPv4 хаягийн мужуудын аль нь хувийн (Private IP) сүлжээнд хамаарах вэ?",
+        options: [
+          "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16",
+          "8.8.8.0/24, 1.1.1.0/24, 203.0.113.0/24",
+          "172.32.0.0/16, 192.169.0.0/16, 11.0.0.0/8",
+          "224.0.0.0/4, 127.0.0.0/8"
+        ],
+        ans: 0,
+        exp: "RFC 1918 нь байгууллагын дотоод сүлжээнд үнэ төлбөргүй ашиглах 3 хувийн мужийг тодорхойлсон: 10.0.0.0–10.255.255.255, 172.16.0.0–172.31.255.255, 192.168.0.0–192.168.255.255."
+      },
+      {
+        q: "2. Хоёр чиглүүлэгчийн хоорондох Point-to-Point (WAN) холболтод яагаад '/30' (255.255.255.252) дэд сүлжээний маскийг ашиглах нь хамгийн оновчтой вэ?",
+        options: [
+          "Яг 2 ашиглах боломжтой IP хаяг (2^2 - 2 = 2) олгодог тул IPv4 хаягийг илүүдэлгүй хэмнэнэ",
+          "254 компьютер холбох боломжтой учраас",
+          "Broadcast хаяггүй ажилладаг тул",
+          "Зөвхөн IPv6 дээр ажилладаг тул"
+        ],
+        ans: 0,
+        exp: "/30 маск нь сүлжээний 30 бит, хостын 2 биттэй тул яг 2 usable IP (жишээ нь 203.0.113.1 ба 203.0.113.2) гаргаж хаягийн үргүй зардлаас сэргийлдэг."
+      },
+      {
+        q: "3. PAT (Port Address Translation буюу NAT Overload) технологи нь ганцхан нийтийн IP хаягаар (203.0.113.1) олон арван дотоод компьютерийг зэрэг интернэтэд гаргахдаа юуг ашигладаг вэ?",
+        options: [
+          "Layer 2 MAC хаягийг сольдог",
+          "Layer 4 TCP/UDP эх портын дугаарыг (Source Port) өвөрмөц болгон бүртгэж ялгадаг",
+          "Subnet Mask-ийг /8 болгодог",
+          "DNS серверийг унтраадаг"
+        ],
+        ans: 1,
+        exp: "PAT нь Inside Global IP дээр өвөрмөц TCP/UDP порт дугаар (1024–65535) нэмж бүртгэдэг тул 65,000 гаруй зэрэг холболтыг нэг нийтийн IP дээр ялгаж чаддаг."
+      },
+      {
+        q: "4. Cisco-ийн NAT нэршлээр дотоод сүлжээний компьютер дээр өөрт нь тохируулсан хувийн IP хаягийг (жишээ нь 192.168.10.10) юу гэж нэрлэдэг вэ?",
+        options: [
+          "Inside Global Address",
+          "Inside Local Address",
+          "Outside Local Address",
+          "Outside Global Address"
+        ],
+        ans: 1,
+        exp: "Inside Local нь дотоод сүлжээний хост дээр тохируулагдсан бодит хувийн хаяг, харин Inside Global нь түүнийг интернэтэд төлөөлөх нийтийн IP хаяг юм."
+      },
+      {
+        q: "5. R1-EDGE чиглүүлэгч дээр 'ip nat inside source list 1 interface GigabitEthernet0/0/2 overload' тушаалын төгсгөлийн 'overload' түлхүүр үгийг орхигдуулбал юу болох вэ?",
+        options: [
+          "Зөвхөн эхний 1 компьютер 203.0.113.1 хаягийг эзэлж, бусад 3 компьютер интернэтэд гарч чадахгүй",
+          "Бүх компьютер илүү хурдан ажиллана",
+          "Чиглүүлэгч дахин ачаална",
+          "Ямар ч өөрчлөлт гарахгүй"
+        ],
+        ans: 0,
+        exp: "'overload' түлхүүр үггүйгээр PAT идэвхжихгүй, харин 1:1 Dynamic NAT болж хувирдаг тул ганц нийтийн IP зөвхөн 1 компьютерт оноогдоод дуусна."
+      },
+      {
+        q: "6. Манай лабораторийн топологи дээр R1-EDGE чиглүүлэгчийн аль интерфэйсүүд дээр 'ip nat inside', аль дээр нь 'ip nat outside' бичих ёстой вэ?",
+        options: [
+          "G0/0/0 ба G0/0/1 дээр 'ip nat inside', харин ISP руу харсан G0/0/2 дээр 'ip nat outside'",
+          "Бүх 3 интерфэйс дээр 'ip nat inside'",
+          "G0/0/2 дээр 'ip nat inside', бусад дээр 'ip nat outside'",
+          "Аль ч интерфэйс дээр бичих шаардлагагүй"
+        ],
+        ans: 0,
+        exp: "Дотоод хувийн сүлжээ рүү (192.168.10.0/24, 192.168.20.0/24) харсан портууд 'ip nat inside', гадаад нийтийн сүлжээ рүү харсан порт 'ip nat outside' байна."
+      },
+      {
+        q: "7. Standard ACL дээр '192.168.20.0/24' сүлжээг зөвшөөрөхдөө 'access-list 1 permit 192.168.20.0 0.0.0.255' гэж бичдэг. Энд '0.0.0.255' нь ямар утгатай вэ?",
+        options: [
+          "Subnet Mask",
+          "Wildcard Mask (Эхний 24 битийг яг тааруулж, сүүлийн 8 битийг чөлөөтэй зөвшөөрнө)",
+          "Broadcast хаяг",
+          "Default Gateway"
+        ],
+        ans: 1,
+        exp: "Wildcard Mask дээр 0 нь 'яг таарах ёстой бит', 1 нь 'аль ч утга байж болно' гэсэн үг бөгөөд /24 сүлжээнд 0.0.0.255 байна."
+      },
+      {
+        q: "8. R2-ISP чиглүүлэгч дээр яагаад 192.168.10.0/24 болон 192.168.20.0/24 руу чиглэсэн Static Route бичээгүй вэ?",
+        options: [
+          "Бодит интернэтийн ISP чиглүүлэгчид хувийн IP хаягийг чиглүүлдэггүй бөгөөд ингэснээр R1-EDGE-ийн NAT орчуулга жинхэнээсээ ажиллаж байгааг баталгаажуулахын тулд",
+          "R2-ISP чиглүүлэгч Static Route дэмждэггүй тул",
+          "Санах ой хүрэлцэхгүй тул",
+          "Зөвхөн RIP ажилладаг тул"
+        ],
+        ans: 0,
+        exp: "Хэрэв R2-ISP дээр 192.168.x.x руу маршрут байвал NAT ажиллаагүй байсан ч пинг явчихна. Маршрутгүй үед пинг амжилттай болж байвал R1-EDGE эх IP-г 203.0.113.1 болгож орчуулсан нь 100% батлагдана."
+      },
+      {
+        q: "9. 'show ip nat translations' тушаалын гаралтад 'Inside global: 203.0.113.1:51024' ба 'Inside local: 192.168.10.10:51024' гэж харагдаж байвал энэ юуг илтгэх вэ?",
+        options: [
+          "192.168.10.10 компьютерийн 51024 портоос гарсан багц 203.0.113.1:51024 болж PAT-аар амжилттай хөрвүүлэгдсэн байна",
+          "Холболт тасарсан байна",
+          "IP хаягийн зөрчил гарсан байна",
+          "DHCP сервер унтарсан байна"
+        ],
+        ans: 0,
+        exp: "'show ip nat translations' нь идэвхтэй байгаа Inside Local болон Inside Global хаяг, порт дугаарын харгалзааг харуулдаг."
+      },
+      {
+        q: "10. R1-EDGE чиглүүлэгч дээрх динамик NAT/PAT орчуулгын хүснэгтийн бүх бичлэгийг гараар цэвэрлэх Cisco IOS тушаал аль нь вэ?",
+        options: [
+          "clear ip nat translation *",
+          "delete nat table",
+          "no ip nat inside",
+          "reload"
+        ],
+        ans: 0,
+        exp: "'clear ip nat translation *' тушаал нь роутерын санах ойд хадгалагдсан бүх динамик NAT/PAT орчуулгын бичлэгийг тэр дор нь цэвэрлэдэг."
+      }
+    ];
+
+    let answersState = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizQuestions.map((item, idx) => `
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border space-y-3">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${item.q}</p>
+          <div class="space-y-2 font-mono text-xs">
+            ${item.options.map((opt, oIdx) => `
+              <button onclick="selectAnswer(${idx}, ${oIdx})" id="opt-${idx}-${oIdx}"
+                      class="w-full text-left p-2.5 rounded-lg transition border border-cyber-border bg-cyber-bg hover:border-cyber-cyan text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + oIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="exp-${idx}" class="hidden p-3 rounded-lg text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function selectAnswer(qIdx, oIdx) {
+      if (answersState[qIdx] !== undefined) return;
+      answersState[qIdx] = oIdx;
+
+      const q = quizQuestions[qIdx];
+      const ok = (oIdx === q.ans);
+      playTone(ok ? 1020 : 340, 0.08);
+
+      const pickedBtn = document.getElementById(`opt-${qIdx}-${oIdx}`);
+      const rightBtn = document.getElementById(`opt-${qIdx}-${q.ans}`);
+      const expEl = document.getElementById(`exp-${qIdx}`);
+
+      if (ok) {
+        pickedBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-emerald-950/30 border-emerald-500/50 text-cyber-emerald block";
+        expEl.innerHTML = `<strong>✓ ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        pickedBtn.classList.add('bg-rose-950/80', 'border-cyber-rose', 'text-rose-300');
+        rightBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expEl.innerHTML = `<strong>✕ БУРУУ ХАРИУЛТ!</strong> (Зөв нь: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+      document.getElementById('quiz-score').innerText = `${score} / 10`;
+      generateReport();
+    }
+
+    function resetQuiz() {
+      playTone(660, 0.05);
+      answersState = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = '0 / 10';
+      generateReport();
+      showToast("СОРИЛ ДАХИН ЭХЭЛЛЭЭ");
+    }
+
+    // 9. Exportable Markdown Lab Report Generator
+    function generateReport() {
+      const name = document.getElementById('rep-name').value || "Б. Тэмүүлэн";
+      const id = document.getElementById('rep-id').value || "B220910104";
+      const group = document.getElementById('rep-group').value || "МТ-3А";
+
+      const c1 = document.getElementById('chk-1').checked ? '[x]' : '[ ]';
+      const c2 = document.getElementById('chk-2').checked ? '[x]' : '[ ]';
+      const c3 = document.getElementById('chk-3').checked ? '[x]' : '[ ]';
+      const c4 = document.getElementById('chk-4').checked ? '[x]' : '[ ]';
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+
+      const report = `# ЛАБОРАТОРИЙН ТАЙЛАН: IP ХАЯГЛАЛТ, ДЭД СҮЛЖЭЭ БА NAT/PAT
+**Хичээл:** Сүлжээний Маршрутчлал ба Шилжүүлэгч
+**Сэдэв 3. Хичээл 3:** IP хаяг тохируулах, дэд сүлжээ байгуулах ба Router дээр NAT тохируулах
+**Оюутны Нэр:** ${name} | **Код:** ${id} | **Анги:** ${group}
+**Сорилын Үнэлгээ:** ${score} / 10 (${score * 10}%)
+
+---
+
+### 1. ГҮЙЦЭТГЭЛИЙН ХЯНАЛТЫН ХУУДАС (CHECKLIST)
+- ${c1} 2 Router (R1-EDGE, R2-ISP), 2 Switch (SW1-LAN1, SW2-LAN2), 4 PC топологи угсарсан
+- ${c2} 192.168.10.0/24 ба 192.168.20.0/24 дэд сүлжээ, WAN 203.0.113.0/30 тохируулсан
+- ${c3} R1-EDGE дээр PAT Overload (Standard ACL 1 + interface G0/0/2 overload) тохируулсан
+- ${c4} PC-1..4-өөс гадаад 8.8.8.8 сервер рүү ping & show ip nat translations баталгаажуулсан
+
+---
+
+### 2. СҮЛЖЭЭНИЙ ХАЯГЛАЛТ БА PAT ОРЧУУЛГЫН ҮР ДҮН
+- **LAN 1 (192.168.10.0/24):** R1 G0/0/0 (\`.10.1\`, \`ip nat inside\`), PC-1 (\`.10.10\`), PC-2 (\`.10.20\`)
+- **LAN 2 (192.168.20.0/24):** R1 G0/0/1 (\`.20.1\`, \`ip nat inside\`), PC-3 (\`.20.10\`), PC-4 (\`.20.20\`)
+- **WAN & Internet:** R1 G0/0/2 (\`203.0.113.1/30\`, \`ip nat outside\`) ◄► R2-ISP G0/0/2 (\`203.0.113.2/30\`), Loopback0 (\`8.8.8.8/32\`)
+- **Шалгалт:** PC-1 болон PC-3-аас \`ping 8.8.8.8\` хийхэд 0% алдагдалтай амжилттай болж, \`show ip nat translations\` дээр Inside Local хаягууд \`203.0.113.1:<Port>\` болж орчуулагдсан нь батлагдсан.
+
+---
+
+### 3. ДҮГНЭЛТ
+Энэхүү дадлагаар IPv4 CIDR дэд сүлжээ байгуулах, RFC 1918 хувийн хаягуудыг PAT (NAT Overload) технологиор ганц нийтийн IP хаяг руу портын дугаар ашиглан хөрвүүлэх, мөн \`show ip nat translations\` командаар оношлох ур чадварыг эзэмшив.`;
+
+      document.getElementById('report-preview').innerText = report;
+    }
+
+    function copyReport() {
+      playTone(960, 0.06);
+      const text = document.getElementById('report-preview').innerText;
+      fallbackCopyText(text);
+      showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+    }
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderNatTable();
+      renderQuickChips();
+      renderQuiz();
+      generateReport();
+      switchTab('tab-theory');
+    });
+  </script>
+</body>
+</html>

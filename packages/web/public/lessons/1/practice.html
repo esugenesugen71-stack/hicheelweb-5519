@@ -1,0 +1,1643 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OPERATION FIRST WIRE // Сэдэв 1: Cisco Packet Tracer LAN Сүлжээ Байгуулах</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="/lessons/vendor/lucide-0.577.0.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            tactical: {
+              bg: '#050a12',
+              card: '#0a1424',
+              surface: '#0f2038',
+              border: '#183050',
+              cyan: '#00f0ff',
+              emerald: '#00ff88',
+              amber: '#ffb800',
+              alert: '#ff3366',
+              purple: '#b055ff',
+              blue: '#3b82f6'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
+            sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 24px 24px;
+      background-image: 
+        linear-gradient(to right, rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 136, 0.035) 1px, transparent 1px);
+    }
+    .hud-glow-cyan {
+      box-shadow: 0 0 25px -4px rgba(0, 240, 255, 0.4);
+    }
+    .hud-glow-emerald {
+      box-shadow: 0 0 25px -4px rgba(0, 255, 136, 0.4);
+    }
+    .hud-glow-amber {
+      box-shadow: 0 0 25px -4px rgba(255, 184, 0, 0.4);
+    }
+    .hud-glow-alert {
+      box-shadow: 0 0 30px 2px rgba(255, 51, 102, 0.5);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #050a12;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #183050;
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #00f0ff;
+    }
+    @keyframes pulse-link {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #00ff88); }
+      50% { opacity: 0.4; filter: none; }
+    }
+    .link-led {
+      animation: pulse-link 2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-tactical-bg text-slate-200 font-sans min-h-screen selection:bg-cyan-500 selection:text-black custom-scrollbar tactical-grid relative">
+
+  <!-- Tactical Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-tactical-surface border border-tactical-cyan text-cyan-300 px-4 py-3 rounded-lg shadow-2xl">
+    <i data-lucide="shield-check" class="w-5 h-5 text-tactical-cyan"></i>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND TRANSMITTED</span>
+  </div>
+
+  <!-- HUD Top Command Header -->
+  <header class="border-b border-tactical-border/80 bg-tactical-card/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Operation Banner -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded bg-cyan-950/80 border border-tactical-cyan flex items-center justify-center hud-glow-cyan text-tactical-cyan">
+          <i data-lucide="network" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 rounded">
+              СЭДЭВ 1 // ХИЧЭЭЛ 3
+            </span>
+            <span class="text-xs font-mono text-emerald-400 flex items-center gap-1">
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 
+              ОПЕРАЦИ: FIRST WIRE // ДАДЛАГА (4 ЦАГ)
+            </span>
+            <span id="defcon-badge" class="px-2 py-0.5 text-[9px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-800 rounded">
+              DEFCON 5 // LINK UP
+            </span>
+          </div>
+          <h1 class="text-base md:text-lg font-bold font-mono text-slate-100 tracking-tight">
+            Cisco Packet Tracer Ашиглан Сүлжээний Төхөөрөмжүүдийг Энгийн LAN Сүлжээ Болгох
+          </h1>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls & Status -->
+      <div class="flex items-center space-x-3 text-xs font-mono">
+        <div class="hidden sm:flex bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border items-center space-x-2">
+          <span class="text-slate-400">СҮЛЖЭЭ:</span>
+          <span class="text-tactical-cyan font-bold">192.168.10.0/24</span>
+        </div>
+        <div class="hidden md:flex bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border items-center space-x-2">
+          <span class="text-slate-400">БҮРДЭЛ:</span>
+          <span class="text-tactical-emerald font-bold">1 ROUTER + 1 SWITCH + 4 PC</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded bg-tactical-surface border border-tactical-border hover:border-tactical-cyan text-slate-300 hover:text-cyan-400 transition" title="Дууны дохио сэлгэх">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Menu Bar -->
+    <div class="border-t border-tactical-border/40 bg-tactical-bg/85 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-theory">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>1. ОНОЛ & АРХИТЕКТУР</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-topology">
+          <i data-lucide="git-branch" class="w-4 h-4"></i>
+          <span>2. ТОПОЛОГИ & МАТРИЦ</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-cli">
+          <i data-lucide="terminal" class="w-4 h-4"></i>
+          <span>3. ТОХИРГООНЫ ЗААВАР</span>
+        </button>
+        <button onclick="switchTab('tab-simulator')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-simulator">
+          <i data-lucide="play-circle" class="w-4 h-4"></i>
+          <span>4. АРП & ПИНГ СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-terminal')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-terminal">
+          <i data-lucide="square-terminal" class="w-4 h-4"></i>
+          <span>5. CLI СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-drills')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-drills">
+          <i data-lucide="wrench" class="w-4 h-4"></i>
+          <span>6. АЛДАА ОНОШИЛГОО</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-quiz">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>7. 10 СОРИЛ & ТАЙЛАН</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: THEORY & CISCO PACKET TRACER 9.0.1 FOUNDATIONS     -->
+    <!-- ========================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Briefing Banner -->
+      <div class="bg-tactical-card border-l-4 border-tactical-cyan p-5 rounded-r-lg border-y border-r border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-mono font-bold text-cyan-400 tracking-widest uppercase">ДАДЛАГЫН ДҮРЭМ // MISSION OBJECTIVE</div>
+          <h2 class="text-xl font-bold text-white mt-1">Cisco Packet Tracer 9.0.1: Энгийн LAN Байгуулах Үндэс</h2>
+          <p class="text-xs text-slate-300 mt-2 max-w-4xl leading-relaxed">
+            Энэхүү 4 цагийн дадлагын хичээлээр <strong>Cisco 2911/4321 чиглүүлэгч (1 Router)</strong>, 
+            <strong>Cisco Catalyst 2960 свич (1 Switch)</strong>, болон <strong>4 ширхэг тактик ажлын станц (PC)</strong>-ийг 
+            <strong>Copper Straight-Through (шулуун)</strong> кабелиар холбож, <code class="text-cyan-300">192.168.10.0/24</code> дэд сүлжээг үүсгэнэ. 
+            Төхөөрөмжүүдийн IP хаяглал, <strong>Default Gateway (Үндсэн гарц)</strong>-ийн үүрэг, <strong>ARP (Address Resolution Protocol)</strong> 
+            ба Свичийн <strong>MAC Address Table</strong>-ийн ажиллах зарчмыг гүнзгийрүүлэн судална.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3 py-2 rounded bg-tactical-surface border border-tactical-border text-cyan-300">
+            Хугацаа: <strong>4 Цаг (2-р долоо хоног)</strong>
+          </div>
+          <div class="px-3 py-2 rounded bg-tactical-surface border border-tactical-border text-emerald-300">
+            Зорилтот Сүлжээ: <strong>192.168.10.0/24 (LAN)</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Packet Tracer 9.0.1 Interface & Workspaces -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
+        
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-2">
+          <div class="flex items-center space-x-2 text-cyan-400 font-bold border-b border-tactical-border/60 pb-2">
+            <i data-lucide="layout" class="w-4 h-4"></i>
+            <span>Logical vs Physical Workspace</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            • <strong>Logical Workspace:</strong> Сүлжээний логик топологи, төхөөрөмжүүдийн холболт, IP хаяглал болон тохиргоог хийх үндсэн ажлын талбар.<br>
+            • <strong>Physical Workspace:</strong> Бодит ертөнцийн оффис, сервер өрөө (Wiring Closet), Rack шүүгээ, кабелийн бодит урт, байршлыг загварчлах горим.
+          </p>
+        </div>
+
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-2">
+          <div class="flex items-center space-x-2 text-emerald-400 font-bold border-b border-tactical-border/60 pb-2">
+            <i data-lucide="clock" class="w-4 h-4"></i>
+            <span>Realtime vs Simulation Mode</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            • <strong>Realtime Mode:</strong> Сүлжээний урсгал бодит цаг хугацаагаар агшин зуур дамжина (STP таймер, Ping, Routing updates).<br>
+            • <strong>Simulation Mode:</strong> Багцуудыг алхам алхмаар зогсоож, багцын PDU (OSI Model-ийн түвшнүүд, MAC ба IP толгой, ARP, ICMP)-ийг нүдээр шинжлэх горим.
+          </p>
+        </div>
+
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-2">
+          <div class="flex items-center space-x-2 text-amber-400 font-bold border-b border-tactical-border/60 pb-2">
+            <i data-lucide="box" class="w-4 h-4"></i>
+            <span>Device Palette (Палитр)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            Зүүн доод булангийн ангилал:<br>
+            • <strong>Network Devices:</strong> Routers (2911, 4321), Switches (2960), Wireless Devices, Security (Firewall ASA).<br>
+            • <strong>End Devices:</strong> PC, Laptop, Server-PT, Printer.<br>
+            • <strong>Connections:</strong> Lightning (Auto), Straight-Through (Шулуун), Cross-over (Урвуу), Console (Цэнхэр).
+          </p>
+        </div>
+
+      </div>
+
+      <!-- LAN Cabling & Core Protocols Breakdown -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Straight-Through vs Crossover Logic -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-cyan-400 text-sm flex items-center gap-2">
+              <i data-lucide="cable" class="w-4 h-4"></i> Кабелийн Дүрэм: Straight-Through vs Crossover
+            </span>
+            <span class="text-[10px] text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">MDI vs MDI-X</span>
+          </div>
+          <div class="space-y-2 text-slate-300 text-[11px] leading-relaxed">
+            <p>
+              Ethernet RJ-45 сүлжээний төхөөрөмжүүдийн дамжуулах (Tx) болон хүлээн авах (Rx) контакт дээр үндэслэн кабелийн төрлийг сонгодог:
+            </p>
+            <div class="bg-black/60 p-3 rounded space-y-1.5 text-[10.5px]">
+              <div>• <strong class="text-cyan-400">Copper Straight-Through (Шулуун кабель):</strong> Өөр өөр төрлийн төхөөрөмжүүдийг холбоход хэрэглэнэ.
+                <div class="text-slate-400 ml-3">Жишээ: PC ➔ Switch, Router ➔ Switch, Server ➔ Switch. (Энэ дадлагад 100% шулуун кабель ашиглана!)</div>
+              </div>
+              <div>• <strong class="text-amber-400">Copper Cross-Over (Урвуу кабель):</strong> Ижил төрлийн эсвэл ижил MDI интерфэйстэй төхөөрөмжүүдийг шууд холбоход хэрэглэнэ.
+                <div class="text-slate-400 ml-3">Жишээ: PC ➔ PC, Switch ➔ Switch, Router ➔ Router, мөн <em>PC ➔ Router (MDI ➔ MDI)</em>.</div>
+              </div>
+            </div>
+            <p class="text-slate-400 text-[10px]">
+              * Жич: Орчин үеийн бодит свичүүд <strong>Auto-MDIX</strong> дэмждэг боловч CCNA шалгалт болон Packet Tracer суурь хичээл дээр кабелийн төрлийг зөв сонгох шаардлага тавигддаг!
+            </p>
+          </div>
+        </div>
+
+        <!-- ARP & MAC Address Table Mechanics -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-emerald-400 text-sm flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4"></i> ARP & Свичийн MAC Table Суралцах Зарчим
+            </span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">Layer 2 ➔ Layer 3 Mapping</span>
+          </div>
+          <div class="space-y-2 text-slate-300 text-[11px] leading-relaxed">
+            <p>
+              Компьютер өөр компьютер рүү өгөгдөл илгээхдээ хүрэх төхөөрөмжийн IP хаягийг мэдэж байвч түүний физик <strong>MAC хаягийг</strong> мэддэггүй:
+            </p>
+            <div class="bg-black/60 p-3 rounded space-y-1.5 text-[10.5px]">
+              <div>1. <strong class="text-cyan-300">ARP Request (Broadcast):</strong> Компьютер <em>"Хэн 192.168.10.20 IP-тэй вэ? Надад MAC хаягаа өгнө үү!"</em> гэсэн багцыг <code class="text-amber-300">FF:FF:FF:FF:FF:FF</code> broadcast хаягаар бүх порт руу цацна.</div>
+              <div>2. <strong class="text-emerald-300">Switch MAC Learning:</strong> Свич уг багцын эх үүсвэр MAC-ийг орж ирсэн порттой нь өөрийн <strong>MAC Address Table</strong>-дээ шууд бүртгэнэ.</div>
+              <div>3. <strong class="text-cyan-300">ARP Reply (Unicast):</strong> Тухайн IP-ийн эзэн компьютер өөрийн MAC хаягийг зөвхөн асуусан компьютер рүү шууд Unicast-аар хариулна.</div>
+              <div>4. <strong class="text-emerald-300">ARP Cache Table:</strong> Компьютер цаашид дахин broadcast цацахгүйн тулд IP ➔ MAC холбоосыг санах ойдоо (<code class="text-white">arp -a</code>) түр хадгална.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Default Gateway Role in LAN -->
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+        <div class="flex items-start space-x-3">
+          <div class="p-2.5 rounded bg-amber-500/10 border border-amber-500/40 text-amber-400 shrink-0">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="font-bold text-white text-sm">Default Gateway (Үндсэн гарц)-ийн Үүрэг:</span>
+            <p class="text-slate-300 text-[11px] mt-1 leading-relaxed">
+              Компьютер нь зөвхөн өөрийн дэд сүлжээ (<code class="text-cyan-300">192.168.10.0/24</code>) доторх төхөөрөмж рүү шууд MAC хаягаар холбогдож чадна. 
+              Хэрэв өөр дэд сүлжээ эсвэл гадаад интернэт (WAN) рүү өгөгдөл илгээх шаардлага гарвал багцыг заавал 
+              <strong>Default Gateway (R1-ийн 192.168.10.1)</strong>-д даатган илгээдэг. Хэрэв PC дээр Default Gateway буруу эсвэл хоосон байвал өөрийн LAN-аас гадагш ямар ч холбоо тогтоож чадахгүй!
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: BLUEPRINT TOPOLOGY & ADDRESSING MATRIX             -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card border-l-4 border-tactical-cyan p-4 rounded-r-lg border-y border-r border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyan-400 font-bold uppercase tracking-widest">ТОПОЛОГИЙН ЗУРАГ ТӨСӨЛ // BLUEPRINT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">1 Router, 1 Switch, 4 Workstation LAN Топологи</h2>
+          <p class="text-xs text-slate-300 mt-1">Cisco ISR 4321/2911 Router, Catalyst 2960 Switch болон 4 ажлын станцын кабель холболтын схем.</p>
+        </div>
+        <div class="bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border text-xs font-mono text-cyan-300">
+          Сүлжээ: 192.168.10.0 /255.255.255.0
+        </div>
+      </div>
+
+      <!-- Tactical Visual SVG Topology Diagram -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-4 border-b border-tactical-border/60 pb-3">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="network" class="w-4 h-4 text-cyan-400"></i>
+            <span class="font-mono text-xs font-bold text-slate-200 uppercase tracking-wider">Packet Tracer 9.0.1 Топологийн Схем (Star Topology)</span>
+          </div>
+          <span class="text-[11px] font-mono text-emerald-400 font-bold">Бүх шугам: Copper Straight-Through (Solid Black line)</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[880px] h-[440px]" viewBox="0 0 880 440" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="grid-lan-pt" width="22" height="22" patternUnits="userSpaceOnUse">
+              <rect width="22" height="22" fill="transparent" />
+              <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#122543" stroke-width="0.8"/>
+            </pattern>
+            <rect width="880" height="440" fill="url(#grid-lan-pt)" rx="8" />
+
+            <!-- LAN BOUNDARY RECTANGLE -->
+            <rect x="40" y="30" width="800" height="380" rx="10" fill="#071324" stroke="#00f0ff" stroke-dasharray="4,4" stroke-width="1.2"/>
+            <text x="60" y="55" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold">ENTERPRISE LAN ZONE: 192.168.10.0 /24</text>
+
+            <!-- CABLE LINES (Copper Straight-Through) -->
+            <!-- Router to Switch Cable -->
+            <line x1="440" y1="120" x2="440" y2="190" stroke="#00f0ff" stroke-width="3"/>
+            <text x="450" y="150" fill="#00f0ff" font-size="9" font-family="monospace">G0/0/0 ➔ Fa0/1</text>
+
+            <!-- Switch to PC-ALPHA -->
+            <line x1="400" y1="230" x2="160" y2="310" stroke="#00ff88" stroke-width="2"/>
+            <!-- Switch to PC-BRAVO -->
+            <line x1="420" y1="240" x2="330" y2="310" stroke="#00ff88" stroke-width="2"/>
+            <!-- Switch to PC-CHARLIE -->
+            <line x1="460" y1="240" x2="550" y2="310" stroke="#00ff88" stroke-width="2"/>
+            <!-- Switch to PC-DELTA -->
+            <line x1="480" y1="230" x2="720" y2="310" stroke="#00ff88" stroke-width="2"/>
+
+            <!-- Port Labels on Switch -->
+            <text x="260" y="275" fill="#94a3b8" font-size="8.5" font-family="monospace">Fa0/2</text>
+            <text x="365" y="280" fill="#94a3b8" font-size="8.5" font-family="monospace">Fa0/3</text>
+            <text x="510" y="280" fill="#94a3b8" font-size="8.5" font-family="monospace">Fa0/4</text>
+            <text x="610" y="275" fill="#94a3b8" font-size="8.5" font-family="monospace">Fa0/5</text>
+
+            <!-- ROUTER R1-GATEWAY -->
+            <g transform="translate(370, 60)">
+              <rect width="140" height="60" rx="8" fill="#0b2447" stroke="#00f0ff" stroke-width="2" class="hud-glow-cyan"/>
+              <circle cx="70" cy="20" r="10" fill="#00f0ff" fill-opacity="0.2" stroke="#00f0ff"/>
+              <text x="70" y="24" fill="#00f0ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">R1</text>
+              <text x="70" y="38" fill="#ffffff" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">R1-GATEWAY</text>
+              <text x="70" y="50" fill="#ffb800" font-size="8" font-family="monospace" text-anchor="middle">192.168.10.1 /24</text>
+              <!-- Link LED -->
+              <circle cx="125" cy="45" r="4" fill="#00ff88" class="link-led"/>
+            </g>
+
+            <!-- SWITCH SW-LAN-CORE -->
+            <g transform="translate(375, 190)">
+              <rect width="130" height="50" rx="6" fill="#0a1d3b" stroke="#00f0ff" stroke-width="1.8"/>
+              <text x="65" y="22" fill="#00f0ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW-LAN-CORE</text>
+              <text x="65" y="36" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="middle">Catalyst 2960-24TT</text>
+              <!-- Port LEDs -->
+              <circle cx="20" cy="42" r="3" fill="#00ff88" class="link-led"/>
+              <circle cx="35" cy="42" r="3" fill="#00ff88" class="link-led"/>
+              <circle cx="50" cy="42" r="3" fill="#00ff88" class="link-led"/>
+              <circle cx="65" cy="42" r="3" fill="#00ff88" class="link-led"/>
+              <circle cx="80" cy="42" r="3" fill="#00ff88" class="link-led"/>
+            </g>
+
+            <!-- PC-ALPHA (192.168.10.10) -->
+            <g transform="translate(80, 310)">
+              <rect width="150" height="65" rx="5" fill="#07221c" stroke="#00ff88" stroke-width="1.6"/>
+              <text x="75" y="20" fill="#00ff88" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-ALPHA</text>
+              <text x="75" y="34" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">IP: 192.168.10.10</text>
+              <text x="75" y="46" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+              <text x="75" y="57" fill="#00f0ff" font-size="7" font-family="monospace" text-anchor="middle">MAC: 0001.63A1.1111</text>
+              <circle cx="138" cy="15" r="3.5" fill="#00ff88" class="link-led"/>
+            </g>
+
+            <!-- PC-BRAVO (192.168.10.20) -->
+            <g transform="translate(260, 310)">
+              <rect width="150" height="65" rx="5" fill="#07221c" stroke="#00ff88" stroke-width="1.6"/>
+              <text x="75" y="20" fill="#00ff88" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-BRAVO</text>
+              <text x="75" y="34" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">IP: 192.168.10.20</text>
+              <text x="75" y="46" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+              <text x="75" y="57" fill="#00f0ff" font-size="7" font-family="monospace" text-anchor="middle">MAC: 0001.63B2.2222</text>
+              <circle cx="138" cy="15" r="3.5" fill="#00ff88" class="link-led"/>
+            </g>
+
+            <!-- PC-CHARLIE (192.168.10.30) -->
+            <g transform="translate(470, 310)">
+              <rect width="150" height="65" rx="5" fill="#07221c" stroke="#00ff88" stroke-width="1.6"/>
+              <text x="75" y="20" fill="#00ff88" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-CHARLIE</text>
+              <text x="75" y="34" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">IP: 192.168.10.30</text>
+              <text x="75" y="46" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+              <text x="75" y="57" fill="#00f0ff" font-size="7" font-family="monospace" text-anchor="middle">MAC: 0001.63C3.3333</text>
+              <circle cx="138" cy="15" r="3.5" fill="#00ff88" class="link-led"/>
+            </g>
+
+            <!-- PC-DELTA (192.168.10.40) -->
+            <g transform="translate(650, 310)">
+              <rect width="150" height="65" rx="5" fill="#07221c" stroke="#00ff88" stroke-width="1.6"/>
+              <text x="75" y="20" fill="#00ff88" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">PC-DELTA</text>
+              <text x="75" y="34" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">IP: 192.168.10.40</text>
+              <text x="75" y="46" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+              <text x="75" y="57" fill="#00f0ff" font-size="7" font-family="monospace" text-anchor="middle">MAC: 0001.63D4.4444</text>
+              <circle cx="138" cy="15" r="3.5" fill="#00ff88" class="link-led"/>
+            </g>
+
+          </svg>
+        </div>
+      </div>
+
+      <!-- Addressing & Port Allocation Matrix Table -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-tactical-surface border-b border-tactical-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="table" class="w-4 h-4 text-cyan-400"></i>
+            <span class="font-bold text-slate-200 uppercase">LAN Хаяглалт & Порт Холболтын Нэгдсэн Матриц</span>
+          </div>
+          <span class="text-[11px] text-emerald-400 font-bold">Subnet: 192.168.10.0/24</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left">
+            <thead class="bg-tactical-bg text-slate-400 border-b border-tactical-border">
+              <tr>
+                <th class="p-3">Төхөөрөмжийн Нэр</th>
+                <th class="p-3">Холбогдсон Порт</th>
+                <th class="p-3">IP Хаяг / CIDR</th>
+                <th class="p-3">Subnet Mask</th>
+                <th class="p-3">Default Gateway</th>
+                <th class="p-3">Кабелийн Төрөл</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-tactical-border/50 text-slate-300">
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-cyan-400">R1-GATEWAY (Router)</td>
+                <td class="p-3 font-mono text-white">GigabitEthernet0/0/0</td>
+                <td class="p-3 font-bold text-amber-300">192.168.10.1 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A (Чиглүүлэгч өөрөө гарц)</td>
+                <td class="p-3 text-emerald-400">Copper Straight-Through (➔ SW Fa0/1)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-cyan-300">SW-LAN-CORE (Switch)</td>
+                <td class="p-3 font-mono text-white">Vlan1 (SVI Management)</td>
+                <td class="p-3">192.168.10.2 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.10.1</td>
+                <td class="p-3 text-slate-400">Layer 2 Switch (24x FastEthernet)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-emerald-400">PC-ALPHA</td>
+                <td class="p-3 font-mono text-white">FastEthernet0</td>
+                <td class="p-3 font-bold text-white">192.168.10.10 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.10.1</td>
+                <td class="p-3 text-emerald-400">Copper Straight-Through (➔ SW Fa0/2)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-emerald-400">PC-BRAVO</td>
+                <td class="p-3 font-mono text-white">FastEthernet0</td>
+                <td class="p-3 font-bold text-white">192.168.10.20 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.10.1</td>
+                <td class="p-3 text-emerald-400">Copper Straight-Through (➔ SW Fa0/3)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-emerald-400">PC-CHARLIE</td>
+                <td class="p-3 font-mono text-white">FastEthernet0</td>
+                <td class="p-3 font-bold text-white">192.168.10.30 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.10.1</td>
+                <td class="p-3 text-emerald-400">Copper Straight-Through (➔ SW Fa0/4)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-emerald-400">PC-DELTA</td>
+                <td class="p-3 font-mono text-white">FastEthernet0</td>
+                <td class="p-3 font-bold text-white">192.168.10.40 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.10.1</td>
+                <td class="p-3 text-emerald-400">Copper Straight-Through (➔ SW Fa0/5)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: STEP-BY-STEP CONFIGURATION GUIDES                  -->
+    <!-- ========================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border">
+        <h2 class="text-base font-mono font-bold text-cyan-400 uppercase flex items-center gap-2">
+          <i data-lucide="terminal" class="w-5 h-5"></i> Cisco Packet Tracer 9.0.1 Бодит Тохиргооны Заавар (Step-by-Step)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Төхөөрөмжүүдийг талбарт байрлуулах график алхмууд болон Чиглүүлэгч, Свич дээр хуулж тавихад бэлэн Cisco IOS CLI командууд.
+        </p>
+      </div>
+
+      <div class="space-y-4 font-mono text-xs">
+        
+        <!-- Step 1: PT GUI Setup Guide -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs border border-cyan-500/30">1</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 1: Packet Tracer 9.0.1 дээр Төхөөрөмжүүдийг Холбох (GUI)</span>
+            </div>
+            <span class="text-[10px] text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">Physical & Cabling</span>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300 space-y-2 text-[11px] leading-relaxed">
+            <p>1. <strong>Төхөөрөмж тавих:</strong> Зүүн доод буланд <code>Network Devices ➔ Routers</code> цэснээс <strong>2911</strong> (эсвэл 4321), <code>Switches</code> цэснээс <strong>2960-24TT</strong> свич, <code>End Devices</code> цэснээс <strong>4 ширхэг PC</strong>-ийг чирч ажлын талбарт байрлуулна.</p>
+            <p>2. <strong>Кабель сонгох:</strong> <code>Connections (Аянгын дүрс)</code> цэснээс хатуу хар зураас бүхий <strong>Copper Straight-Through</strong> кабелийг сонгоно.</p>
+            <p>3. <strong>Холболт хийх дараалал:</strong><br>
+               &nbsp;&nbsp;• <strong>R1 G0/0/0</strong> портыг ➔ <strong>SW-1 Fa0/1</strong> порт руу холбоно.<br>
+               &nbsp;&nbsp;• <strong>PC-ALPHA Fa0</strong> портыг ➔ <strong>SW-1 Fa0/2</strong> порт руу холбоно.<br>
+               &nbsp;&nbsp;• <strong>PC-BRAVO Fa0</strong> портыг ➔ <strong>SW-1 Fa0/3</strong> порт руу холбоно.<br>
+               &nbsp;&nbsp;• <strong>PC-CHARLIE Fa0</strong> портыг ➔ <strong>SW-1 Fa0/4</strong> порт руу холбоно.<br>
+               &nbsp;&nbsp;• <strong>PC-DELTA Fa0</strong> портыг ➔ <strong>SW-1 Fa0/5</strong> порт руу холбоно.
+            </p>
+            <p class="text-amber-400 text-[10.5px]">
+              * Анхаар: Router-ийн портын LED эхлээд <strong>Улаан (Red)</strong> байна. Учир нь Cisco чиглүүлэгчийн бүх интерфэйс үндсэн тохиргоогоороо 'shutdown' төлөвтэй ирдэг тул тушаалаар асаана!
+            </p>
+          </div>
+        </div>
+
+        <!-- Step 2: Router R1-GATEWAY CLI -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs border border-emerald-500/30">2</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 2: R1-GATEWAY Чиглүүлэгчийн CLI Тохиргооны Скрипт</span>
+            </div>
+            <button onclick="copyCode('cli-r1')" class="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-r1" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+
+! 1. Төхөөрөмжийн нэр оноох ба DNS хайлтыг унтраах
+hostname R1-GATEWAY
+no ip domain-lookup
+
+! 2. Аюулгүй байдлын нууц үг ба анхааруулах баннер
+enable secret class
+banner motd #
+=======================================================
+[АНХААРУУЛГА] ЗӨВХӨН ЭРХ БҮХИЙ АЖИЛТАН НЭВТРЭХ ЭРХТЭЙ!
+R1-GATEWAY // MIL-CYBER ENTERPRISE LAN
+=======================================================
+#
+
+! 3. LAN Интерфэйсийг тохируулах ба асаах (КРИТИК ХЭСЭГ!)
+interface GigabitEthernet0/0/0
+ description LAN-CORE-DEFAULT-GATEWAY
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+ exit
+
+! 4. Console & VTY шугамын нууц үг
+line console 0
+ password cisco
+ login
+ exit
+line vty 0 4
+ password cisco
+ login
+ exit
+
+! 5. Тохиргоог байнгын санах ойд хадгалах
+end
+write memory</pre>
+          </div>
+        </div>
+
+        <!-- Step 3: Switch SW-LAN-CORE SVI Setup -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-xs border border-amber-500/30">3</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 3: SW-LAN-CORE Свич дээр SVI Management & Default Gateway Тохируулах</span>
+            </div>
+            <button onclick="copyCode('cli-sw')" class="px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500 hover:text-black text-amber-300 border border-amber-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-sw" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+
+! 1. Свичийн нэр оноох
+hostname SW-LAN-CORE
+no ip domain-lookup
+
+! 2. Свичийн удирдлагын IP (SVI Vlan1) тохируулах
+interface Vlan1
+ description MANAGEMENT_SVI_VLAN1
+ ip address 192.168.10.2 255.255.255.0
+ no shutdown
+ exit
+
+! 3. Свичийн өөрийн гарц (Default-Gateway)-ийг роутер рүү заах
+ip default-gateway 192.168.10.1
+
+! 4. Хадгалах
+end
+write memory</pre>
+          </div>
+        </div>
+
+        <!-- Step 4: PC Workstations Configuration Guide -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold text-xs border border-purple-500/30">4</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 4: Ажлын Станцууд (4 PC) дээр IP Хаяг Оноох & Шалгах</span>
+            </div>
+            <span class="text-[10px] text-purple-300 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">Static IP Setup</span>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300 space-y-2 text-[11px] leading-relaxed">
+            <p>Компьютер бүр дээр товшиж <strong>Desktop ➔ IP Configuration</strong> цонхыг нээн Static сонголтыг хийнэ:</p>
+            <div class="bg-black/60 p-3 rounded space-y-2 text-[11px] font-mono">
+              <div>• <strong>PC-ALPHA:</strong> IP: <code class="text-white">192.168.10.10</code> | Mask: <code class="text-white">255.255.255.0</code> | Gateway: <code class="text-amber-400">192.168.10.1</code></div>
+              <div>• <strong>PC-BRAVO:</strong> IP: <code class="text-white">192.168.10.20</code> | Mask: <code class="text-white">255.255.255.0</code> | Gateway: <code class="text-amber-400">192.168.10.1</code></div>
+              <div>• <strong>PC-CHARLIE:</strong> IP: <code class="text-white">192.168.10.30</code> | Mask: <code class="text-white">255.255.255.0</code> | Gateway: <code class="text-amber-400">192.168.10.1</code></div>
+              <div>• <strong>PC-DELTA:</strong> IP: <code class="text-white">192.168.10.40</code> | Mask: <code class="text-white">255.255.255.0</code> | Gateway: <code class="text-amber-400">192.168.10.1</code></div>
+            </div>
+            <p class="text-slate-400 text-[10px]">
+              * Шалгах: PC-ийн <code>Command Prompt</code> нээж <code class="text-cyan-300">ping 192.168.10.1</code> (Router) болон <code class="text-cyan-300">ping 192.168.10.20</code> коммандаар холболт бүрэн хангагдсаныг баталгаажуулна.
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INTERACTIVE ARP & PING PACKET SIMULATOR            -->
+    <!-- ========================================================= -->
+    <section id="tab-simulator" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-4 font-mono text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-tactical-border/60 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-2">
+              <i data-lucide="play-circle" class="w-4 h-4"></i> ARP Address Resolution & ICMP Ping Шууд Симулятор
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Эх үүсвэр болон Хүрэх төхөөрөмжийг сонгон багц илгээхэд ARP Broadcast ➔ MAC Learning ➔ ICMP Unicast-ийг алхам алхмаар ажиглана уу.</p>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="sim-source" class="bg-tactical-surface border border-tactical-border text-cyan-300 rounded px-2.5 py-1 text-xs">
+              <option value="PC-ALPHA">Эх: PC-ALPHA (192.168.10.10)</option>
+              <option value="PC-BRAVO">Эх: PC-BRAVO (192.168.10.20)</option>
+              <option value="PC-CHARLIE">Эх: PC-CHARLIE (192.168.10.30)</option>
+              <option value="PC-DELTA">Эх: PC-DELTA (192.168.10.40)</option>
+            </select>
+            <span class="text-slate-500 font-bold">➔</span>
+            <select id="sim-target" class="bg-tactical-surface border border-tactical-border text-emerald-300 rounded px-2.5 py-1 text-xs">
+              <option value="R1-GATEWAY">Хүрэх: R1-GATEWAY (192.168.10.1)</option>
+              <option value="PC-BRAVO">Хүрэх: PC-BRAVO (192.168.10.20)</option>
+              <option value="PC-CHARLIE">Хүрэх: PC-CHARLIE (192.168.10.30)</option>
+              <option value="PC-DELTA">Хүрэх: PC-DELTA (192.168.10.40)</option>
+            </select>
+            <button onclick="launchPingSim()" class="px-4 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs flex items-center gap-1.5 transition hud-glow-cyan shrink-0">
+              <i data-lucide="send" class="w-4 h-4"></i> ПИНГ ИЛГЭЭХ
+            </button>
+          </div>
+        </div>
+
+        <!-- 5-Step Visual Progress Tracker -->
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-center text-[10px]">
+          <div id="sim-step-1" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">1. ARP Cache Check</span>
+            Кэш хоосон ➔ ARP Request (Broadcast)
+          </div>
+          <div id="sim-step-2" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">2. Switch Flooding</span>
+            Свич FF:FF.. broadcast-ийг бүх порт руу цацна
+          </div>
+          <div id="sim-step-3" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">3. ARP Reply</span>
+            Зөвхөн зорилтот төхөөрөмж MAC хаягаа илгээнэ
+          </div>
+          <div id="sim-step-4" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">4. ICMP Echo Request</span>
+            Шууд Unicast-аар Ping багц очих
+          </div>
+          <div id="sim-step-5" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">5. ICMP Echo Reply</span>
+            Reply from target: time&lt;1ms (100% Success)
+          </div>
+        </div>
+
+        <!-- Dynamic Output Console Log -->
+        <div class="p-4 bg-tactical-bg rounded-lg border border-tactical-border">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2 text-[11px] mb-2">
+            <span class="text-slate-400">PACKET INSPECTION & PROTOCOL TRACE:</span>
+            <span id="sim-status-badge" class="px-2.5 py-0.5 rounded bg-tactical-surface text-slate-400 font-bold">
+              IDLE (ХҮЛЭЭГДЭЖ БАЙНА)
+            </span>
+          </div>
+          <div id="sim-log-box" class="space-y-1.5 text-[11px] text-slate-300 min-h-[90px]">
+            <div class="text-slate-500 italic">'Пинг илгээх' товчлуур дээр дарж сүлжээний багцын бодит урсгалыг харна уу.</div>
+          </div>
+        </div>
+
+        <!-- Live Updated Tables: ARP Table & Switch MAC Address Table -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          
+          <!-- Source PC ARP Cache Table -->
+          <div class="bg-black/60 p-3.5 rounded border border-tactical-border space-y-2">
+            <div class="flex items-center justify-between text-cyan-400 font-bold border-b border-tactical-border/60 pb-1.5">
+              <span class="flex items-center gap-1.5"><i data-lucide="hard-drive" class="w-4 h-4"></i> PC-ALPHA: ARP Cache Table (<code class="text-white">arp -a</code>)</span>
+              <span class="text-[10px] text-slate-400">Host Memory</span>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+              <table class="w-full text-left text-[10.5px]">
+                <thead class="text-slate-500 border-b border-tactical-border/40">
+                  <tr><th>Internet Address (IP)</th><th>Physical Address (MAC)</th><th>Type</th></tr>
+                </thead>
+                <tbody id="arp-table-body" class="divide-y divide-tactical-border/30 text-slate-300">
+                  <tr><td class="py-1 text-slate-500 italic" colspan="3">ARP кэш хоосон байна (Пинг хийгээгүй).</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Switch MAC Address Table -->
+          <div class="bg-black/60 p-3.5 rounded border border-tactical-border space-y-2">
+            <div class="flex items-center justify-between text-emerald-400 font-bold border-b border-tactical-border/60 pb-1.5">
+              <span class="flex items-center gap-1.5"><i data-lucide="layers" class="w-4 h-4"></i> SW-LAN-CORE: MAC Table (<code class="text-white">show mac address-table</code>)</span>
+              <span class="text-[10px] text-slate-400">CAM Table</span>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+              <table class="w-full text-left text-[10.5px]">
+                <thead class="text-slate-500 border-b border-tactical-border/40">
+                  <tr><th>Vlan</th><th>Mac Address</th><th>Type</th><th>Ports</th></tr>
+                </thead>
+                <tbody id="mac-table-body" class="divide-y divide-tactical-border/30 text-slate-300">
+                  <tr><td class="py-1">1</td><td class="text-cyan-300">0001.63A1.1111</td><td>DYNAMIC</td><td class="text-emerald-400">Fa0/2 (PC-ALPHA)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: MULTI-DEVICE VIRTUAL CLI TERMINAL                  -->
+    <!-- ========================================================= -->
+    <section id="tab-terminal" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyan-400 font-bold uppercase tracking-widest">TACTICAL MULTI-PROMPT CONSOLE</span>
+          <h2 class="text-base font-bold text-white mt-0.5">Cisco IOS & Workstation Мульти-Төхөөрөмж Консол</h2>
+          <p class="text-xs text-slate-400 mt-1 font-mono">
+            R1-GATEWAY#, SW-LAN-CORE#, эсвэл PC-ALPHA&gt; төхөөрөмжийг сонгон бодит тушаалуудыг бичиж үр дүнг шалгана уу.
+          </p>
+        </div>
+
+        <!-- Mode Toggle & Quick Command Badges -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0 font-mono text-xs">
+          <select id="cli-device-select" onchange="switchCliDevice()" class="bg-tactical-surface border border-tactical-border text-cyan-300 rounded px-2.5 py-1">
+            <option value="R1">R1-GATEWAY# (Cisco Router 2911/4321)</option>
+            <option value="SW">SW-LAN-CORE# (Catalyst 2960 Switch)</option>
+            <option value="PC">PC-ALPHA&gt; (C:\> Command Prompt)</option>
+          </select>
+          <button onclick="runCliQuick('show ip int br')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition">
+            show ip int br
+          </button>
+          <button onclick="runCliQuick('ping 192.168.10.1')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition">
+            ping 192.168.10.1
+          </button>
+          <button onclick="runCliQuick('show mac address-table')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition">
+            show mac table
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Output Screen -->
+      <div class="bg-black/95 rounded-lg border border-tactical-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-tactical-surface px-4 py-2 border-b border-tactical-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="cli-header-title" class="text-slate-300 font-bold ml-2">R1-GATEWAY# (Cisco IOS-XE Release 17.6)</span>
+          </div>
+          <span class="text-[10px] text-cyan-400 font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span> CONSOLE LINE 0 CONNECTED
+          </span>
+        </div>
+
+        <div id="cli-screen" class="p-4 overflow-y-auto custom-scrollbar text-cyan-300 min-h-[300px] max-h-[420px] space-y-2">
+          <div class="text-slate-400">
+            Cisco IOS Software, C2900 Software (C2900-UNIVERSALK9-M), Version 15.1(4)M4<br>
+            Technical Support: http://www.cisco.com/techsupport<br><br>
+            <span class="text-cyan-400 font-bold">Зөвлөмж:</span> Дараах тушаалуудыг бичиж шалгах боломжтой:<br>
+            • <code class="text-white">show ip interface brief</code> (Интерфэйсийн IP болон Status, Protocol шалгах)<br>
+            • <code class="text-white">show interfaces gigabitEthernet 0/0/0</code> (Портын хурд, дуплекс, MAC шалгах)<br>
+            • <code class="text-white">show arp</code> (Чиглүүлэгчийн ARP хүснэгт харах)<br>
+            • <code class="text-white">show mac address-table</code> (Свичийн горимд MAC хүснэгт харах)<br>
+            • <code class="text-white">ping 192.168.10.10</code> (LAN доторх PC руу холболт шалгах)<br>
+            • <code class="text-white">ipconfig /all</code> (PC горимд сүлжээний карт шалгах)<br>
+            • <code class="text-white">arp -a</code> (PC горимд ARP кэш харах)<br>
+            • <code class="text-white">clear</code> (дэлгэц цэвэрлэх)<br>
+          </div>
+        </div>
+
+        <!-- Terminal Input Bar -->
+        <div class="p-3 bg-tactical-surface/80 border-t border-tactical-border flex items-center space-x-2">
+          <span id="cli-prompt-lbl" class="text-cyan-400 font-bold select-none">R1-GATEWAY# </span>
+          <input type="text" id="cli-input-box" placeholder="Командоо бичнэ үү (Жишээ нь: show ip interface brief) ..." 
+                 class="bg-transparent border-none outline-none text-cyan-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="handleCliInput()" class="px-3 py-1 bg-cyan-500/20 hover:bg-cyan-500 hover:text-black text-cyan-300 border border-cyan-500/40 rounded transition">
+            EXEC
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: 4 REAL-WORLD BEGINNER TROUBLESHOOTING DRILLS       -->
+    <!-- ========================================================= -->
+    <section id="tab-drills" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border">
+        <h2 class="text-base font-mono font-bold text-amber-400 uppercase flex items-center gap-2">
+          <i data-lucide="wrench" class="w-5 h-5"></i> Эхлэн Суралцагчдад Тохиолддог 4 Ноцтой Алдаа ба Засварлах Арга (Troubleshooting Drills)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Packet Tracer лаборатори дээр оюутнуудын 80% гаргадаг түгээмэл алдаанууд ба тэдгээрийг мэргэжлийн түвшинд оношлох дараалал.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Drill 1: Administratively Down -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-rose-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 1: "Чиглүүлэгчийн порт 'Administratively Down' төлөвтэй байх"</span>
+            <span class="text-[10px] text-rose-400 bg-rose-950 px-2 py-0.5 rounded border border-rose-800">PORT SHUTDOWN</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> Бүх кабель залгаатай боловч Router-ийн холбоос улаан хэвээр, PC-ээс Gateway (192.168.10.1) рүү пинг хийхэд <em>"Destination Host Unreachable"</em> алдаа гарна.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> <code>show ip interface brief</code> тушаал өгөхөд Status багана нь <strong>administratively down</strong>, Protocol нь <strong>down</strong> гэж харагдана. Cisco чиглүүлэгчийн портууд анхнаасаа унтраалттай ирдэг.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Порт руу орж <code class="text-emerald-300">no shutdown</code> коммандыг заавал өгнө:<br>
+              <code class="text-emerald-300 bg-black/60 p-1.5 rounded block mt-1">R1-GATEWAY(config)# interface GigabitEthernet0/0/0<br>R1-GATEWAY(config-if)# no shutdown</code>
+            </p>
+          </div>
+        </div>
+
+        <!-- Drill 2: Missing Default Gateway on PC -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-amber-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 2: "PC дээр Default Gateway орхигдох эсвэл буруу бичигдэх"</span>
+            <span class="text-[10px] text-amber-400 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">NO GATEWAY</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> PC хоорондоо пинг хийж болоод байгаа боловч Router Gateway (192.168.10.1) эсвэл гадаад сүлжээ рүү пинг очихгүй <em>"Request timed out"</em> болно.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Компьютерийн Command Prompt дээр <code class="text-white">ipconfig /all</code> тушаал өгөхөд <strong>Default Gateway: 0.0.0.0</strong> эсвэл хоосон байв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Компьютерийн IP Configuration цонхонд Default Gateway нүдэнд Роутерын интерфэйсийн хаяг болох <code class="text-amber-300">192.168.10.1</code>-ийг зөв оруулах.</p>
+          </div>
+        </div>
+
+        <!-- Drill 3: Subnet Mask Mismatch (/24 vs /28) -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-cyan-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 3: "Subnet Mask-ийн зөрчил (Маск андуурч тавих)"</span>
+            <span class="text-[10px] text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">MASK MISMATCH</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> PC-ALPHA (192.168.10.10) нь PC-DELTA (192.168.10.40) рүү пинг хийхэд очихгүй байна. Гэтэл хоёулаа нэг свичид залгаатай.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> PC-ALPHA дээр маскыг андуурч <code>255.255.255.240 (/28)</code> гэж бичсэн байв. /28 үед сүлжээ 192.168.10.0-15 хүртэл тул 192.168.10.40-ийг гадаад сүлжээ гэж үзэн Gateway рүү шидэх гэж оролдоод бүтэлгүйтэв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Бүх PC-үүд болон чиглүүлэгчийн дэд сүлжээний маскыг бүгдийг нь ижил <code class="text-cyan-300">255.255.255.0 (/24)</code> болгон жигдлэх.</p>
+          </div>
+        </div>
+
+        <!-- Drill 4: Wrong Cable Type Selection -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-purple-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 4: "Кабелийн төрлийг андуурах (Console кабель ашиглах)"</span>
+            <span class="text-[10px] text-purple-400 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">WRONG CABLE</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> PC ба свич хооронд кабель залгасан боловч холболтын LED огт асахгүй, сүлжээний урсгал 0% байна.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Оюутан Ethernet кабель биш цайвар цэнхэр өнгийн <strong>Console (RS-232)</strong> кабель сонгоод PC-ийн RS-232 портыг Свичийн Console порттой холбочихсон байв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Console кабелийг устгаад <strong>Copper Straight-Through (хатуу хар шулуун)</strong> кабелиар PC-ийн FastEthernet0-ийг Свичийн FastEthernet0/x портод залгах.</p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: 10 CCNA ASSESSMENT QUIZ & REPORT GENERATOR         -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <!-- Quiz Header -->
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyan-400 font-bold uppercase tracking-widest">МЭДЛЭГИЙН ШАЛГАЛТ // EVALUATION</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">LAN Байгуулалт & Packet Tracer 10 Сорил Тест</h2>
+          <p class="text-xs text-slate-300 mt-1 font-mono">CCNA түвшний 10 асуулт. Хариултаа сонгон зөв/бурууг шалгаж дэлгэрэнгүй тайлбарыг уншина уу.</p>
+        </div>
+
+        <div class="bg-tactical-surface px-4 py-2 rounded-lg border border-tactical-border text-center shrink-0">
+          <span class="text-[10px] font-mono text-slate-400 block">ОНОО</span>
+          <span id="quiz-score" class="text-xl font-mono font-bold text-cyan-400">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Rendered via JS -->
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded bg-tactical-surface hover:bg-tactical-border text-xs font-mono font-bold text-slate-300 flex items-center gap-2 border border-tactical-border transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+      <!-- Official Lab Report Generator -->
+      <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-4 font-mono text-xs mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-tactical-border/60 pb-3">
+          <div>
+            <span class="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">АЖИЛ ДҮГНЭХ // REPORT GENERATOR</span>
+            <h3 class="text-base font-bold text-white mt-0.5">Лабораторийн Албан Ёсны Тайлан Үүсгэгч</h3>
+          </div>
+          <button onclick="copyReport()" class="px-3.5 py-2 rounded bg-cyan-500/20 hover:bg-cyan-500 hover:text-black text-cyan-300 border border-cyan-500/40 text-xs font-bold transition flex items-center gap-2 shrink-0">
+            <i data-lucide="copy" class="w-4 h-4"></i> ТАЙЛАНГ БҮРЭН ХУУЛАХ
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Бат-Эрдэнэ" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-code" value="B220910045" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Огноо:</label>
+            <input type="text" id="rep-date" value="2026-10-28" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Үүсгэгдсэн Тайлан (Markdown Format):</label>
+          <pre id="report-output" class="bg-black/90 p-4 rounded-lg border border-tactical-border text-cyan-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[350px]">
+          </pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-tactical-border/70 bg-tactical-card/70 mt-12 py-5 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ БА ШИЛЖҮҮЛЭГЧ // СЭДЭВ 1. ХИЧЭЭЛ 3: ЭНГИЙН LAN БАЙГУУЛАХ</span>
+      <span class="text-cyan-400/80">LAB ENVIRONMENT: PACKET TRACER 9.0.1 (1 ROUTER + 1 SWITCH + 4 PC)</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // Procedural Audio Synthesizer (Web Audio API)
+    let audioEnabled = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playBeep(freq = 700, duration = 0.05, type = 'sine') {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('audio-toggle');
+      if (audioEnabled) {
+        btn.innerHTML = '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: ИДЭВХЖЛЭЭ");
+      } else {
+        btn.innerHTML = '<i data-lucide="volume-x" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: УНТРААЛАА");
+      }
+      lucide.createIcons();
+    }
+
+    // Tab Navigation Logic
+    function switchTab(tabId) {
+      playBeep(800, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === tabId) {
+          btn.classList.add('bg-cyan-500/15', 'text-cyan-400', 'border-cyan-500/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-cyan-500/15', 'text-cyan-400', 'border-cyan-500/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Toast Notification helper
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.innerText = msg;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2500);
+    }
+
+    // Copy to clipboard helper
+    function copyCode(elementId) {
+      playBeep(950, 0.06);
+      const text = document.getElementById(elementId).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("СКРИПТ САНАХ ОЙД ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("СКРИПТ САНАХ ОЙД ХУУЛАГДЛАА!");
+      });
+    }
+
+    // =========================================================
+    // INTERACTIVE ARP & PING SIMULATOR
+    // =========================================================
+    let simInProgress = false;
+    const deviceIPs = {
+      'R1-GATEWAY': '192.168.10.1',
+      'PC-ALPHA': '192.168.10.10',
+      'PC-BRAVO': '192.168.10.20',
+      'PC-CHARLIE': '192.168.10.30',
+      'PC-DELTA': '192.168.10.40'
+    };
+    const deviceMACs = {
+      'R1-GATEWAY': '0001.9654.0001',
+      'PC-ALPHA': '0001.63A1.1111',
+      'PC-BRAVO': '0001.63B2.2222',
+      'PC-CHARLIE': '0001.63C3.3333',
+      'PC-DELTA': '0001.63D4.4444'
+    };
+    const devicePorts = {
+      'R1-GATEWAY': 'Fa0/1',
+      'PC-ALPHA': 'Fa0/2',
+      'PC-BRAVO': 'Fa0/3',
+      'PC-CHARLIE': 'Fa0/4',
+      'PC-DELTA': 'Fa0/5'
+    };
+
+    function launchPingSim() {
+      if (simInProgress) return;
+      simInProgress = true;
+      playBeep(650, 0.05);
+
+      const src = document.getElementById('sim-source').value;
+      const dst = document.getElementById('sim-target').value;
+      const logBox = document.getElementById('sim-log-box');
+      const status = document.getElementById('sim-status-badge');
+      const steps = [1, 2, 3, 4, 5].map(i => document.getElementById(`sim-step-${i}`));
+
+      // Reset styles
+      steps.forEach(s => {
+        s.className = "p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400";
+      });
+      logBox.innerHTML = '';
+      status.className = "px-2.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500 font-bold";
+      status.innerText = "SIMULATION IN PROGRESS...";
+
+      // Step 1: ARP Cache Lookup
+      setTimeout(() => {
+        playBeep(700, 0.06);
+        steps[0].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+        logBox.innerHTML += `<div><span class="text-cyan-400 font-bold">[1. ARP LOOKUP]:</span> ${src} санах ойдоо шалгав. ${dst} (${deviceIPs[dst]})-ийн MAC хаяг КЭШ-Д БАЙХГҮЙ тул <strong>ARP Request</strong> үүсгэв.</div>`;
+      }, 500);
+
+      // Step 2: Switch Flooding (Broadcast)
+      setTimeout(() => {
+        playBeep(850, 0.06);
+        steps[1].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+        logBox.innerHTML += `<div><span class="text-amber-400 font-bold">[2. SWITCH FLOODING]:</span> Свич SW-LAN-CORE нь <code>FF:FF:FF:FF:FF:FF</code> broadcast хүрээг ирсэн портоос бусад бүх порт руу цацав. Зэрэгцээд <strong>${deviceMACs[src]}</strong> хаягийг <strong>${devicePorts[src]}</strong> портод суралцав!</div>`;
+      }, 1600);
+
+      // Step 3: ARP Reply (Unicast)
+      setTimeout(() => {
+        playBeep(700, 0.06);
+        steps[2].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+        logBox.innerHTML += `<div><span class="text-emerald-400 font-bold">[3. ARP REPLY]:</span> ${dst} нь <em>"192.168.10.x би байна, миний MAC: ${deviceMACs[dst]}"</em> гэсэн хариуг ${src} рүү Unicast-аар илгээв.</div>`;
+        updateArpTable(deviceIPs[dst], deviceMACs[dst]);
+        updateMacTable(deviceMACs[dst], devicePorts[dst]);
+      }, 2700);
+
+      // Step 4: ICMP Echo Request
+      setTimeout(() => {
+        playBeep(900, 0.07);
+        steps[3].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+        logBox.innerHTML += `<div><span class="text-cyan-400 font-bold">[4. ICMP ECHO REQUEST]:</span> ${src} одоо MAC хаягийг мэдсэн тул зорилтот ${deviceIPs[dst]} рүү 32 байт өгөгдөл бүхий <strong>Echo Request</strong> багц илгээв.</div>`;
+      }, 3800);
+
+      // Step 5: ICMP Echo Reply
+      setTimeout(() => {
+        playBeep(1100, 0.09);
+        steps[4].className = "p-2.5 rounded bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold hud-glow-emerald";
+        logBox.innerHTML += `<div><span class="text-emerald-400 font-bold">[5. ICMP ECHO REPLY]:</span> Reply from ${deviceIPs[dst]}: bytes=32 time&lt;1ms TTL=128 (Success rate 100%). LAN холболт бүрэн найдвартай ажиллаж байна!</div>`;
+        status.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500 font-bold";
+        status.innerText = "SUCCESS (PING 100% OK)";
+        showToast("ПИНГ БА АРП ХОЛБОЛТ БАТАЛГААЖЛАА");
+        simInProgress = false;
+      }, 4900);
+    }
+
+    function updateArpTable(ip, mac) {
+      const tbody = document.getElementById('arp-table-body');
+      tbody.innerHTML = `
+        <tr class="hover:bg-tactical-surface/50">
+          <td class="py-1 text-emerald-300 font-bold">${ip}</td>
+          <td class="py-1 text-cyan-300">${mac}</td>
+          <td class="py-1 text-slate-400">dynamic</td>
+        </tr>
+      `;
+    }
+
+    function updateMacTable(mac, port) {
+      const tbody = document.getElementById('mac-table-body');
+      tbody.innerHTML += `
+        <tr class="hover:bg-tactical-surface/50">
+          <td class="py-1">1</td>
+          <td class="text-cyan-300 font-bold">${mac}</td>
+          <td>DYNAMIC</td>
+          <td class="text-emerald-400 font-bold">${port}</td>
+        </tr>
+      `;
+    }
+
+    // =========================================================
+    // MULTI-DEVICE VIRTUAL CLI TERMINAL
+    // =========================================================
+    let currentCliDevice = "R1";
+    const cliScreen = document.getElementById('cli-screen');
+    const cliInput = document.getElementById('cli-input-box');
+    const cliPrompt = document.getElementById('cli-prompt-lbl');
+    const cliTitle = document.getElementById('cli-header-title');
+
+    function switchCliDevice() {
+      currentCliDevice = document.getElementById('cli-device-select').value;
+      if (currentCliDevice === "R1") {
+        cliPrompt.innerText = "R1-GATEWAY# ";
+        cliTitle.innerText = "R1-GATEWAY# (Cisco ISR 4321 / 2911 Router)";
+      } else if (currentCliDevice === "SW") {
+        cliPrompt.innerText = "SW-LAN-CORE# ";
+        cliTitle.innerText = "SW-LAN-CORE# (Cisco Catalyst 2960-24TT Switch)";
+      } else {
+        cliPrompt.innerText = "C:\\Users\\PC-ALPHA> ";
+        cliTitle.innerText = "PC-ALPHA (Windows Command Prompt - 192.168.10.10)";
+      }
+      playBeep(700, 0.04);
+    }
+
+    if (cliInput) {
+      cliInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') handleCliInput();
+      });
+    }
+
+    function handleCliInput() {
+      const val = cliInput.value.trim();
+      if (!val) return;
+      runCliCommand(val);
+      cliInput.value = '';
+    }
+
+    function runCliQuick(cmd) {
+      if (cmd.startsWith("show mac")) {
+        document.getElementById('cli-device-select').value = "SW";
+      } else if (cmd.startsWith("ipconfig") || cmd.startsWith("arp -a")) {
+        document.getElementById('cli-device-select').value = "PC";
+      } else {
+        document.getElementById('cli-device-select').value = "R1";
+      }
+      switchCliDevice();
+      runCliCommand(cmd);
+    }
+
+    function runCliCommand(cmd) {
+      playBeep(850, 0.05);
+      const clean = cmd.trim();
+
+      if (clean.toLowerCase() === 'clear' || clean.toLowerCase() === 'cls') {
+        cliScreen.innerHTML = '';
+        return;
+      }
+
+      const userLine = document.createElement('div');
+      userLine.className = 'text-white font-bold mt-2';
+      userLine.innerHTML = `${cliPrompt.innerText} <span class="text-cyan-300">${clean}</span>`;
+      cliScreen.appendChild(userLine);
+
+      const respLine = document.createElement('div');
+      respLine.className = 'text-slate-300 mt-1 leading-relaxed';
+      const low = clean.toLowerCase();
+
+      if (low === 'help') {
+        respLine.innerHTML = `
+Боломжит тушаалууд:
+[Router / Switch]:
+- show ip interface brief (эсвэл show ip int br)
+- show interfaces gigabitEthernet 0/0/0
+- show arp
+- show mac address-table
+- ping 192.168.10.10
+- write memory
+[PC Command Prompt]:
+- ipconfig /all
+- ping 192.168.10.1
+- arp -a
+- clear / cls (дэлгэц цэвэрлэх)`;
+      } else if (low.includes('show ip interface brief') || low.includes('show ip int br')) {
+        if (currentCliDevice === "R1") {
+          respLine.innerHTML = `
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   192.168.10.1    YES manual up                    up
+GigabitEthernet0/0/1   unassigned      YES unset  administratively down down
+GigabitEthernet0/0/2   unassigned      YES unset  administratively down down
+Vlan1                  unassigned      YES unset  administratively down down`;
+        } else if (currentCliDevice === "SW") {
+          respLine.innerHTML = `
+Interface              IP-Address      OK? Method Status                Protocol
+Vlan1                  192.168.10.2    YES manual up                    up
+FastEthernet0/1        unassigned      YES unset  up                    up
+FastEthernet0/2        unassigned      YES unset  up                    up
+FastEthernet0/3        unassigned      YES unset  up                    up
+FastEthernet0/4        unassigned      YES unset  up                    up
+FastEthernet0/5        unassigned      YES unset  up                    up`;
+        } else {
+          respLine.innerHTML = `<span class="text-rose-400">'show' комманд нь Cisco төхөөрөмжийнх. PC дээр 'ipconfig /all' эсвэл 'ping' ашиглана уу.</span>`;
+        }
+      } else if (low.includes('show interfaces gigabitethernet 0/0/0') || low.includes('show int g0/0/0')) {
+        respLine.innerHTML = `
+GigabitEthernet0/0/0 is up, line protocol is up
+  Hardware is CN Gigabit Ethernet, address is 0001.9654.0001 (bia 0001.9654.0001)
+  Description: LAN-CORE-DEFAULT-GATEWAY
+  Internet address is 192.168.10.1/24
+  MTU 1500 bytes, BW 1000000 Kbit/sec, DLY 10 usec,
+     reliability 255/255, txload 1/255, rxload 1/255
+  Encapsulation ARPA, loopback not set
+  Keepalive set (10 sec)
+  Full Duplex, 1000Mbps, media type is RJ45`;
+      } else if (low.includes('show mac address-table') || low.includes('show mac-address-table')) {
+        respLine.innerHTML = `
+          Mac Address Table
+-------------------------------------------
+
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+   1    0001.9654.0001    DYNAMIC     Fa0/1 (R1-GATEWAY)
+   1    0001.63a1.1111    DYNAMIC     Fa0/2 (PC-ALPHA)
+   1    0001.63b2.2222    DYNAMIC     Fa0/3 (PC-BRAVO)
+   1    0001.63c3.3333    DYNAMIC     Fa0/4 (PC-CHARLIE)
+   1    0001.63d4.4444    DYNAMIC     Fa0/5 (PC-DELTA)
+Total Mac Addresses for this criterion: 5`;
+      } else if (low.includes('show arp')) {
+        respLine.innerHTML = `
+Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+Internet  192.168.10.1            -   0001.9654.0001  ARPA   GigabitEthernet0/0/0
+Internet  192.168.10.10           2   0001.63a1.1111  ARPA   GigabitEthernet0/0/0
+Internet  192.168.10.20           4   0001.63b2.2222  ARPA   GigabitEthernet0/0/0`;
+      } else if (low.includes('ipconfig /all') || low.includes('ipconfig')) {
+        respLine.innerHTML = `
+FastEthernet0 Connection:
+   Physical Address . . . . . . . . . : 0001.63A1.1111
+   IP Address . . . . . . . . . . . . : 192.168.10.10
+   Subnet Mask. . . . . . . . . . . . : 255.255.255.0
+   Default Gateway. . . . . . . . . . : 192.168.10.1
+   DNS Server . . . . . . . . . . . . : 0.0.0.0`;
+      } else if (low.includes('arp -a')) {
+        respLine.innerHTML = `
+Interface: 192.168.10.10 --- 0x2
+  Internet Address      Physical Address      Type
+  192.168.10.1          0001.9654.0001        dynamic
+  192.168.10.20         0001.63b2.2222        dynamic`;
+      } else if (low.includes('ping')) {
+        if (currentCliDevice === "PC") {
+          respLine.innerHTML = `
+Pinging target with 32 bytes of data:
+Reply from target: bytes=32 time<1ms TTL=128
+Reply from target: bytes=32 time<1ms TTL=128
+Reply from target: bytes=32 time<1ms TTL=128
+Reply from target: bytes=32 time<1ms TTL=128
+
+Ping statistics:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 1ms, Average = 0ms`;
+        } else {
+          respLine.innerHTML = `
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to target, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms`;
+        }
+      } else {
+        respLine.innerHTML = `<span class="text-rose-400">Тушаал олдсонгүй. 'help' гэж бичиж боломжит командуудыг харна уу.</span>`;
+      }
+
+      cliScreen.appendChild(respLine);
+      cliScreen.scrollTop = cliScreen.scrollHeight;
+    }
+
+    // =========================================================
+    // 10 CCNA ASSESSMENT QUIZ QUESTIONS
+    // =========================================================
+    const quizData = [
+      {
+        q: "1. Компьютер (PC) болон Свич (Catalyst 2960)-ийн хооронд ямар төрлийн Ethernet кабель ашиглан холбох ёстой вэ?",
+        options: [
+          "Copper Cross-Over (Урвуу кабель)",
+          "Copper Straight-Through (Шулуун кабель)",
+          "Console кабель",
+          "Fiber Optic кабель"
+        ],
+        ans: 1,
+        exp: "Өөр түвшний төхөөрөмжүүд болох PC (MDI) болон Switch (MDI-X)-ийг хооронд нь заавал Copper Straight-Through буюу шулуун кабелиар холбодог."
+      },
+      {
+        q: "2. Cisco чиглүүлэгчийн шинээр холбосон GigabitEthernet0/0/0 интерфейсийн холболтын LED яагаад шууд асахгүй Улаан (Red) хэвээр байдаг вэ?",
+        options: [
+          "Кабель тасархай байна",
+          "Cisco чиглүүлэгчийн портууд анхнаасаа 'shutdown' төлөвтэй ирдэг тул 'no shutdown' хийх шаардлагатай",
+          "IP хаяг оноогоогүй байна",
+          "Свич дээр VLAN тохируулаагүй байна"
+        ],
+        ans: 1,
+        exp: "Cisco чиглүүлэгчийн бүх физик портууд аюулгүй байдлын үүднээс анхнаасаа унтраалттай (administratively down) байдаг тул порт дээр 'no shutdown' тушаалыг өгч асаадаг."
+      },
+      {
+        q: "3. 192.168.10.0/24 сүлжээнд 192.168.10.1 хаягийг Router-ийн интерфэйст оноосон бол уг хаяг ажлын станцууд (PC)-ийн хувьд ямар үүрэгтэй байх вэ?",
+        options: [
+          "DNS Server",
+          "DHCP Relay Server",
+          "Default Gateway (Үндсэн гарц)",
+          "Loopback Address"
+        ],
+        ans: 2,
+        exp: "Компьютер өөрийн дэд сүлжээнээс гадагш (өөр LAN эсвэл интернэт) өгөгдөл илгээхдээ тухайн дэд сүлжээг чиглүүлэгчтэй холбож буй гарц буюу Default Gateway (192.168.10.1)-д илгээдэг."
+      },
+      {
+        q: "4. Компьютер өөр төхөөрөмжийн IP хаягийг мэдэж байгаа боловч холбогдох Layer 2 MAC хаягийг нь олохын тулд ямар протоколыг ашигладаг вэ?",
+        options: [
+          "DNS",
+          "ARP (Address Resolution Protocol)",
+          "DHCP",
+          "ICMP"
+        ],
+        ans: 1,
+        exp: "ARP (Address Resolution Protocol) нь сүлжээний 3-р түвшний IP хаягийг 2-р түвшний физик MAC хаяг руу хөрвүүлэх, илрүүлэх үндсэн үүрэгтэй протокол юм."
+      },
+      {
+        q: "5. Свич (Catalyst 2960) шинээр орж ирсэн багцын хүрээнээс ямар мэдээллийг ашиглан өөрийн MAC Address Table (CAM Table)-ийг шинэчилж суралцдаг вэ?",
+        options: [
+          "Хүрээний Destination MAC хаяг",
+          "Хүрээний Source (Эх үүсвэр) MAC хаяг ба орж ирсэн порт",
+          "IP толгой дахь TTL утга",
+          "ARP Request-ийн төрөл"
+        ],
+        ans: 1,
+        exp: "Свич нь ямар ч хүрээг хүлээн авах үедээ түүний 'Source MAC' буюу илгээгчийн MAC хаягийг тухайн орж ирсэн физик порттойгоо уялдуулан MAC Address Table-дээ автоматаар бүртгэж суралцдаг."
+      },
+      {
+        q: "6. PC-ALPHA (192.168.10.10) нь PC-BRAVO (192.168.10.20) руу өгөгдөл илгээхэд илгээгдэх анхны ARP Request багцын хүрэх MAC (Destination MAC) хаяг ямар байх вэ?",
+        options: [
+          "192.168.10.1-ийн MAC хаяг",
+          "FF:FF:FF:FF:FF:FF (Broadcast)",
+          "00:00:00:00:00:00",
+          "PC-BRAVO-ийн бодит MAC хаяг"
+        ],
+        ans: 1,
+        exp: "PC-ALPHA хүрэх MAC-ийг мэдэхгүй байгаа тул сүлжээний бүх төхөөрөмж рүү сонсогдох Broadcast буюу FF:FF:FF:FF:FF:FF хаягаар ARP хүсэлтийг цацдаг."
+      },
+      {
+        q: "7. Cisco чиглүүлэгч дээр 'no ip domain-lookup' тушаалыг global configuration горимд өгөхийн гол ашиг тус юу вэ?",
+        options: [
+          "Интернэтийн холболтыг хаах",
+          "Инженер консол дээр комманд буруу шивэх үед DNS сервер рүү нэр хайж хэдэн минут гацахаас сэргийлэх",
+          "IP хаяг давхардахаас хамгаалах",
+          "Маршрутчлалыг хурдасгах"
+        ],
+        ans: 1,
+        exp: "Cisco төхөөрөмжүүд мэдэхгүй тушаал оруулахад түүнийг домайн нэр гэж үзээд 255.255.255.255 руу DNS хайлт хийж консолыг 1-2 минут гацаадаг тул 'no ip domain-lookup' өгч зогсоодог."
+      },
+      {
+        q: "8. PC-ийн Command Prompt дээр компьютерийн IP хаяг, Subnet Mask, MAC хаяг болон Default Gateway-ийг хамтад нь харуулдаг тушаал аль нь вэ?",
+        options: [
+          "ping 127.0.0.1",
+          "arp -d",
+          "ipconfig /all",
+          "tracert 192.168.10.1"
+        ],
+        ans: 2,
+        exp: "Windows OS дээр 'ipconfig /all' тушаал нь физик MAC хаяг, IP хаяг, Subnet Mask болон Default Gateway-ийн бүх дэлгэрэнгүй мэдээллийг хэвлэдэг."
+      },
+      {
+        q: "9. Свичийн өөрийн удирдлагын хаяг болох SVI (Switch Virtual Interface Vlan1)-д яагаад 'ip default-gateway 192.168.10.1' тушаал өгөх шаардлагатай вэ?",
+        options: [
+          "Компьютерууд интернэтэд орохын тулд",
+          "Өөр дэд сүлжээ эсвэл зайнаас (SSH/Telnet) свич рүү хандаж удирдахад хариу багцыг гарц руу илгээхийн тулд",
+          "Свич дээр STP идэвхжүүлэхийн тулд",
+          "Бүх порт асаахын тулд"
+        ],
+        ans: 1,
+        exp: "Свич нь Layer 2 төхөөрөмж тул өөр дэд сүлжээнээс ирсэн удирдлагын (SSH, Ping) багцад хариу илгээхийн тулд өөрийн гэсэн Default Gateway заалгах хэрэгтэй болдог."
+      },
+      {
+        q: "10. Чиглүүлэгч дээр хийсэн тохиргоо төхөөрөмжийг унтрааж асаахад арилахгүй үлдэхийн тулд ямар тушаалаар хадгалах ёстой вэ?",
+        options: [
+          "save config",
+          "copy running-config startup-config (эсвэл write memory)",
+          "commit changes",
+          "reload"
+        ],
+        ans: 1,
+        exp: "Cisco төхөөрөмж дээр идэвхтэй тохиргоо DRAM-д (running-config) байдаг тул NVRAM-д (startup-config) хадгалахын тулд 'write memory' эсвэл 'copy run start' тушаал ашигладаг."
+      }
+    ];
+
+    let userAnswers = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizData.map((q, idx) => `
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-3" id="q-box-${idx}">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${q.q}</p>
+          <div class="space-y-2 font-mono text-xs">
+            ${q.options.map((opt, optIdx) => `
+              <button onclick="handleQuizAns(${idx}, ${optIdx})" id="q-opt-${idx}-${optIdx}" 
+                      class="w-full text-left p-2.5 rounded transition border border-tactical-border/80 bg-tactical-bg hover:border-cyan-400 text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + optIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="q-exp-${idx}" class="hidden p-3 rounded text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function handleQuizAns(qIdx, optIdx) {
+      if (userAnswers[qIdx] !== undefined) return;
+      userAnswers[qIdx] = optIdx;
+
+      const q = quizData[qIdx];
+      const isCorrect = (optIdx === q.ans);
+      playBeep(isCorrect ? 1000 : 350, 0.08);
+
+      const selBtn = document.getElementById(`q-opt-${qIdx}-${optIdx}`);
+      const corBtn = document.getElementById(`q-opt-${qIdx}-${q.ans}`);
+      const expBox = document.getElementById(`q-exp-${qIdx}`);
+
+      if (isCorrect) {
+        selBtn.classList.add('bg-cyan-950/80', 'border-cyan-400', 'text-cyan-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-cyan-950/30 border-cyan-500/50 text-cyan-300 block";
+        expBox.innerHTML = `<strong>ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        selBtn.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-300');
+        corBtn.classList.add('bg-cyan-950/80', 'border-cyan-400', 'text-cyan-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expBox.innerHTML = `<strong>БУРУУ ХАРИУЛТ!</strong> (Зөв хариулт: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      updateQuizScore();
+      updateReportText();
+    }
+
+    function updateQuizScore() {
+      let correct = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizData[k].ans) correct++;
+      });
+      document.getElementById('quiz-score').innerText = `${correct} / 10`;
+    }
+
+    function resetQuiz() {
+      playBeep(650, 0.05);
+      userAnswers = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = `0 / 10`;
+      showToast("СОРИЛ ШИНЭЭР ЭХЭЛЛЭЭ");
+      updateReportText();
+    }
+
+    // =========================================================
+    // OFFICIAL LAB REPORT GENERATOR
+    // =========================================================
+    function updateReportText() {
+      const name = document.getElementById('rep-name').value || "Б. Бат-Эрдэнэ";
+      const code = document.getElementById('rep-code').value || "B220910045";
+      const date = document.getElementById('rep-date').value || "2026-10-28";
+
+      let correct = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizData[k].ans) correct++;
+      });
+
+      const md = `# ЛАБОРАТОРИЙН ТАЙЛАН: ЭНГИЙН LAN СҮЛЖЭЭ БАЙГУУЛАХ
+**Хичээл:** Мэдээллийн Технологи - Сүлжээний Маршрутчлал ба Шилжүүлэгч
+**Сэдэв 1. Хичээл 3:** Cisco Packet Tracer ашиглан сүлжээний төхөөрөмжүүдийг энгийн LAN сүлжээ байгуулах
+**Ажилбарын Нэр:** OPERATION FIRST WIRE // 4-HOUR PRACTICAL DRILL
+**Оюутны Нэр:** ${name}
+**Оюутны Код:** ${code}
+**Гүйцэтгэсэн Огноо:** ${date}
+**Сорилын Үнэлгээ:** ${correct} / 10 (${correct * 10}%)
+
+---
+
+### 1. ТӨХӨӨРӨМЖҮҮДИЙН БҮРДЭЛ & ХОЛБОЛТЫН СХЕМ
+- **Router (Cisco 2911/4321):**
+  * Холболт: G0/0/0 порт ➔ Switch Fa0/1 порт (Copper Straight-Through)
+  * IP Хаяг: 192.168.10.1 /24 (LAN Core Gateway)
+  * 'no shutdown' коммандаар портыг амжилттай идэвхжүүлсэн.
+- **Switch (Cisco Catalyst 2960-24TT):**
+  * SVI Vlan1 IP: 192.168.10.2 /24
+  * Default Gateway: 192.168.10.1
+- **Ажлын Станцууд (4 PC):**
+  * PC-ALPHA: 192.168.10.10 /24 ➔ SW Fa0/2 (GW: 192.168.10.1)
+  * PC-BRAVO: 192.168.10.20 /24 ➔ SW Fa0/3 (GW: 192.168.10.1)
+  * PC-CHARLIE: 192.168.10.30 /24 ➔ SW Fa0/4 (GW: 192.168.10.1)
+  * PC-DELTA: 192.168.10.40 /24 ➔ SW Fa0/5 (GW: 192.168.10.1)
+
+---
+
+### 2. ТУРШИЛТ, БАТАЛГААЖУУЛАЛТ & ХОЛБОЛТЫН ҮР ДҮН
+1. **Чиглүүлэгчийн шалгалт (show ip interface brief):**
+   * GigabitEthernet0/0/0: IP 192.168.10.1, Status: UP, Protocol: UP.
+2. **Пинг шалгалт (ICMP Ping Matrix):**
+   * PC-ALPHA ➔ 192.168.10.1 (Router Gateway): 100% Амжилттай (time<1ms)
+   * PC-ALPHA ➔ 192.168.10.20 (PC-BRAVO): 100% Амжилттай (time<1ms)
+   * PC-ALPHA ➔ 192.168.10.30 (PC-CHARLIE): 100% Амжилттай (time<1ms)
+   * PC-ALPHA ➔ 192.168.10.40 (PC-DELTA): 100% Амжилттай (time<1ms)
+3. **ARP & MAC Хүснэгтийн Шинжилгээ:**
+   * 'arp -a' тушаалаар PC-ALPHA дээр 192.168.10.1-ийн MAC болон PC-BRAVO-ийн MAC амжилттай хадгалагдсан.
+   * 'show mac address-table' тушаалаар свич бүх 5 портын MAC хаягийг Dynamic хэлбэрээр зөв суралцсаныг баталгаажуулсан.
+
+---
+
+### 3. ДҮГНЭЛТ
+Энэхүү дадлагын хичээлээр Cisco Packet Tracer орчинд 1 Router, 1 Switch, 4 PC бүхий Star топологитой LAN сүлжээг 
+шулуун кабелиар зөв угсарч, IP хаяг болон Default Gateway тохируулах арга барилыг эзэмшив. 
+Мөн ARP протокол болон Свичийн MAC суралцах процессын логикийг бодит симуляциар баталгаажуулав.`;
+
+      document.getElementById('report-output').innerText = md;
+    }
+
+    function copyReport() {
+      playBeep(950, 0.06);
+      const text = document.getElementById('report-output').innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      });
+    }
+
+    // App Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuiz();
+      updateReportText();
+      switchTab('tab-theory');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

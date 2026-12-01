@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КИБЕР ТАКТИК СҮЛЖЭЭНИЙ ТӨВ // ACTIVE DIRECTORY, FILE/PRINT, DHCP &amp; DNS СЕРВЕРҮҮД</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tactical: {
+                            bg: '#03080e',
+                            panel: '#071320',
+                            card: '#0a1a2b',
+                            cardAlt: '#0d2238',
+                            border: '#13354e',
+                            borderBright: '#00e5ff',
+                            neonGreen: '#00ff66',
+                            radarGreen: '#2af873',
+                            cyan: '#00e5ff',
+                            amber: '#ffb700',
+                            red: '#ff3344',
+                            purple: '#c084fc',
+                            dimText: '#5c84a5',
+                            darkNavy: '#081423'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                        tech: ['"Chakra Petch"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #03080e;
+            color: #d0e1ea;
+            font-family: 'Chakra Petch', sans-serif;
+            background-image: 
+                linear-gradient(rgba(3, 8, 14, 0.96), rgba(3, 8, 14, 0.98)),
+                radial-gradient(#0d283f 1px, transparent 1px);
+            background-size: 100% 100%, 30px 30px;
+            overflow-x: hidden;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 20, 24, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            z-index: 50;
+            pointer-events: none;
+            opacity: 0.3;
+        }
+
+        .hud-panel {
+            position: relative;
+            border: 1px solid #13354e;
+            background: rgba(7, 19, 32, 0.95);
+            backdrop-filter: blur(6px);
+        }
+        .hud-panel::before, .hud-panel::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+        }
+        .hud-panel::before {
+            top: -1px; left: -1px;
+            border-top: 2px solid #00e5ff;
+            border-left: 2px solid #00e5ff;
+        }
+        .hud-panel::after {
+            bottom: -1px; right: -1px;
+            border-bottom: 2px solid #00e5ff;
+            border-right: 2px solid #00e5ff;
+        }
+
+        .glow-cyan { text-shadow: 0 0 10px rgba(0, 229, 255, 0.6); }
+        .glow-green { text-shadow: 0 0 10px rgba(0, 255, 102, 0.6); }
+        .glow-amber { text-shadow: 0 0 10px rgba(255, 183, 0, 0.6); }
+        .glow-red { text-shadow: 0 0 10px rgba(255, 51, 68, 0.6); }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #03080e; }
+        ::-webkit-scrollbar-thumb { background: #13354e; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00e5ff; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 antialiased selection:bg-tactical-cyan selection:text-black">
+    <div class="scanlines"></div>
+
+    <!-- TACTICAL C4ISR HEADER BAR -->
+    <header class="border-b border-tactical-border bg-tactical-panel sticky top-0 z-40 px-3 py-2 text-xs font-mono">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-2 py-0.5 rounded bg-tactical-card border border-tactical-borderBright text-tactical-borderBright font-bold">
+                    <span class="w-2 h-2 rounded-full bg-tactical-cyan mr-1.5 animate-ping"></span>
+                    C4ISR CORE SERVER TOC // ACTIVE DIRECTORY • KERBEROS • FILE/PRINT • DHCP • DNS
+                </span>
+                <span class="hidden md:inline text-tactical-dimText">| COURSE: 3-RD IT ENTERPRISE SYSTEMS</span>
+                <span class="hidden lg:inline text-tactical-dimText">| SECURE DOMAIN ARCHITECTURE</span>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <span id="tactical-clock" class="text-tactical-amber font-bold tracking-wider">2026-10-21 00:00:00 ZULU</span>
+                <div class="flex items-center space-x-1">
+                    <span class="px-2 py-0.5 bg-tactical-card border border-tactical-border text-tactical-neonGreen font-bold">DC: ONLINE</span>
+                    <button onclick="toggleAudioFx()" id="audio-btn" class="px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-cyan transition">AUDIO: ON</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FAST NAVIGATION BAR -->
+        <nav class="max-w-7xl mx-auto mt-2 pt-2 border-t border-tactical-border/50 flex flex-wrap gap-1.5 text-[11px]">
+            <a href="#mod-ad-core" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">ACTIVE DIRECTORY &amp; KERBEROS (01-08)</a>
+            <a href="#mod-file-print" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">FILE &amp; PRINT SERVICES (09-12)</a>
+            <a href="#mod-dhcp-core" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">DHCP &amp; DORA RELAY (13-17)</a>
+            <a href="#mod-dns-core" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">DNS &amp; AD-INTEGRATED (18-22)</a>
+            <a href="#mod-sec-ops" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">ХАЛДЛАГА, ОНОШИЛГОО &amp; ЛАБ (23-25)</a>
+            <a href="#sim-kerberos" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-cyan hover:text-black border border-tactical-cyan text-tactical-cyan font-bold rounded transition">⚡ KERBEROS 6-ШАТЛАЛТ ТАСАЛБАР</a>
+            <a href="#sim-dora" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-neonGreen hover:text-black border border-tactical-neonGreen text-tactical-neonGreen font-bold rounded transition">📡 DHCP DORA &amp; OPTION СИМУЛЯТОР</a>
+            <a href="#sim-dns" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-amber hover:text-black border border-tactical-amber text-tactical-amber font-bold rounded transition">🌐 DNS ШАТАЛСАН ХАЙЛТЫН ПАЙПЛАЙН</a>
+            <a href="#cli-terminal" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-purple hover:text-black border border-tactical-purple text-tactical-purple rounded transition">SERVER CLI &amp; POWERSHELL</a>
+            <a href="#drills" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-red hover:text-white border border-tactical-red text-tactical-red rounded transition">БАЙЛДААНЫ СОРИЛ</a>
+        </nav>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8 space-y-12">
+
+        <!-- BRIEFING BANNER -->
+        <section class="hud-panel p-6 md:p-8 rounded-lg relative overflow-hidden">
+            <div class="absolute -right-16 -top-16 w-80 h-80 bg-tactical-cyan/10 rounded-full filter blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div>
+                    <div class="flex items-center space-x-2 text-xs font-mono text-tactical-amber mb-2">
+                        <span class="px-2 py-0.5 border border-tactical-amber/40 bg-tactical-amber/10 rounded">МЭДЭЭЛЛИЙН ТЕХНОЛОГИЙН 3-Р КУРС</span>
+                        <span>[СҮЛЖЭЭНИЙ СЕРВЕР СИСТЕМҮҮД // 25 СЛАЙДЫН ЦОГЦ ХИЧЭЭЛ]</span>
+                    </div>
+                    <h1 class="text-3xl md:text-5xl font-bold font-mono tracking-tight text-white mb-2">
+                        ACTIVE DIRECTORY, FILE/PRINT, DHCP БА DNS СЕРВЕРҮҮД
+                    </h1>
+                    <p class="text-base md:text-xl text-tactical-cyan glow-cyan font-mono">
+                        &gt; ТӨВЛӨРСӨН УДИРДЛАГА • КЕРБЕРОС • ENTERPRISE SMB/DFS • DORA RELAY • AD-DNS
+                    </p>
+                    <p class="mt-3 text-sm text-slate-300 max-w-3xl leading-relaxed">
+                        Байгууллагын сүлжээний дэд бүтцийн 4 суурь багана болох Active Directory Domain Services (NTDS.dit өгөгдлийн сан, Forest, Tree, Domain, OU, GPO-ийн LSDOU шатлал), Kerberos v5 баталгаажуулалтын тасалбарт загвар (AS/TGS, TGT, Service Ticket, цагийн 5 минутын шалгуур), 5 FSMO үүрэг (Schema, Domain Naming, RID, Infrastructure, PDC Emulator), Enterprise File &amp; Print үйлчилгээ (SMB 3.0, Share vs NTFS "Most Restrictive Wins", NAS vs SAN, DFS Namespace ба DFS Replication, Print Spooler дараалал), Core DHCP үйлчилгээ (DORA процесс, Scope, Exclusion, Reservation, L3 Relay Agent 'ip helper-address', 50/50 Load Sharing ба Hot Standby Failover), Дэлхийн ба Дотоод DNS систем (Root, TLD, Authoritative, Recursive vs Iterative хайлт, A, PTR, CNAME, MX, SRV бичлэгүүд, AD-Integrated Zone ба _msdcs хавтас), Суурь үйлчилгээний аюулгүй байдал (Rogue DHCP хаалт, DHCP Snooping, DNS Cache Poisoning ба DNSSEC) болон PowerShell/Cisco оношилгооны цогц систем.
+                    </p>
+                </div>
+
+                <div class="flex-shrink-0 flex items-center justify-center">
+                    <div class="border-2 border-dashed border-tactical-borderBright/60 p-4 rounded-lg bg-tactical-card text-center font-mono w-60 shadow-2xl">
+                        <div class="text-[10px] text-tactical-amber tracking-widest uppercase">ENTERPRISE SERVER STACK</div>
+                        <div class="text-3xl font-bold text-tactical-cyan tracking-wider my-1">25 SLIDES</div>
+                        <div class="text-[10px] text-tactical-dimText">AD • KERBEROS • DHCP • DNS</div>
+                        <div class="mt-2 text-[9px] text-slate-300 bg-black/60 p-1.5 rounded border border-tactical-border">
+                            MISSION-CRITICAL INFRASTRUCTURE
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 1: ACTIVE DIRECTORY ARCHITECTURE & KERBEROS (SLIDES 01 - 08) -->
+        <section id="mod-ad-core" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 01: ACTIVE DIRECTORY DOMAIN SERVICES, GPO, KERBEROS БА FSMO ҮҮРГҮҮД</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 01 – 08]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 01-03: Overview & AD DS Basics -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 01-03: СУУРЬ БҮТЭЦ &amp; AD DS</span>
+                        <span>01-03</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">Төвлөрсөн Удирдлага ба NTDS.dit</div>
+                    <p class="text-slate-300">
+                        Компьютер бүр дээр тусдаа хэрэглэгч үүсгэхгүйгээр, төв Domain Controller дээрх нэгдсэн баазад (<strong>NTDS.dit</strong>) удирдах технологи:
+                    </p>
+                    <div class="p-2 bg-black/60 border border-tactical-border rounded space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Single Sign-On (SSO):</strong> Ганц нэр, нууц үгээр файлын сан, имэйл, дотоод системд шууд нэвтэрнэ.</div>
+                        <div>• <strong>Итгэмжлэлийн хүрээ:</strong> Сүлжээний бүх төхөөрөмж, хэрэглэгчийг төвлөрсөн бодлогод захируулна.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 04-05: Logical & Physical AD Architecture -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 04-05: ЛОГИК БА ФИЗИК БҮТЭЦ</span>
+                        <span>04-05</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">Forest, Tree, OU ба Sites</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong class="text-tactical-cyan">Логик шатлал:</strong> Forest (Ой) ➔ Tree ➔ Domain (corp.local) ➔ Organizational Unit (OU).</div>
+                        <div>• <strong class="text-tactical-amber">OU-ийн үүрэг:</strong> Хэлтэс албуудаар (Санхүү, IT) зааглан Group Policy болон захиргааны эрх хуваарилна.</div>
+                        <div>• <strong class="text-tactical-neonGreen">Физик Sites &amp; Subnets:</strong> WAN холболтоор салбар DC-үүд хооронд баазыг шахаж хуулбарлана (Replication).</div>
+                    </div>
+                </div>
+
+                <!-- Slide 06: Group Policy Objects (GPO) -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 06: GROUP POLICY (GPO)</span>
+                        <span>06</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">LSDOU Бодлого ба Хамгаалалт</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• Сүлжээний хэдэн мянган компьютерт нэгэн зэрэг USB хаах, дэлгэц түгжих, нууц үгийн урт заах бодлогыг тараана.</div>
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <strong class="text-tactical-amber">LSDOU Эрэмбэ:</strong> Local ➔ Site ➔ Domain ➔ OU. Хамгийн сүүлийн буюу <strong>OU Policy</strong> нь өмнөхөө даран эцсийн хүчин төгөлдөр болно.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 07-08: Kerberos & FSMO Roles -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-purple border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 07-08: KERBEROS &amp; FSMO</span>
+                        <span>07-08</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">Тасалбарт Загвар ба 5 FSMO Үүрэг</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong class="text-tactical-neonGreen">Kerberos v5:</strong> KDC-ээс TGT болон Service Ticket тасалбар авч нууц үгээ сүлжээгээр явуулалгүй нэвтэрнэ. Цагийн зөрүү 5 минутаас хэтэрч болохгүй.</div>
+                        <div>• <strong class="text-tactical-cyan">5 FSMO Үүрэг:</strong> Schema Master, Domain Naming (Forest-д 1), RID, Infrastructure, PDC Emulator (Домайн бүрд 1 ширхэг).</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: ENTERPRISE FILE & PRINT SERVICES (SLIDES 09 - 12) -->
+        <section id="mod-file-print" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 02: ENTERPRISE ФАЙЛ ХАДГАЛАЛТ (SMB, SAN/NAS, DFS) БА PRINT СЕРВЕР</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 09 – 12]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 09: SMB & Share vs NTFS -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 09: SMB 3.0 &amp; NTFS ACL
+                    </div>
+                    <div class="text-white font-bold">Most Restrictive Wins</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>SMB 3.0 (TCP 445):</strong> Сүлжээгээр файл дамжуулах өндөр хурдны шифрлэлттэй протокол.</div>
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <strong class="text-tactical-amber">Хандалтын дүрэм:</strong> Сүлжээний Share эрх болон дискний NTFS эрх хоёрын <strong>ХАМГИЙН ХАТУУ (Most Restrictive)</strong> нь эцсийн бодит эрх болно.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 10: Storage Hardware NAS vs SAN -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 10: ХАДГАЛАЛТЫН ТЕХНИК
+                    </div>
+                    <div class="text-white font-bold">NAS vs SAN Массив</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>NAS (File-level):</strong> Ethernet сүлжээнд шууд залгагдаж SMB/NFS-ээр файл хуваалцдаг систем.</div>
+                        <div>• <strong>SAN (Block-level):</strong> Fibre Channel (FC) эсвэл iSCSI-ээр серверүүдэд шууд физик диск шиг холбогддог өндөр хурдны сүлжээ.</div>
+                        <div>• <strong>RAID 10 / RAID 6:</strong> Диск шатахад өгөгдөл алдагдахгүй байх хамгаалалт.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 11: Distributed File System (DFS) -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 11: DFS ДЭД СИСТЕМ
+                    </div>
+                    <div class="text-white font-bold">Нэгдсэн Нэрийн Бүтэц</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>DFS Namespaces:</strong> Олон өөр сервер дээрх фолдеруудыг ганц виртуаль зам (<code class="text-tactical-cyan">\\corp.local\Shared</code>) болгон нэгтгэнэ.</div>
+                        <div>• <strong>DFS Replication (DFSR):</strong> Салбар оффисууд хооронд файлын зөвхөн өөрчлөгдсөн битийг алсын зайнаас хуулбарлаж WAN сувгийг хэмнэнэ.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 12: Network Print Server -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-purple font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 12: PRINT SERVER
+                    </div>
+                    <div class="text-white font-bold">Print Spooler Дараалал</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• Олон зуун компьютер дээр тусад нь драйвер суулгахгүйгээр төв серверээс нэгдсэн хяналт хийнэ.</div>
+                        <div>• <strong>Print Spooler (RAW Port 9100):</strong> Хэвлэх ажлуудыг серверийн санах ойд дараалалд оруулж принтерийн ачааллыг зохицуулна.</div>
+                        <div>• GPO-оор ажилтны сууж буй өрөөний принтерийг автоматаар залгана.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: CORE DHCP SERVICES, DORA & RELAY AGENT (SLIDES 13 - 17) -->
+        <section id="mod-dhcp-core" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 03: DHCP СЕРВЕР, DORA МЕХАНИЗМ, L3 RELAY AGENT БА FAILOVER</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 13 – 17]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 13: DHCP Basics & Options -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 13: DHCP СУУРЬ &amp; OPTIONS
+                    </div>
+                    <div class="text-white font-bold">UDP 67/68 ба Scope Options</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• Төхөөрөмж бүрд гараар IP тавихын оронд автоматаар түрээсээр (Lease) олгоно.</div>
+                        <div>• <strong>Option 003:</strong> Router Gateway (192.168.1.1)</div>
+                        <div>• <strong>Option 006:</strong> DNS Server (192.168.1.10)</div>
+                        <div>• <strong>Option 015:</strong> Domain Name (corp.local)</div>
+                    </div>
+                </div>
+
+                <!-- Slide 14: DHCP DORA Process -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 14: DORA МЕХАНИЗМ
+                    </div>
+                    <div class="text-white font-bold">4 Шатлалт Багц Солилцоо</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>1. <strong class="text-tactical-cyan">Discover (Broadcast):</strong> Клиент хайлт хийнэ: "Сервер байна уу? IP хэрэгтэй байна!".</div>
+                        <div>2. <strong class="text-tactical-neonGreen">Offer (Unicast):</strong> Сервер санал болгоно: "192.168.1.50-ийг ав".</div>
+                        <div>3. <strong class="text-tactical-amber">Request (Broadcast):</strong> Клиент сонголтоо зарлана.</div>
+                        <div>4. <strong class="text-tactical-purple">ACK:</strong> Сервер түрээсийг эхлүүлнэ.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 15-16: Scope, Reservation & Relay Agent -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 15-16: SCOPE &amp; RELAY AGENT
+                    </div>
+                    <div class="text-white font-bold">Exclusion, Binding ба IP Helper</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Exclusion:</strong> Сервер, свичүүдийн хаягийг хасна.</div>
+                        <div>• <strong>Reservation:</strong> MAC хаягаар тогтмол IP олгоно.</div>
+                        <div>• <strong>DHCP Relay (GIADDR):</strong> Чиглүүлэгч дээр <code class="text-tactical-cyan">ip helper-address</code> тохируулан Broadcast Discover-ийг өөр VLAN руу Unicast болгон төв серверт зуучилна.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 17: DHCP Failover -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-purple font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 17: DHCP FAILOVER
+                    </div>
+                    <div class="text-white font-bold">Load Sharing vs Hot Standby</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• Сервер гэмтэх үед сүлжээ тасралтгүй ажиллах өндөр бэлэн байдал:</div>
+                        <div>• <strong>Load Sharing (50/50):</strong> Хоёр сервер зэрэг идэвхтэй ажиллаж ачааллаа тэнцүү хуваана.</div>
+                        <div>• <strong>Hot Standby (Active/Passive):</strong> Үндсэн сервер унахад нөөц сервер секундийн дотор хариуцлагыг шилжүүлэн авна.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: DNS RESOLUTION & ACTIVE DIRECTORY INTEGRATION (SLIDES 18 - 22) -->
+        <section id="mod-dns-core" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-purple pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 04: DNS ШАТЛАЛ, ХАЙЛТЫН ДАРААЛАЛ, БИЧЛЭГҮҮД БА AD-INTEGRATED ZONE</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 18 – 22]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 18-19: DNS Hierarchy -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-purple font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 18-19: DNS ШАТАЛСАН МОД
+                    </div>
+                    <div class="text-white font-bold">Root, TLD ба Authoritative</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• Сүлжээний нэршлийг IP болгох утасны дэвтэр (UDP/TCP 53).</div>
+                        <div>• <strong>Root Zone (.):</strong> Дэлхийн 13 үсгэн нэрт кластер сервер.</div>
+                        <div>• <strong>TLD:</strong> .mn, .com, .net дээд түвшний домайнууд.</div>
+                        <div>• <strong>Authoritative DNS:</strong> Байгууллагын нэрийн бүсийн жинхэнэ эх хувийг хадгалах албан ёсны сервер.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 20: Recursive vs Iterative Query -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 20: ХАЙЛТЫН ДАРААЛАЛ
+                    </div>
+                    <div class="text-white font-bold">Recursive vs Iterative</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Recursive:</strong> Клиент дотоод DNS-дээ "Надад энэ хаягийг заавал олж өг" гэж даалгана.</div>
+                        <div>• <strong>Iterative:</strong> Дотоод DNS нь Root ➔ TLD ➔ Authoritative сервер рүү шатлан асууна.</div>
+                        <div>• <strong>DNS Caching:</strong> Олсон хариуг TTL хугацаагаар кэшлэн дараагийн хайлтад шууд өгнө.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 21: Record Types -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 21: DNS БИЧЛЭГҮҮД
+                    </div>
+                    <div class="text-white font-bold">A, PTR, CNAME, MX, SRV</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>A / AAAA:</strong> Нэрийг IPv4 / IPv6 хаяг болгоно.</div>
+                        <div>• <strong>PTR:</strong> Дэд сүлжээний урвуу хайлт (IP ➔ Нэр).</div>
+                        <div>• <strong>CNAME:</strong> Серверт хоч нэр өгөх (Alias).</div>
+                        <div>• <strong>MX:</strong> Имэйл серверийн чиглүүлэгч.</div>
+                        <div>• <strong>SRV:</strong> Үйлчилгээний порт заах (Active Directory суурь).</div>
+                    </div>
+                </div>
+
+                <!-- Slide 22: AD-Integrated DNS & _msdcs -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 22: AD БА DNS НЭГДЭЛ
+                    </div>
+                    <div class="text-white font-bold">_msdcs ба Secure Updates</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>AD-Integrated Zone:</strong> Бүсийн мэдээллийг AD бааз дотор хадгалж Multi-Master байдлаар хуулбарлана.</div>
+                        <div>• <strong>Secure Dynamic Update:</strong> Зөвхөн домайнд бүртгэлтэй компьютер өөрийн IP-г DNS-д бүртгэнэ.</div>
+                        <div>• <strong>_msdcs:</strong> Kerberos, LDAP, DC-ийн байршлыг заах зүрхэн SRV хавтас.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: SECURITY, TROUBLESHOOTING & LABS (SLIDES 23 - 25) -->
+        <section id="mod-sec-ops" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 05: СЕРВЕРИЙН АЮУЛГҮЙ БАЙДАЛ, ОНОШИЛГОО БА ПРАКТИК ЛАБ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 23 – 25]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 23: Security Attacks -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-red border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 23: АЮУЛ БА ХАМГААЛАЛТ</span>
+                        <span class="text-tactical-red">DHCP SNOOPING &amp; DNSSEC</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Суурь Үйлчилгээний Халдлагууд</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div>• <strong>Rogue DHCP Server:</strong> Халдагч хуурамч DHCP сервер залгаж өөрийнхөө IP-г Gateway болгон өгөхөөс сэргийлж свич дээр <strong>DHCP Snooping</strong> идэвхжүүлнэ.</div>
+                        <div>• <strong>DNS Cache Poisoning:</strong> Кэш рүү хуурамч IP хавчуулах халдлагаас сэргийлж <strong>DNSSEC</strong> дижитал криптограф гарын үсэг ашиглана.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 24: Troubleshooting CLI -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 24: АЛДАА ОНОШИЛГОО</span>
+                        <span class="text-tactical-cyan">POWERSHELL &amp; CLI</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Серверийн Оношилгооны Командууд</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <code class="text-tactical-neonGreen">dcdiag /test:DNS</code>
+                            <div class="text-slate-400 text-[10px]">Домайн Контроллерын DNS ба холболтын эрүүл мэндийг шалгана.</div>
+                        </div>
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <code class="text-tactical-amber">klist / gpupdate /force</code>
+                            <div class="text-slate-400 text-[10px]">Kerberos тасалбарыг харах ба GPO бодлогыг хүчээр татна.</div>
+                        </div>
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <code class="text-tactical-purple">nslookup / ipconfig /flushdns</code>
+                            <div class="text-slate-400 text-[10px]">DNS хайлт хийх ба компьютерын DNS кэшийг цэвэрлэнэ.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 25: Practical Labs -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 25: ПРАКТИК ДААЛГАВАР</span>
+                        <span class="text-tactical-amber">LAB MISSIONS</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">3 Лабораторийн Зорилт</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div>• <strong class="text-tactical-cyan">Лаб 1 (AD DS &amp; DNS):</strong> Windows Server дээр AD DS ба DNS суулган 'corp.local' домайн үүсгэж, OU болон хэрэглэгчийн бүртгэл хийх.</div>
+                        <div>• <strong class="text-tactical-neonGreen">Лаб 2 (DHCP &amp; Relay Agent):</strong> DHCP Scope үүсгэж, Cisco L3 Switch дээр <code class="text-tactical-cyan">ip helper-address</code> тохируулан өөр VLAN дахь PC-д хаяг олгох.</div>
+                        <div>• <strong class="text-tactical-purple">Лаб 3 (File Share &amp; GPO Map):</strong> NTFS ба Share эрхтэй хавтас үүсгэн, GPO-оор ажилтны компьютерт сүлжээний дискийг (Z:) автоматаар холбох.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 1: KERBEROS V5 AUTHENTICATION SEQUENCE -->
+        <section id="sim-kerberos" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ KERBEROS V5 ТАСАЛБАРТ БАТАЛГААЖУУЛАЛТЫН СИМУЛЯТОР</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[KEY DISTRIBUTION CENTER (KDC) SEQUENCE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-3">
+                    <div>
+                        <span class="text-tactical-cyan font-bold">&gt; KERBEROS 6-STEP TICKET EXCHANGE PIPELINE</span>
+                        <p class="text-[11px] text-slate-400">Хэрэглэгчийн компьютер (Client PC), Домайн Контроллерын KDC (AS ба TGS), болон Зорилтот Файл сервер хоорондын TGT ба Service Ticket солилцох үйл явцыг алхам алхмаар удирдана уу.</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="stepKerberosSequence()" class="px-3 py-1.5 bg-tactical-cyan text-black font-bold rounded hover:bg-cyan-400 transition">
+                            ▶ ДАРААГИЙН АЛХАМ (NEXT STEP)
+                        </button>
+                        <button onclick="resetKerberosSequence()" class="px-2.5 py-1.5 bg-tactical-card border border-tactical-border text-slate-300 rounded text-[11px]">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Status Display -->
+                    <div class="space-y-3">
+                        <div class="p-3.5 bg-tactical-cardAlt border border-tactical-border rounded space-y-2">
+                            <div class="text-tactical-cyan font-bold">ОДООГИЙН ШАТЛАЛ:</div>
+                            <div id="kerb-step-title" class="text-base text-white font-bold">ШАТ 0: НЭВТРЭЛТ ЭХЛЭХЭД БЭЛЭН</div>
+                            <p id="kerb-step-desc" class="text-[11px] text-slate-300 leading-relaxed">
+                                Ажилтан Windows компьютерт нэр, нууц үгээ оруулан нэвтрэх гэж байна. "ДАРААГИЙН АЛХАМ" товчийг дарж Kerberos баталгаажуулалтыг эхлүүлнэ үү.
+                            </p>
+                        </div>
+
+                        <div class="p-3 bg-black/60 border border-tactical-border rounded space-y-1.5 text-[11px]">
+                            <div class="text-tactical-amber font-bold">• Цагийн 5 минутын дүрэм:</div>
+                            <div class="text-slate-400">Халдагч багцыг замаас хулгайлж хожим дахин ашиглахаас (Replay Attack) сэргийлж DC болон Client хоорондын цагийн зөрүү 5 минутаас их байвал холболт автоматаар цуцлагдана.</div>
+                        </div>
+                    </div>
+
+                    <!-- Flow Visualizer -->
+                    <div class="lg:col-span-2 p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-3">
+                        <div class="flex justify-between items-center text-center text-[11px] border-b border-tactical-border pb-2">
+                            <div class="w-1/3 text-tactical-cyan font-bold">CLIENT PC<br><span class="text-slate-400 text-[9px]">(Хэрэглэгчийн ажлын станц)</span></div>
+                            <div class="w-1/3 text-tactical-amber font-bold">KDC (AS &amp; TGS)<br><span class="text-slate-400 text-[9px]">(Domain Controller Port 88)</span></div>
+                            <div class="w-1/3 text-tactical-neonGreen font-bold">TARGET FILE SERVER<br><span class="text-slate-400 text-[9px]">(Хуваалцсан хавтас / Принтер)</span></div>
+                        </div>
+
+                        <!-- 6 Step Visual Rows -->
+                        <div class="space-y-2 text-[10px]" id="kerberos-steps-list">
+                            <div id="kerb-vis-1" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>1. AS-REQ: Хэрэглэгч нэрээ илгээн TGT хүснэ</span>
+                                <span class="text-tactical-cyan">Client ➔ KDC (AS)</span>
+                            </div>
+                            <div id="kerb-vis-2" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>2. AS-REP: KDC нь шифрлэгдсэн TGT ба Session Key илгээнэ</span>
+                                <span class="text-tactical-amber">KDC (AS) ➔ Client [TGT олгогдов]</span>
+                            </div>
+                            <div id="kerb-vis-3" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>3. TGS-REQ: Файл сервер рүү орох тасалбар хүснэ</span>
+                                <span class="text-tactical-cyan">Client ➔ KDC (TGS) [TGT-ээ үзүүлнэ]</span>
+                            </div>
+                            <div id="kerb-vis-4" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>4. TGS-REP: Файлын серверийн Service Ticket олгоно</span>
+                                <span class="text-tactical-amber">KDC (TGS) ➔ Client [Service Ticket]</span>
+                            </div>
+                            <div id="kerb-vis-5" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>5. AP-REQ: Service Ticket-ээ Файл серверт өгнө</span>
+                                <span class="text-tactical-cyan">Client ➔ Target File Server</span>
+                            </div>
+                            <div id="kerb-vis-6" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>6. AP-REP &amp; ACCESS: Сервер тасалбарыг тайлан файлуудыг нээнэ!</span>
+                                <span class="text-tactical-neonGreen font-bold">ХАНДАЛТ АМЖИЛТТАЙ ЗӨВШӨӨРӨГДӨВ!</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 2: DHCP DORA & OPTION ENGINE -->
+        <section id="sim-dora" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ DHCP DORA БА SCOPE OPTIONS СИМУЛЯТОР</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[DYNAMIC ADDRESS ALLOCATION PIPELINE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-3">
+                    <div>
+                        <span class="text-tactical-neonGreen font-bold">&gt; DORA LEASE NEGOTIATOR &amp; SCOPE PARAMETERS</span>
+                        <p class="text-[11px] text-slate-400">Шинэ компьютер сүлжээний кабель залган асмагц Broadcast хайлтаар Discover явуулах, серверээс Offer авах, Request батлах, ACK түрээс авах үйл явцыг бодит багцаар туршина уу.</p>
+                    </div>
+                    <button onclick="runDoraCycle()" class="px-3 py-1.5 bg-tactical-neonGreen text-black font-bold rounded hover:bg-tactical-radarGreen transition">
+                        ⚡ DORA ЦИКЛ АЖИЛЛУУЛАХ
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Scope Config Table -->
+                    <div class="space-y-3">
+                        <div class="p-3 bg-tactical-cardAlt border border-tactical-border rounded space-y-2">
+                            <div class="text-tactical-neonGreen font-bold">DHCP SCOPE ПАРАМЕТРҮҮД:</div>
+                            <div class="space-y-1 text-slate-300 text-[11px]">
+                                <div>• <strong>Scope Range:</strong> 192.168.10.20 - 192.168.10.200</div>
+                                <div>• <strong>Exclusion:</strong> 192.168.10.1 - 192.168.10.19 (Свич, Сервер)</div>
+                                <div>• <strong>Reservation:</strong> 192.168.10.250 (Принтер MAC)</div>
+                                <div>• <strong>Lease Duration:</strong> 8 хоног (192 цаг)</div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 bg-black/60 border border-tactical-border rounded space-y-1 text-[11px]">
+                            <div class="text-tactical-cyan font-bold">ОЛГОГДОХ ОПШИНУУД (OPTIONS):</div>
+                            <div class="text-slate-300">• Option 003: Router Gateway (192.168.10.1)</div>
+                            <div class="text-slate-300">• Option 006: DNS Server (192.168.10.10)</div>
+                            <div class="text-slate-300">• Option 015: Domain Name (corp.local)</div>
+                        </div>
+                    </div>
+
+                    <!-- Live DORA Stepper and Terminal Feed -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="grid grid-cols-4 gap-2 text-center text-[10px]">
+                            <div id="dora-box-d" class="p-2 rounded bg-black/50 border border-tactical-border transition">
+                                <div class="text-tactical-cyan font-bold">1. DISCOVER</div>
+                                <div class="text-slate-400">Broadcast UDP 68</div>
+                            </div>
+                            <div id="dora-box-o" class="p-2 rounded bg-black/50 border border-tactical-border transition">
+                                <div class="text-tactical-neonGreen font-bold">2. OFFER</div>
+                                <div class="text-slate-400">Unicast UDP 67</div>
+                            </div>
+                            <div id="dora-box-r" class="p-2 rounded bg-black/50 border border-tactical-border transition">
+                                <div class="text-tactical-amber font-bold">3. REQUEST</div>
+                                <div class="text-slate-400">Broadcast UDP 68</div>
+                            </div>
+                            <div id="dora-box-a" class="p-2 rounded bg-black/50 border border-tactical-border transition">
+                                <div class="text-tactical-purple font-bold">4. ACK</div>
+                                <div class="text-slate-400">Unicast UDP 67</div>
+                            </div>
+                        </div>
+
+                        <!-- Live Packet Output Window -->
+                        <div id="dora-packet-log" class="p-3.5 bg-black/90 border border-tactical-border rounded h-36 overflow-y-auto font-mono text-[11px] text-tactical-cyan leading-relaxed">
+                            &gt; [DHCP ENGINE]: Бэлэн төлөвт байна. "DORA ЦИКЛ АЖИЛЛУУЛАХ" товчийг дарж багцын солилцоог харна уу.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 3: RECURSIVE VS ITERATIVE DNS RESOLUTION -->
+        <section id="sim-dns" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ DNS ШАТАЛСАН НЭР ШИЙДВЭРЛЭЛТИЙН СИМУЛЯТОР</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[RECURSIVE VS ITERATIVE RESOLUTION]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-3">
+                    <div>
+                        <span class="text-tactical-amber font-bold">&gt; HIERARCHICAL QUERY RESOLUTION PIPELINE</span>
+                        <p class="text-[11px] text-slate-400">Хэрэглэгчийн компьютерээс веб сайтын нэр оруулахад Дотоод DNS ➔ Root (.) ➔ TLD (.mn/.com) ➔ Байгууллагын Authoritative DNS рүү Итератив лавлагаа явуулж IP олох дарааллыг шалгана уу.</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <select id="dns-query-target" class="bg-black border border-tactical-border px-2 py-1.5 rounded text-tactical-amber font-bold outline-none">
+                            <option value="dc01.corp.local">dc01.corp.local (Дотоод AD бичлэг)</option>
+                            <option value="portal.army.gov.mn">portal.army.gov.mn (Улсын TLD .mn)</option>
+                            <option value="mail.defense.com">mail.defense.com (Дэлхийн .com TLD)</option>
+                        </select>
+                        <button onclick="resolveDnsQuery()" class="px-3 py-1.5 bg-tactical-amber text-black font-bold rounded hover:bg-amber-400 transition">
+                            🔍 ШИЙДВЭРЛЭХ (RESOLVE)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 text-center">
+                    <div id="dns-node-client" class="p-3 bg-tactical-card border border-tactical-border rounded transition">
+                        <div class="text-tactical-cyan font-bold text-sm">1. CLIENT PC</div>
+                        <div class="text-[10px] text-slate-400">Recursive Query</div>
+                        <div class="text-[9px] text-slate-500 mt-1">"IP-г олж өг"</div>
+                    </div>
+                    <div id="dns-node-local" class="p-3 bg-tactical-card border border-tactical-border rounded transition">
+                        <div class="text-tactical-neonGreen font-bold text-sm">2. LOCAL DNS</div>
+                        <div class="text-[10px] text-slate-400">Resolver &amp; Cache</div>
+                        <div class="text-[9px] text-slate-500 mt-1">192.168.10.10</div>
+                    </div>
+                    <div id="dns-node-root" class="p-3 bg-tactical-card border border-tactical-border rounded transition">
+                        <div class="text-tactical-amber font-bold text-sm">3. ROOT &amp; TLD</div>
+                        <div class="text-[10px] text-slate-400">Iterative Referral</div>
+                        <div class="text-[9px] text-slate-500 mt-1">. / .mn / .com</div>
+                    </div>
+                    <div id="dns-node-auth" class="p-3 bg-tactical-card border border-tactical-border rounded transition">
+                        <div class="text-tactical-purple font-bold text-sm">4. AUTHORITATIVE</div>
+                        <div class="text-[10px] text-slate-400">Final Answer (A)</div>
+                        <div class="text-[9px] text-slate-500 mt-1">Албан ёсны эх хувь</div>
+                    </div>
+                </div>
+
+                <!-- Live DNS Log -->
+                <div id="dns-resolution-log" class="p-3.5 bg-black/90 border border-tactical-border rounded font-mono text-[11px] text-tactical-amber leading-relaxed h-32 overflow-y-auto">
+                    &gt; [DNS RESOLVER]: Бэлэн байна. Домайн нэрийг сонгоод "ШИЙДВЭРЛЭХ" товч дарна уу.
+                </div>
+            </div>
+        </section>
+
+        <!-- COMMAND TERMINAL / ACTIVE DIRECTORY & SERVER CLI -->
+        <section id="cli-terminal" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-purple pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ШУУРХАЙ СЕРВЕРИЙН ОНОШИЛГООНЫ ТЕРМИНАЛ (POWERSHELL &amp; CLI)</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ENTERPRISE SERVER MANAGEMENT CONSOLE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-mono text-slate-400 gap-2">
+                    <div>TACTICAL DC APPLIANCE [DC01.CORP.LOCAL] // WINDOWS SERVER 2025 &amp; CISCO IOS-XE</div>
+                    <div class="text-tactical-neonGreen">STATUS: DOMAIN ADMIN PRIVILEGE (ELEVATED)</div>
+                </div>
+
+                <!-- Hotkeys -->
+                <div class="flex flex-wrap gap-2 text-xs font-mono">
+                    <button onclick="executeTerminal('dcdiag /test:DNS')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-cyan">dcdiag /test:DNS</button>
+                    <button onclick="executeTerminal('klist')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">klist (Kerberos)</button>
+                    <button onclick="executeTerminal('nslookup dc01.corp.local')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-amber">nslookup dc01</button>
+                    <button onclick="executeTerminal('netdom query fsmo')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-purple">netdom query fsmo</button>
+                    <button onclick="executeTerminal('show ip dhcp snooping')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-slate-300">show ip dhcp snooping</button>
+                    <button onclick="executeTerminal('clear')" class="px-2.5 py-1 bg-tactical-red/20 text-tactical-red border border-tactical-red/50 hover:bg-tactical-red hover:text-white rounded ml-auto">Clear</button>
+                </div>
+
+                <!-- Screen -->
+                <div class="bg-black/95 border border-tactical-borderBright/40 rounded-lg p-4 font-mono text-xs md:text-sm text-tactical-cyan h-72 overflow-y-auto space-y-2" id="tactical-terminal-screen">
+                    <div class="text-slate-400">// TACTICAL ENTERPRISE DC [DC01.CORP.LOCAL]</div>
+                    <div class="text-slate-400">// Тусламж авах бол дээрх товчнууд дээр дарах эсвэл 'help' гэж бичнэ үү.</div>
+                    <div class="text-tactical-amber">PS C:\Windows\System32&gt; _</div>
+                </div>
+
+                <!-- Input Form -->
+                <form id="terminal-cli-form" onsubmit="handleTerminalSubmit(event)" class="flex gap-2">
+                    <span class="self-center font-mono text-xs text-tactical-cyan hidden sm:inline">PS C:\&gt;</span>
+                    <input type="text" id="cli-user-input" placeholder="Команд бичнэ үү (ж: dcdiag /test:DNS, klist, nslookup dc01.corp.local, netdom query fsmo)..." class="flex-1 bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-xs md:text-sm font-mono text-tactical-cyan outline-none">
+                    <button type="submit" class="px-4 py-2 bg-tactical-cyan text-black font-mono font-bold text-xs rounded hover:bg-cyan-400 transition">RUN</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- SECTION: TACTICAL COMBAT EVALUATION & MISSION DRILLS -->
+        <section id="drills" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">БАЙЛДААНЫ ДААЛГАВАР: СЕРВЕР СИСТЕМҮҮДИЙН 5 СОРИЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ОНОО &amp; ЦЭРГИЙН ЗЭРЭГЛЭЛ]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6">
+                <div class="flex justify-between items-center text-xs font-mono text-tactical-amber border-b border-tactical-border pb-2">
+                    <span>СҮЛЖЭЭНИЙ СЕРВЕРИЙН ИНЖЕНЕРИЙН ТҮВШИН ШАЛГАЛТ</span>
+                    <span id="drill-score-status" class="text-tactical-cyan font-bold">ОНОО: 0 / 5 | ЗЭРЭГ: CADET</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="quiz-deck">
+                    <!-- Q1 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 01 (KERBEROS ТАСАЛБАР)</div>
+                        <p class="text-xs text-slate-200">Kerberos v5 протоколд хэрэглэгч нэр, нууц үгээ KDC-д шалгуулж авдаг анхны ерөнхий тасалбар нь аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(1, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) TGT (Ticket-Granting Ticket)</button>
+                            <button onclick="answerDrill(1, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Service Ticket (ST)</button>
+                            <button onclick="answerDrill(1, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) NTLM Hash</button>
+                        </div>
+                        <div id="q1-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 02 (FILE SHARE VS NTFS)</div>
+                        <p class="text-xs text-slate-200">Windows File Server дээр сүлжээний Share эрх нь 'Full Control', харин дискний NTFS эрх нь 'Read' байвал хэрэглэгчийн бодит эрх ямар байх вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(2, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Read Only (Хамгийн хатуу эрх буюу Most Restrictive Wins)</button>
+                            <button onclick="answerDrill(2, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Full Control</button>
+                            <button onclick="answerDrill(2, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Эрх цуцлагдаж хандахгүй</button>
+                        </div>
+                        <div id="q2-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 03 (DHCP RELAY AGENT)</div>
+                        <p class="text-xs text-slate-200">Өөр VLAN дахь компьютерын DHCP Broadcast цацалтыг чиглүүлэгчээр дамжуулан Төв сервер рүү хүргэх Cisco тушаал аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(3, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) ip route 0.0.0.0 0.0.0.0</button>
+                            <button onclick="answerDrill(3, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) ip helper-address [Server-IP] (GIADDR Unicast forward)</button>
+                            <button onclick="answerDrill(3, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) switchport mode trunk</button>
+                        </div>
+                        <div id="q3-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q4 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 04 (AD БА DNS НЭГДЭЛ)</div>
+                        <p class="text-xs text-slate-200">Active Directory дотор Domain Controller, Kerberos, LDAP үйлчилгээ аль портод ажиллаж байгааг заадаг үндсэн бичлэг аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(4, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) SRV Record (_ldap._tcp.dc._msdcs)</button>
+                            <button onclick="answerDrill(4, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) A Record</button>
+                            <button onclick="answerDrill(4, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) CNAME Record</button>
+                        </div>
+                        <div id="q4-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q5 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2 md:col-span-2 lg:col-span-1">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 05 (ROGUE DHCP ХАМГААЛАЛТ)</div>
+                        <p class="text-xs text-slate-200">Халдагч сүлжээнд зөвшөөрөлгүй хуурамч DHCP сервер асаан хэрэглэгчдийн гарцыг хуурахаас сэргийлэх L2 хамгаалалт аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(5, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) DHCP Snooping (Trusted vs Untrusted Ports)</button>
+                            <button onclick="answerDrill(5, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Spanning Tree Root Guard</button>
+                            <button onclick="answerDrill(5, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) PortFast</button>
+                        </div>
+                        <div id="q5-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER HUD -->
+    <footer class="mt-16 border-t border-tactical-border bg-tactical-panel py-6 px-4 text-xs font-mono text-center text-slate-400">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-tactical-dimText">
+                // КИБЕР ТАКТИК СҮЛЖЭЭНИЙ СУРГАЛТЫН ТӨВ // ЛЕКЦ: ACTIVE DIRECTORY, FILE/PRINT, DHCP БА DNS СЕРВЕРҮҮД (25 СЛАЙД)
+            </div>
+            <div class="flex items-center space-x-4">
+                <span>ACTIVE DIRECTORY • KERBEROS • DFS • DORA • DNSSEC ARMED</span>
+                <span class="text-tactical-neonGreen">● ENTERPRISE CORE ONLINE</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- INTERACTIVE ENGINE JAVASCRIPT -->
+    <script>
+        // AUDIO SYNTHESIZER
+        let audioEnabled = true;
+        let audioCtx = null;
+
+        function playBeep(freq = 880, type = 'sine', duration = 0.08) {
+            if (!audioEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function toggleAudioFx() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audio-btn');
+            if (audioEnabled) {
+                btn.innerText = 'AUDIO: ON';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-cyan transition';
+                playBeep(920);
+            } else {
+                btn.innerText = 'AUDIO: OFF';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-red transition';
+            }
+        }
+
+        // TACTICAL REAL-TIME CLOCK
+        function updateMilitaryClock() {
+            const now = new Date();
+            const year = now.getUTCFullYear();
+            const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(now.getUTCDate()).padStart(2, '0');
+            const h = String(now.getUTCHours()).padStart(2, '0');
+            const m = String(now.getUTCMinutes()).padStart(2, '0');
+            const s = String(now.getUTCSeconds()).padStart(2, '0');
+            const el = document.getElementById('tactical-clock');
+            if (el) {
+                el.innerText = `${year}-${month}-${day} ${h}:${m}:${s} ZULU`;
+            }
+        }
+        setInterval(updateMilitaryClock, 1000);
+        updateMilitaryClock();
+
+        // 1. KERBEROS V5 STEPPER
+        let currentKerbStep = 0;
+        const kerbStepData = [
+            {
+                title: "ШАТ 1: AS-REQ (AUTHENTICATION SERVICE REQUEST)",
+                desc: "Хэрэглэгчийн ажлын станц Домайн Контроллерын KDC (Authentication Service)-д нэвтрэх хүсэлт илгээж TGT тасалбар нэхнэ (UDP/TCP Port 88).",
+                activeRow: 1
+            },
+            {
+                title: "ШАТ 2: AS-REP (TGT БА LOGON SESSION KEY)",
+                desc: "KDC нь хэрэглэгчийн нууц үгийн хэшээр шифрлэгдсэн Logon Session Key болон KRBTGT дансны нууц түлхүүрээр шифрлэгдсэн TGT (Ticket-Granting Ticket)-ийг буцаана.",
+                activeRow: 2
+            },
+            {
+                title: "ШАТ 3: TGS-REQ (TICKET-GRANTING SERVICE REQUEST)",
+                desc: "Хэрэглэгч Файл сервер рүү хандахын тулд сая авсан TGT болон Authenticator маркийг TGS үйлчилгээнд үзүүлж Service Ticket хүснэ.",
+                activeRow: 3
+            },
+            {
+                title: "ШАТ 4: TGS-REP (SERVICE TICKET OLGOV)",
+                desc: "TGS нь TGT-ийг шалгаад, Файл серверийн дансны нууц түлхүүрээр шифрлэгдсэн Service Ticket (ST) болон Серверийн Session Key-ийг өгнө.",
+                activeRow: 4
+            },
+            {
+                title: "ШАТ 5: AP-REQ (APPLICATION REQUEST TO FILE SERVER)",
+                desc: "Хэрэглэгч уг Service Ticket-ийг авч Файл серверийн SMB 445 портод илгээн хавтас нээх хүсэлт гаргана.",
+                activeRow: 5
+            },
+            {
+                title: "ШАТ 6: AP-REP & МУТУАЛ БАТАЛГААЖУУЛАЛТ",
+                desc: "Файл сервер тасалбарыг өөрийн түлхүүрээр тайлж хэрэглэгчийг таниад, хүссэн хуваалцсан файлын өгөгдлийн урсгалыг шифрлэн нээнэ!",
+                activeRow: 6
+            }
+        ];
+
+        function stepKerberosSequence() {
+            playBeep(920, 'sine', 0.06);
+            if (currentKerbStep >= 6) {
+                currentKerbStep = 0;
+            }
+            currentKerbStep++;
+
+            const data = kerbStepData[currentKerbStep - 1];
+            document.getElementById('kerb-step-title').innerText = data.title;
+            document.getElementById('kerb-step-desc').innerText = data.desc;
+
+            for (let i = 1; i <= 6; i++) {
+                const row = document.getElementById(`kerb-vis-${i}`);
+                if (i <= currentKerbStep) {
+                    row.classList.remove('opacity-40');
+                    row.classList.add('bg-tactical-cyan/20', 'border-tactical-cyan', 'text-white');
+                } else {
+                    row.classList.add('opacity-40');
+                    row.classList.remove('bg-tactical-cyan/20', 'border-tactical-cyan', 'text-white');
+                }
+            }
+
+            if (currentKerbStep === 6) {
+                playBeep(1400, 'sine', 0.15);
+            }
+        }
+
+        function resetKerberosSequence() {
+            currentKerbStep = 0;
+            document.getElementById('kerb-step-title').innerText = "ШАТ 0: НЭВТРЭЛТ ЭХЛЭХЭД БЭЛЭН";
+            document.getElementById('kerb-step-desc').innerText = "Ажилтан Windows компьютерт нэр, нууц үгээ оруулан нэвтрэх гэж байна. 'ДАРААГИЙН АЛХАМ' товчийг дарж Kerberos баталгаажуулалтыг эхлүүлнэ үү.";
+            for (let i = 1; i <= 6; i++) {
+                const row = document.getElementById(`kerb-vis-${i}`);
+                row.classList.add('opacity-40');
+                row.classList.remove('bg-tactical-cyan/20', 'border-tactical-cyan', 'text-white');
+            }
+        }
+
+        // 2. DHCP DORA ENGINE
+        function runDoraCycle() {
+            playBeep(700, 'sine', 0.08);
+            const boxD = document.getElementById('dora-box-d');
+            const boxO = document.getElementById('dora-box-o');
+            const boxR = document.getElementById('dora-box-r');
+            const boxA = document.getElementById('dora-box-a');
+            const log = document.getElementById('dora-packet-log');
+
+            // Reset
+            [boxD, boxO, boxR, boxA].forEach(b => {
+                b.className = 'p-2 rounded bg-black/50 border border-tactical-border transition';
+            });
+            log.innerHTML = `> [DORA CYCLE INITIATED]: MAC Address 40:B0:FA:88:99:AA залгагдлаа...\n`;
+
+            // Step 1: Discover
+            setTimeout(() => {
+                boxD.className = 'p-2 rounded bg-tactical-cyan/30 border border-tactical-cyan text-white';
+                log.innerHTML += `> 1. DHCP DISCOVER (Broadcast 255.255.255.255:67): "Сүлжээнд DHCP сервер байна уу? Надад IP олгоно уу!"\n`;
+                playBeep(850, 'sine', 0.06);
+            }, 300);
+
+            // Step 2: Offer
+            setTimeout(() => {
+                boxO.className = 'p-2 rounded bg-tactical-neonGreen/30 border border-tactical-neonGreen text-white';
+                log.innerHTML += `> 2. DHCP OFFER (Unicast 192.168.10.55): DC01 Серверээс IP 192.168.10.55 санал болгов.\n`;
+                playBeep(980, 'sine', 0.06);
+            }, 800);
+
+            // Step 3: Request
+            setTimeout(() => {
+                boxR.className = 'p-2 rounded bg-tactical-amber/30 border border-tactical-amber text-white';
+                log.innerHTML += `> 3. DHCP REQUEST (Broadcast): Клиент "Би энэхүү 192.168.10.55 хаягийг сонголоо" гэж зарлав.\n`;
+                playBeep(1100, 'sine', 0.06);
+            }, 1300);
+
+            // Step 4: ACK
+            setTimeout(() => {
+                boxA.className = 'p-2 rounded bg-tactical-purple/30 border border-tactical-purple text-white';
+                log.innerHTML += `> 4. DHCP ACK: Түрээс батлагдлаа! Gateway: 192.168.10.1, DNS: 192.168.10.10, Domain: corp.local олгогдов.\n`;
+                log.scrollTop = log.scrollHeight;
+                playBeep(1350, 'sine', 0.15);
+            }, 1800);
+        }
+
+        // 3. DNS HIERARCHY RESOLVER PIPELINE
+        function resolveDnsQuery() {
+            const target = document.getElementById('dns-query-target').value;
+            const log = document.getElementById('dns-resolution-log');
+            const nClient = document.getElementById('dns-node-client');
+            const nLocal = document.getElementById('dns-node-local');
+            const nRoot = document.getElementById('dns-node-root');
+            const nAuth = document.getElementById('dns-node-auth');
+
+            [nClient, nLocal, nRoot, nAuth].forEach(n => {
+                n.classList.remove('bg-tactical-cyan/20', 'bg-tactical-neonGreen/20', 'bg-tactical-amber/20', 'bg-tactical-purple/20', 'border-tactical-borderBright');
+            });
+
+            playBeep(750, 'sine', 0.06);
+            log.innerHTML = `> [DNS RESOLUTION]: "${target}" хайлтын шатлал эхэлж байна...\n`;
+
+            setTimeout(() => {
+                nClient.classList.add('bg-tactical-cyan/20', 'border-tactical-borderBright');
+                log.innerHTML += `> Step 1: Клиент компьютер Дотоод DNS (192.168.10.10) рүү Recursive Query илгээв.\n`;
+                playBeep(880, 'sine', 0.05);
+            }, 300);
+
+            setTimeout(() => {
+                nLocal.classList.add('bg-tactical-neonGreen/20', 'border-tactical-borderBright');
+                if (target === 'dc01.corp.local') {
+                    log.innerHTML += `> Step 2: Дотоод DNS нь 'corp.local' бүсийн Authoritative сервер тул кэшээс A Record-ийг (192.168.10.10) шууд олж буцаалаа!\n`;
+                    playBeep(1300, 'sine', 0.12);
+                    return;
+                } else {
+                    log.innerHTML += `> Step 2: Дотоод бүс биш тул Root сервер рүү Iterative Referral илгээж байна.\n`;
+                }
+            }, 800);
+
+            if (target !== 'dc01.corp.local') {
+                setTimeout(() => {
+                    nRoot.classList.add('bg-tactical-amber/20', 'border-tactical-borderBright');
+                    log.innerHTML += `> Step 3: Root DNS (.) ➔ TLD Сервер (.mn / .com) тухайн байгууллагын нэрийн серверийг зааж өгөв.\n`;
+                    playBeep(1020, 'sine', 0.05);
+                }, 1300);
+
+                setTimeout(() => {
+                    nAuth.classList.add('bg-tactical-purple/20', 'border-tactical-borderBright');
+                    const ipResult = (target === 'portal.army.gov.mn') ? '202.131.225.10' : '104.244.42.1';
+                    log.innerHTML += `> Step 4: Албан ёсны Authoritative DNS-ээс A Record (IP: ${ipResult}) ирж, кэшлэгдээд клиентэд очлоо!\n`;
+                    log.scrollTop = log.scrollHeight;
+                    playBeep(1400, 'sine', 0.15);
+                }, 1800);
+            }
+        }
+
+        // 4. SERVER CLI & POWERSHELL EMULATOR
+        const terminalScreen = document.getElementById('tactical-terminal-screen');
+        const cliInput = document.getElementById('cli-user-input');
+
+        const cliCmdResponses = {
+            'dcdiag /test:dns': `Directory Server Diagnosis
+Performing initial setup:
+   Trying to find home server...
+   * Home Server = DC01
+   * Identified AD Forest.
+   Done gathering initial info.
+
+Testing server: Default-First-Site-Name\\DC01
+   Starting test: DNS
+      DNS test is successful. 
+      [Validations: Auth, Basc, Forw, Del, Dyn, RReg, Ext]
+      ......................... DC01 passed test DNS`,
+
+            'klist': `Current LogonId is 0:0x1b4f2c
+Cached Tickets: (2)
+
+#0>     Client: bat_bold @ CORP.LOCAL
+        Server: krbtgt/CORP.LOCAL @ CORP.LOCAL
+        KerbTicket Encryption Type: AES-256-CTS-HMAC-SHA1-96
+        Ticket Flags 0x40e00000 -> forwardable renewable pre_authent
+        Start Time: 10/21/2026 08:30:00 (local)
+        End Time:   10/21/2026 18:30:00 (local)
+        Renew Time: 10/28/2026 08:30:00 (local)
+
+#1>     Client: bat_bold @ CORP.LOCAL
+        Server: cifs/fileserver.corp.local @ CORP.LOCAL
+        KerbTicket Encryption Type: AES-256-CTS-HMAC-SHA1-96
+        Start Time: 10/21/2026 09:12:14 (local)`,
+
+            'nslookup dc01.corp.local': `Server:  dc01.corp.local
+Address:  192.168.10.10
+
+Name:    dc01.corp.local
+Address:  192.168.10.10`,
+
+            'netdom query fsmo': `Schema master               DC01.corp.local
+Domain naming master        DC01.corp.local
+PDC emulator                DC01.corp.local
+RID pool manager            DC01.corp.local
+Infrastructure master       DC01.corp.local
+The command completed successfully.`,
+
+            'show ip dhcp snooping': `Switch# show ip dhcp snooping
+Switch DHCP snooping is enabled
+DHCP snooping is configured on following VLANs: 10,20,30
+DHCP snooping trust status:
+Interface                  Trusted    Rate limit (pps)
+------------------------   -------    ----------------
+GigabitEthernet0/0/1       yes        unlimited
+FastEthernet0/1            no         15
+FastEthernet0/2            no         15`,
+
+            'help': `Боломжит оношилгооны тушаалууд:
+  dcdiag /test:DNS
+  klist
+  nslookup dc01.corp.local
+  netdom query fsmo
+  show ip dhcp snooping
+  clear`
+        };
+
+        function executeTerminal(cmd) {
+            playBeep(920, 'sine', 0.05);
+            appendTerminal(`PS C:\\&gt; ${cmd}`, 'text-tactical-amber');
+            const normalized = cmd.trim().toLowerCase();
+
+            setTimeout(() => {
+                if (cliCmdResponses[normalized]) {
+                    appendTerminal(cliCmdResponses[normalized], 'text-tactical-cyan');
+                } else if (normalized === 'clear') {
+                    clearTerminalScreen();
+                    return;
+                } else {
+                    appendTerminal(`% Команд олдсонгүй: "${cmd}". Боломжит тушаалуудыг харах бол 'help' бичнэ үү.`, 'text-tactical-red');
+                }
+                appendTerminal(`PS C:\\Windows\\System32&gt; _`, 'text-tactical-amber');
+            }, 70);
+        }
+
+        function appendTerminal(text, color) {
+            const pre = document.createElement('pre');
+            pre.className = `${color} whitespace-pre-wrap leading-relaxed font-mono`;
+            pre.innerHTML = text;
+            terminalScreen.appendChild(pre);
+            terminalScreen.scrollTop = terminalScreen.scrollHeight;
+        }
+
+        function handleTerminalSubmit(e) {
+            e.preventDefault();
+            const val = cliInput.value.trim();
+            if (!val) return;
+            executeTerminal(val);
+            cliInput.value = '';
+        }
+
+        function clearTerminalScreen() {
+            terminalScreen.innerHTML = `
+                <div class="text-slate-400">// TACTICAL ENTERPRISE DC [DC01.CORP.LOCAL]</div>
+                <div class="text-tactical-amber">PS C:\\Windows\\System32&gt; _</div>
+            `;
+        }
+
+        // 5. TACTICAL DRILLS (5 QUESTIONS)
+        let userScore = 0;
+        const answeredQuestions = {};
+
+        const drillAnswers = {
+            1: 'correct',
+            2: 'correct',
+            3: 'correct',
+            4: 'correct',
+            5: 'correct'
+        };
+
+        const ranks = ['CADET', 'SERVER SENTRY', 'SYSTEMS LIEUTENANT', 'CAPTAIN', 'MAJOR', 'CHIEF ENTERPRISE ARCHITECT'];
+
+        function answerDrill(qNum, selected, btn) {
+            if (answeredQuestions[qNum]) return;
+            answeredQuestions[qNum] = true;
+
+            const resDiv = document.getElementById(`q${qNum}-result`);
+            resDiv.classList.remove('hidden');
+
+            const parent = btn.parentElement;
+            parent.querySelectorAll('button').forEach(b => {
+                b.disabled = true;
+                b.classList.add('opacity-60');
+            });
+
+            if (selected === drillAnswers[qNum]) {
+                playBeep(1200, 'sine', 0.15);
+                userScore++;
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-cyan', 'text-black', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-cyan pt-1';
+                resDiv.textContent = '✔ ЗӨВ! Сервер системийн тактикийн шалгуурыг амжилттай хангалаа.';
+            } else {
+                playBeep(240, 'sawtooth', 0.2);
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-red', 'text-white', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-red pt-1';
+                resDiv.textContent = '✖ АЛДАА! Хичээлийн онол болон дүрмийн матрицтай дахин танилцана уу.';
+            }
+
+            const currentRank = ranks[userScore];
+            document.getElementById('drill-score-status').innerText = `ОНОО: ${userScore} / 5 | ЗЭРЭГ: ${currentRank}`;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OP-SRV-08-LAB3 // Сэдэв 8. Хичээл 3: AD DS, DHCP, DNS, File/Print & HTTP Server Lab</title>
+  <!-- Tailwind CSS -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Fonts: Orbitron, Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cyber: {
+              bg: '#0a0e17',
+              panel: '#101726',
+              surface: '#162036',
+              border: '#1f2e4d',
+              cyan: '#00f0ff',
+              emerald: '#00ff88',
+              amber: '#ffb800',
+              rose: '#ff3366',
+              purple: '#a855f7'
+            }
+          },
+          fontFamily: {
+            display: ['Orbitron', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 28px 28px;
+      background-image:
+        linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+    }
+    .glow-cyan { box-shadow: 0 0 20px -3px rgba(0, 240, 255, 0.35); }
+    .glow-emerald { box-shadow: 0 0 20px -3px rgba(0, 255, 136, 0.35); }
+    .glow-amber { box-shadow: 0 0 20px -3px rgba(255, 184, 0, 0.35); }
+    .glow-rose { box-shadow: 0 0 22px -2px rgba(255, 51, 102, 0.45); }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #0a0e17; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1f2e4d; border-radius: 3px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+    @keyframes pulse-led {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #00ff88); }
+      50% { opacity: 0.35; filter: none; }
+    }
+    .led-active { animation: pulse-led 1.8s infinite ease-in-out; }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -24; }
+    }
+    .trunk-flow {
+      stroke-dasharray: 6, 6;
+      animation: dash-flow 1s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-cyber-bg text-slate-200 font-sans min-h-screen selection:bg-cyber-cyan selection:text-black custom-scrollbar tactical-grid">
+
+  <!-- Tactical Notification Toast -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-cyber-surface border border-cyber-cyan text-cyan-300 px-4 py-3 rounded-lg shadow-2xl">
+    <svg class="w-5 h-5 text-cyber-cyan shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND EXECUTED</span>
+  </div>
+
+  <!-- Top Military Cyber-Command HUD Header -->
+  <header class="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <!-- Operation Identity -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-lg bg-cyan-950/90 border border-cyber-cyan flex items-center justify-center glow-cyan text-cyber-cyan shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-cyan-500/15 text-cyber-cyan border border-cyan-500/40 rounded">
+              OP-SRV-08-LAB3 // СЭДЭВ 8. ХИЧЭЭЛ 3
+            </span>
+            <span class="text-xs font-mono text-cyber-emerald flex items-center gap-1.5 font-semibold">
+              <span class="inline-block w-2 h-2 rounded-full bg-cyber-emerald animate-pulse"></span>
+              OPERATION CITADEL CORE // AD DS, DNS, DHCP, FILE & HTTP
+            </span>
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-amber-500/15 text-cyber-amber border border-amber-500/40 rounded">
+              DEFCON 3 // 10-Р ДОЛОО ХОНОГ (4 ЦАГ)
+            </span>
+          </div>
+          <h1 class="text-sm sm:text-base md:text-lg font-bold font-display text-white tracking-wide mt-0.5">
+            Windows Server дээр AD DS, DHCP, DNS, File/Print & HTTP Server Суурилуулах Лаборатори
+          </h1>
+        </div>
+      </div>
+
+      <!-- Telemetry HUD & Audio Control -->
+      <div class="flex items-center space-x-2.5 text-xs font-mono">
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded-lg border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">DOMAIN:</span>
+          <span class="text-cyber-cyan font-bold">citadel.mil</span>
+        </div>
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded-lg border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">DC01/DNS/DHCP:</span>
+          <span class="text-cyber-emerald font-bold">192.168.10.10</span>
+        </div>
+        <div class="hidden md:flex bg-cyber-surface px-2.5 py-1.5 rounded-lg border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">FS01/WEB:</span>
+          <span class="text-purple-300 font-bold">192.168.10.20</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition" title="Системийн дууны дохио сэлгэх">
+          <svg id="audio-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 7-Tab Navigation Bar -->
+    <div class="border-t border-cyber-border/50 bg-cyber-bg/90 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-1.5 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-theory">
+          <span>1. ДААЛГАВАР & ОНОЛ</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-topology">
+          <span>2. ТОПОЛОГИ & ХАЯГЛАЛ</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-cli">
+          <span>3. CLI & SERVER ТОХИРГОО</span>
+        </button>
+        <button onclick="switchTab('tab-simulator')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-simulator">
+          <span>4. DHCP, DNS & AD СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-terminal')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-terminal">
+          <span>5. ВИРТУАЛ КОНСОЛ</span>
+        </button>
+        <button onclick="switchTab('tab-drills')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-drills">
+          <span>6. АЛДАА ОНОШИЛГОО</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-quiz">
+          <span>7. 10 СОРИЛ & ТАЙЛАН</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: MISSION BRIEFING & SERVER INFRASTRUCTURE THEORY    -->
+    <!-- ========================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Mission Briefing Card -->
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-5 rounded-r-xl border-y border-r border-cyber-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <div class="text-[11px] font-mono font-bold text-cyber-cyan tracking-widest uppercase">
+            ДАДЛАГЫН ТАКТИК ДААЛГАВАР // ENTERPRISE INFRASTRUCTURE DEPLOYMENT
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold text-white">Байгууллагын Сүлжээнд AD DS, DHCP, DNS, File/Print & HTTP Сервер Суурилуулах</h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-4xl leading-relaxed">
+            <strong>R1-GATEWAY</strong> чиглүүлэгч, <strong>SW-CORE</strong> свич, 2 сервер (<strong>DC01-SRV</strong>: AD DS + DNS + DHCP; <strong>FS01-WEB</strong>: File/Print/HTTP Server) болон 3 ажлын станц (<strong>PC-ADM1, PC-FIN1, PC-HR1</strong>) бүхий байгууллагын сүлжээ байгуулна. 
+            Роутер дээр <code>ip helper-address</code> тохируулан VLAN 20 дахь PC-үүдэд VLAN 10 дахь DHCP серверээс динамик IP хаяг болон DNS хаягийг автоматаар олгоно. Хэрэглэгчийн компьютерээс <code>portal.citadel.mil</code> домэйн нэрээр HTTP вэб хуудас болон <code>\\fs01\Finance</code> сүлжээний хавтас руу хандаж, компьютерийг <code>citadel.mil</code> домайнд нэгтгэн шалгана.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-cyan-300">
+            Бүрэлдэхүүн: <strong>2 SRV + 1 RTR + 1 SW + 3 PC</strong>
+          </div>
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-emerald-300">
+            Үйлчилгээ: <strong>AD DS, DNS, DHCP, SMB, HTTP</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Core Enterprise Infrastructure Pillars -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Pillar 1: Active Directory Domain Services (AD DS) -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-cyan text-sm">1. Active Directory (AD DS) & Kerberos</span>
+            <span class="text-[10px] text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">LDAP 389 / Kerberos 88</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            <strong>AD DS</strong> нь байгууллагын бүх хэрэглэгч, компьютер, бүлэг болон аюулгүй байдлын бодлогыг (GPO) төвлөрсөн <code>NTDS.dit</code> өгөгдлийн сангаас удирдах үйлчилгээ юм.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-cyan font-bold">Forest ➔ Tree ➔ Domain:</span> <code>citadel.mil</code> нь үндсэн домайн.</div>
+            <div>• <span class="text-cyber-emerald font-bold">OU (Organizational Unit):</span> <code>OU=Finance</code>, <code>OU=HR</code>, <code>OU=IT_Admin</code> бүтцээр ангилж GPO онооно.</div>
+            <div>• <span class="text-cyber-amber font-bold">AGDLP Дүрэм:</span> Account ➔ Global Group ➔ Domain Local Group ➔ Permission.</div>
+            <div>• <span class="text-purple-300 font-bold">Kerberos v5:</span> Нууц үгийг сүлжээгээр дамжуулахгүйгээр шифрлэгдсэн <strong>TGT (Ticket-Granting Ticket)</strong> тасалбараар баталгаажуулна.</div>
+          </div>
+        </div>
+
+        <!-- Pillar 2: DHCP DORA & Cisco IP Helper Relay -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-emerald text-sm">2. DHCP DORA & Cisco IP Helper Relay</span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">UDP Ports 67 / 68</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            DHCP нь клиент компьютерт IPv4 хаяг, Subnet Mask, Default Gateway (Option 003), DNS Server (Option 006) болон Domain Name (Option 015)-ийг автоматаар олгоно.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-emerald font-bold">DORA Алхам:</span> 1) <strong>D</strong>iscover (Broadcast) ➔ 2) <strong>O</strong>ffer ➔ 3) <strong>R</strong>equest ➔ 4) <strong>A</strong>cknowledge.</div>
+            <div>• <span class="text-cyber-amber font-bold">VLAN Хоорондын Асуудал:</span> Broadcast багц чиглүүлэгчийг давж чаддаггүй тул өөр VLAN дахь DHCP сервер рүү хүрэхгүй (APIPA <code>169.254.x.x</code> авна).</div>
+            <div>• <span class="text-cyber-cyan font-bold">Шийдэл:</span> R1-GATEWAY-ийн клиент талын интерфэйс дээр <code>ip helper-address 192.168.10.10</code> бичиж Unicast болгон дамжуулна.</div>
+          </div>
+        </div>
+
+        <!-- Pillar 3: Enterprise DNS & AD SRV Records -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-amber text-sm">3. DNS Сервер & Active Directory SRV Бичлэг</span>
+            <span class="text-[10px] text-amber-300 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">UDP / TCP Port 53</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            Хүнд ойлгомжтой домайн нэрийг (<code>portal.citadel.mil</code>) IP хаяг руу хөрвүүлнэ. Active Directory нь DNS-гүйгээр огт ажиллах боломжгүй!
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-cyan font-bold">A Record (Host):</span> <code>dc01.citadel.mil ➔ 192.168.10.10</code>, <code>fs01.citadel.mil ➔ 192.168.10.20</code></div>
+            <div>• <span class="text-cyber-emerald font-bold">CNAME (Alias):</span> <code>portal.citadel.mil ➔ fs01.citadel.mil</code> (Вэб порталын нэр)</div>
+            <div>• <span class="text-purple-300 font-bold">SRV Record:</span> <code>_ldap._tcp.dc._msdcs.citadel.mil</code> — Клиент PC домайнд нэгдэхдээ DC01-ийг олох бичлэг.</div>
+          </div>
+        </div>
+
+        <!-- Pillar 4: File Server (NTFS vs Share), Print & HTTP -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-purple-300 text-sm">4. File/Print Server (SMB) & HTTP Вэб Сервер</span>
+            <span class="text-[10px] text-purple-300 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">TCP 445 / 80 / 443</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            <strong>File Server</strong> нь SMB 3.1.1 протоколоор төвлөрсөн файл хадгалах, <strong>Print Server</strong> нь хэвлэх дарааллыг (Spooler) удирдах, <strong>HTTP Server</strong> нь дотоод вэб портал ажиллуулах үүрэгтэй.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-rose font-bold">Most Restrictive Rule:</span> Сүлжээгээр хандахад <strong>Share Permission</strong> ба <strong>NTFS Permission</strong> хоёрын <em>хамгийн хязгаарлагдмал (бага)</em> эрх нь үйлчилнэ!</div>
+            <div>• <span class="text-cyber-emerald font-bold">Best Practice:</span> Share дээр <code>Authenticated Users = Full Control</code> тавьж, бодит эрхийг зөвхөн <strong>NTFS Security</strong> таб дээр нарийн тохируулна.</div>
+            <div>• <span class="text-cyber-cyan font-bold">HTTP / FTP:</span> Packet Tracer дээр <code>FS01-WEB</code> серверээс <code>http://portal.citadel.mil</code> вэб хуудас болон FTP файл татна.</div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: TOPOLOGY BLUEPRINT & ADDRESSING MATRIX             -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-4 rounded-r-xl border-y border-r border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyber-cyan font-bold uppercase tracking-widest">ТОПОЛОГИЙН ЗУРАГ ТӨСӨЛ // ENTERPRISE LAN</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">1 Router, 1 Switch, 2 Server (DC01 + FS01/Web), 3 Client PC Топологи</h2>
+          <p class="text-xs text-slate-300 mt-1">VLAN 10 (Server Farm - Static IP) болон VLAN 20 (Client Workstations - DHCP Dynamic IP).</p>
+        </div>
+        <div class="bg-cyber-surface px-3 py-1.5 rounded-lg border border-cyber-border text-xs font-mono text-cyber-emerald font-bold">
+          DHCP Relay: ip helper-address 192.168.10.10
+        </div>
+      </div>
+
+      <!-- SVG Tactical Network Blueprint -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border p-5 overflow-hidden">
+        <div class="flex items-center justify-between mb-3 border-b border-cyber-border pb-2.5 font-mono text-xs">
+          <span class="font-bold text-white uppercase">Cisco Packet Tracer 9.0.1 Байгууллагын Сүлжээний Схем</span>
+          <span class="text-[11px] text-cyber-amber">802.1Q Trunk: R1 G0/0/0 ◄► SW-CORE G0/1</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[920px] h-[455px]" viewBox="0 0 920 455" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="grid-srv" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#16233b" stroke-width="0.8"/>
+            </pattern>
+            <rect width="920" height="455" fill="url(#grid-srv)" rx="10" />
+
+            <!-- ZONE 1: SERVER FARM VLAN 10 -->
+            <rect x="20" y="215" width="385" height="220" rx="10" fill="#071929" stroke="#00f0ff" stroke-dasharray="4,4" stroke-width="1.5"/>
+            <text x="35" y="238" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold">VLAN 10: SERVER FARM (192.168.10.0/24 - STATIC IP)</text>
+
+            <!-- ZONE 2: CLIENT WORKSTATIONS VLAN 20 -->
+            <rect x="425" y="215" width="475" height="220" rx="10" fill="#08241d" stroke="#00ff88" stroke-dasharray="4,4" stroke-width="1.5"/>
+            <text x="440" y="238" fill="#00ff88" font-size="11" font-family="monospace" font-weight="bold">VLAN 20: CLIENT WORKSTATIONS (192.168.20.0/24 - DHCP)</text>
+
+            <!-- TRUNK LINK: R1-GATEWAY to SW-CORE -->
+            <line x1="460" y1="84" x2="460" y2="142" stroke="#a855f7" stroke-width="4" class="trunk-flow"/>
+            <rect x="474" y="92" width="290" height="44" rx="6" fill="#170d29" stroke="#a855f7" stroke-width="1.1"/>
+            <text x="484" y="109" fill="#d8b4fe" font-size="9" font-family="monospace" font-weight="bold">802.1Q TRUNK (G0/0/0 ◄► G0/1)</text>
+            <text x="484" y="122" fill="#00f0ff" font-size="8.5" font-family="monospace">G0/0/0.10 (.10.1) | G0/0/0.20 (.20.1)</text>
+            <text x="484" y="133" fill="#00ff88" font-size="8" font-family="monospace">ip helper-address 192.168.10.10 on .20</text>
+
+            <!-- ACCESS LINKS FROM SW-CORE -->
+            <line x1="395" y1="184" x2="120" y2="265" stroke="#00f0ff" stroke-width="2.2"/>
+            <text x="215" y="208" fill="#00f0ff" font-size="9" font-family="monospace">Fa0/1 (V10)</text>
+
+            <line x1="420" y1="184" x2="305" y2="265" stroke="#00f0ff" stroke-width="2.2"/>
+            <text x="322" y="208" fill="#00f0ff" font-size="9" font-family="monospace">Fa0/2 (V10)</text>
+
+            <line x1="475" y1="184" x2="505" y2="265" stroke="#00ff88" stroke-width="2"/>
+            <text x="455" y="208" fill="#00ff88" font-size="9" font-family="monospace">Fa0/11</text>
+
+            <line x1="500" y1="184" x2="660" y2="265" stroke="#00ff88" stroke-width="2"/>
+            <text x="580" y="208" fill="#00ff88" font-size="9" font-family="monospace">Fa0/12</text>
+
+            <line x1="525" y1="184" x2="815" y2="265" stroke="#00ff88" stroke-width="2"/>
+            <text x="690" y="208" fill="#00ff88" font-size="9" font-family="monospace">Fa0/13 (V20)</text>
+
+            <!-- R1-GATEWAY -->
+            <g transform="translate(345, 18)">
+              <rect width="230" height="66" rx="9" fill="#131c33" stroke="#a855f7" stroke-width="2.2"/>
+              <text x="115" y="21" fill="#d8b4fe" font-size="11.5" font-family="monospace" font-weight="bold" text-anchor="middle">R1-GATEWAY (Cisco 4321)</text>
+              <text x="115" y="37" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">Inter-VLAN ROAS + DHCP Relay Agent</text>
+              <text x="115" y="52" fill="#00ff88" font-size="8.5" font-family="monospace" text-anchor="middle">GW V10: .10.1 | GW V20: .20.1</text>
+              <circle cx="16" cy="16" r="4" fill="#00ff88" class="led-active"/>
+            </g>
+
+            <!-- SW-CORE -->
+            <g transform="translate(355, 142)">
+              <rect width="210" height="44" rx="8" fill="#0f2342" stroke="#00f0ff" stroke-width="2"/>
+              <text x="105" y="19" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">SW-CORE (Catalyst 2960)</text>
+              <text x="105" y="34" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">VLAN 10 (SERVERS) | VLAN 20 (CLIENTS)</text>
+              <circle cx="16" cy="16" r="3.5" fill="#00ff88" class="led-active"/>
+            </g>
+
+            <!-- DC01-SRV -->
+            <g transform="translate(35, 265)">
+              <rect width="170" height="150" rx="8" fill="#0b1f36" stroke="#00f0ff" stroke-width="2"/>
+              <text x="85" y="20" fill="#00f0ff" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">DC01-SRV (Core Server)</text>
+              <text x="85" y="37" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">IP: 192.168.10.10 /24</text>
+              <text x="85" y="51" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+              <rect x="10" y="62" width="150" height="76" rx="5" fill="#00f0ff" fill-opacity="0.1" stroke="#00f0ff" stroke-width="0.9"/>
+              <text x="85" y="78" fill="#00ff88" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">• AD DS: citadel.mil</text>
+              <text x="85" y="93" fill="#00f0ff" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">• DNS Server (Port 53)</text>
+              <text x="85" y="108" fill="#ffb800" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">• DHCP Scope (.20.50-.150)</text>
+              <text x="85" y="123" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">Users: bbold, snaran</text>
+            </g>
+
+            <!-- FS01-WEB -->
+            <g transform="translate(220, 265)">
+              <rect width="170" height="150" rx="8" fill="#0b1f36" stroke="#a855f7" stroke-width="2"/>
+              <text x="85" y="20" fill="#d8b4fe" font-size="10.5" font-family="monospace" font-weight="bold" text-anchor="middle">FS01-WEB (App Server)</text>
+              <text x="85" y="37" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">IP: 192.168.10.20 /24</text>
+              <text x="85" y="51" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">DNS: 192.168.10.10</text>
+              <rect x="10" y="62" width="150" height="76" rx="5" fill="#a855f7" fill-opacity="0.12" stroke="#a855f7" stroke-width="0.9"/>
+              <text x="85" y="78" fill="#00ff88" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">• File Share (SMB / FTP)</text>
+              <text x="85" y="93" fill="#00f0ff" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">• Print Server (Spooler)</text>
+              <text x="85" y="108" fill="#ffb800" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">• HTTP Web Portal (Port 80)</text>
+              <text x="85" y="123" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">portal.citadel.mil</text>
+            </g>
+
+            <!-- PC-ADM1 -->
+            <g transform="translate(440, 265)">
+              <rect width="135" height="150" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+              <text x="67" y="22" fill="#00ff88" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-ADM1</text>
+              <text x="67" y="40" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">DHCP: .20.50/24</text>
+              <text x="67" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">GW: 192.168.20.1</text>
+              <text x="67" y="70" fill="#00f0ff" font-size="8" font-family="monospace" text-anchor="middle">DNS: 192.168.10.10</text>
+              <rect x="12" y="88" width="111" height="44" rx="4" fill="#00ff88" fill-opacity="0.14" stroke="#00ff88"/>
+              <text x="67" y="106" fill="#00ff88" font-size="8" font-family="monospace" font-weight="bold" text-anchor="middle">DOMAIN JOINED</text>
+              <text x="67" y="120" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">IT Admin Workstation</text>
+            </g>
+
+            <!-- PC-FIN1 -->
+            <g transform="translate(592, 265)">
+              <rect width="135" height="150" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+              <text x="67" y="22" fill="#00ff88" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-FIN1</text>
+              <text x="67" y="40" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">DHCP: .20.51/24</text>
+              <text x="67" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">GW: 192.168.20.1</text>
+              <text x="67" y="70" fill="#00f0ff" font-size="8" font-family="monospace" text-anchor="middle">DNS: 192.168.10.10</text>
+              <rect x="12" y="88" width="111" height="44" rx="4" fill="#00ff88" fill-opacity="0.14" stroke="#00ff88"/>
+              <text x="67" y="106" fill="#00ff88" font-size="8" font-family="monospace" font-weight="bold" text-anchor="middle">DOMAIN JOINED</text>
+              <text x="67" y="120" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">Finance (bbold)</text>
+            </g>
+
+            <!-- PC-HR1 -->
+            <g transform="translate(744, 265)">
+              <rect width="135" height="150" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+              <text x="67" y="22" fill="#00ff88" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-HR1</text>
+              <text x="67" y="40" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">DHCP: .20.52/24</text>
+              <text x="67" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">GW: 192.168.20.1</text>
+              <text x="67" y="70" fill="#00f0ff" font-size="8" font-family="monospace" text-anchor="middle">DNS: 192.168.10.10</text>
+              <rect x="12" y="88" width="111" height="44" rx="4" fill="#00ff88" fill-opacity="0.14" stroke="#00ff88"/>
+              <text x="67" y="106" fill="#00ff88" font-size="8" font-family="monospace" font-weight="bold" text-anchor="middle">DOMAIN JOINED</text>
+              <text x="67" y="120" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">HR Dept (snaran)</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Complete Addressing & Role Allocation Matrix -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <span class="font-bold text-white uppercase">Сүлжээний Хаяглалт, VLAN & Серверийн Үүргийн Матриц</span>
+          <span class="text-[11px] text-cyber-emerald font-bold">Domain: citadel.mil</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left">
+            <thead class="bg-cyber-bg text-slate-400 border-b border-cyber-border">
+              <tr>
+                <th class="p-3">Төхөөрөмж</th>
+                <th class="p-3">SW-CORE Порт</th>
+                <th class="p-3">VLAN</th>
+                <th class="p-3">IPv4 Хаяг / Mask</th>
+                <th class="p-3">Gateway & DNS</th>
+                <th class="p-3">Гүйцэтгэх Үүрэг (Server Roles)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-cyber-border/50 text-slate-300">
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-purple-300">R1-GATEWAY</td>
+                <td class="p-3">G0/0/0 ◄► G0/1</td>
+                <td class="p-3">Trunk (10, 20)</td>
+                <td class="p-3 text-white">.10.1 & .20.1 /24</td>
+                <td class="p-3 text-cyber-amber">ip helper-address .10.10</td>
+                <td class="p-3">Inter-VLAN Routing + DHCP Relay Agent</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-cyan">DC01-SRV</td>
+                <td class="p-3 text-cyber-cyan">FastEthernet0/1</td>
+                <td class="p-3">VLAN 10 (Server)</td>
+                <td class="p-3 font-bold text-white">192.168.10.10 /24 (Static)</td>
+                <td class="p-3">GW: .10.1 | DNS: 127.0.0.1</td>
+                <td class="p-3 text-cyber-cyan">AD DS (citadel.mil), Primary DNS, DHCP Server</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-purple-300">FS01-WEB</td>
+                <td class="p-3 text-cyber-cyan">FastEthernet0/2</td>
+                <td class="p-3">VLAN 10 (Server)</td>
+                <td class="p-3 font-bold text-white">192.168.10.20 /24 (Static)</td>
+                <td class="p-3">GW: .10.1 | DNS: .10.10</td>
+                <td class="p-3 text-purple-300">File Server (SMB/FTP), Print Server, HTTP Web Portal</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-emerald">PC-ADM1 / FIN1 / HR1</td>
+                <td class="p-3 text-cyber-emerald">Fa0/11 – Fa0/13</td>
+                <td class="p-3">VLAN 20 (Client)</td>
+                <td class="p-3 text-white">DHCP: 192.168.20.50–150</td>
+                <td class="p-3">GW: .20.1 | DNS: .10.10</td>
+                <td class="p-3 text-cyber-emerald">Domain-Joined Clients (citadel.mil)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: STEP-BY-STEP CISCO CLI & SERVER CONFIGURATIONS      -->
+    <!-- ========================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-cyan uppercase">
+          Алхамчилсан Тохиргооны Заавар (Packet Tracer 9.0.1 + Windows Server PowerShell)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Энэхүү хэсэгт Cisco төхөөрөмжийн CLI, Packet Tracer-ийн Server-PT GUI тохиргоо болон бодит Windows Server 2022/2025 PowerShell скриптүүдийг бүрэн багтаав.
+        </p>
+      </div>
+
+      <!-- SECTION A: CISCO SW-CORE & R1-GATEWAY CLI -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- SW-CORE CLI -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden">
+          <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+            <span class="font-bold text-white uppercase">ХЭСЭГ А1: SW-CORE (Catalyst 2960) CLI</span>
+            <button onclick="copyCode('cli-sw')" class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan border border-cyan-500/40 font-bold transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <pre id="cli-sw" class="p-4 bg-cyber-bg text-slate-300 text-[10.5px] leading-relaxed overflow-x-auto custom-scrollbar">enable
+configure terminal
+hostname SW-CORE
+no ip domain-lookup
+
+! 1. VLAN 10 (SERVERS) БА VLAN 20 (CLIENTS) ҮҮСГЭХ
+vlan 10
+ name SERVER_FARM
+ exit
+vlan 20
+ name CLIENT_LAN
+ exit
+
+! 2. СЕРВЕРҮҮДИЙН ACCESS ПОРТ (DC01 = Fa0/1, FS01 = Fa0/2)
+interface range FastEthernet0/1 - 2
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+ no shutdown
+ exit
+
+! 3. КЛИЕНТ КОМПЬЮТЕРҮҮДИЙН ACCESS ПОРТ (Fa0/11 - Fa0/13)
+interface range FastEthernet0/11 - 13
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast
+ no shutdown
+ exit
+
+! 4. R1-GATEWAY РУУ ХОЛБОГДОХ 802.1Q TRUNK ПОРТ
+interface GigabitEthernet0/1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20
+ no shutdown
+ exit
+
+end
+write memory</pre>
+        </div>
+
+        <!-- R1-GATEWAY CLI -->
+        <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden">
+          <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+            <span class="font-bold text-white uppercase">ХЭСЭГ А2: R1-GATEWAY (DHCP Relay) CLI</span>
+            <button onclick="copyCode('cli-r1')" class="px-3 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500 hover:text-white text-purple-300 border border-purple-500/40 font-bold transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <pre id="cli-r1" class="p-4 bg-cyber-bg text-slate-300 text-[10.5px] leading-relaxed overflow-x-auto custom-scrollbar">enable
+configure terminal
+hostname R1-GATEWAY
+no ip domain-lookup
+
+! 1. ҮНДСЭН ФИЗИК ПОРТЫГ АСААХ
+interface GigabitEthernet0/0/0
+ no ip address
+ no shutdown
+ exit
+
+! 2. VLAN 10 (SERVER FARM) ДЭД ИНТЕРФЭЙС
+interface GigabitEthernet0/0/0.10
+ description GATEWAY-SERVER-FARM
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ exit
+
+! 3. VLAN 20 (CLIENT LAN) + DHCP RELAY AGENT
+interface GigabitEthernet0/0/0.20
+ description GATEWAY-CLIENT-LAN
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ! Клиентийн DHCP Broadcast хүсэлтийг DC01 руу дамжуулна:
+ ip helper-address 192.168.10.10
+ exit
+
+end
+write memory</pre>
+        </div>
+
+      </div>
+
+      <!-- SECTION B: CISCO PACKET TRACER 9.0.1 SERVER-PT GUI STEPS -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border p-5 font-mono text-xs space-y-4">
+        <div class="border-b border-cyber-border pb-2.5 flex items-center justify-between">
+          <span class="font-bold text-cyber-emerald text-sm uppercase">ХЭСЭГ Б: Cisco Packet Tracer 9.0.1 Server-PT Тохиргооны Алхмууд</span>
+          <span class="text-[10px] text-emerald-300 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">PT GUI STEPS</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px] text-slate-300">
+          <!-- DC01-SRV in PT -->
+          <div class="bg-black/60 p-4 rounded-xl border border-cyber-border/70 space-y-2">
+            <strong class="text-cyber-cyan text-xs block">1. DC01-SRV (DHCP + DNS Server Тохиргоо):</strong>
+            <ul class="space-y-1.5 list-disc list-inside font-sans leading-relaxed">
+              <li><strong>Desktop ➔ IP Configuration:</strong> Static IP = <code>192.168.10.10</code>, Mask = <code>255.255.255.0</code>, Gateway = <code>192.168.10.1</code>, DNS = <code>192.168.10.10</code>.</li>
+              <li><strong>Services ➔ DHCP:</strong> Service-ийг <strong>ON</strong> болгоно. Pool Name: <code>CLIENT_VLAN20</code>, Default Gateway: <code>192.168.20.1</code>, DNS Server: <code>192.168.10.10</code>, Start IP: <code>192.168.20.50</code>, Subnet Mask: <code>255.255.255.0</code>, Max Users: <code>100</code> ➔ <strong>Save</strong> дарна.</li>
+              <li><strong>Services ➔ DNS:</strong> DNS Service-ийг <strong>ON</strong> болгоно. Дараах 3 бичлэгийг <strong>Add</strong> хийнэ:
+                <br>• Name: <code>dc01.citadel.mil</code> | Type: <code>A Record</code> | Address: <code>192.168.10.10</code>
+                <br>• Name: <code>fs01.citadel.mil</code> | Type: <code>A Record</code> | Address: <code>192.168.10.20</code>
+                <br>• Name: <code>portal.citadel.mil</code> | Type: <code>CNAME</code> | Host Name: <code>fs01.citadel.mil</code>
+              </li>
+            </ul>
+          </div>
+
+          <!-- FS01-WEB & Clients in PT -->
+          <div class="bg-black/60 p-4 rounded-xl border border-cyber-border/70 space-y-2">
+            <strong class="text-purple-300 text-xs block">2. FS01-WEB (HTTP / File Server) & Client PC Шалгалт:</strong>
+            <ul class="space-y-1.5 list-disc list-inside font-sans leading-relaxed">
+              <li><strong>Desktop ➔ IP Configuration:</strong> Static IP = <code>192.168.10.20</code>, Mask = <code>255.255.255.0</code>, Gateway = <code>192.168.10.1</code>, DNS = <code>192.168.10.10</code>.</li>
+              <li><strong>Services ➔ HTTP:</strong> HTTP болон HTTPS-ийг <strong>ON</strong> болгож, <code>index.html</code> файлыг засварлан <em>"CITADEL ENTERPRISE INTRANET PORTAL"</em> гэж бичиж хадгална.</li>
+              <li><strong>Services ➔ FTP (File Server):</strong> FTP Service-ийг <strong>ON</strong> болгож, хэрэглэгч <code>bbold</code> (Password: <code>Citadel@2026</code>, Read/Write/List эрхтэй) үүсгэнэ.</li>
+              <li><strong>Client PCs (PC-ADM1, PC-FIN1, PC-HR1):</strong> <em>Desktop ➔ IP Configuration ➔ DHCP</em> сонгоход <code>192.168.20.50–52</code> хаяг болон DNS <code>192.168.10.10</code> автоматаар авна. <strong>Web Browser</strong> нээж <code>http://portal.citadel.mil</code> хаягаар орж шалгана!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION C: REAL WINDOWS SERVER 2022/2025 POWERSHELL DEPLOYMENT -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <span class="font-bold text-cyber-amber uppercase">ХЭСЭГ В: Бодит Windows Server 2022/2025 PowerShell Бүрэн Тохиргоо</span>
+          <button onclick="copyCode('ps-win-srv')" class="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-cyber-amber hover:text-black text-cyber-amber border border-amber-500/40 font-bold transition">
+            ХУУЛАХ
+          </button>
+        </div>
+        <pre id="ps-win-srv" class="p-4 bg-cyber-bg text-slate-300 text-[10.5px] leading-relaxed overflow-x-auto custom-scrollbar"># ============================================================================
+# 1. DC01-SRV ДЭЭР AD DS, DNS, DHCP ҮҮРГҮҮДИЙГ СУУЛГАХ БА FOREST ҮҮСГЭХ
+# ============================================================================
+Install-WindowsFeature -Name AD-Domain-Services, DNS, DHCP -IncludeManagementTools
+
+Install-ADDSForest `
+  -DomainName "citadel.mil" `
+  -DomainNetbiosName "CITADEL" `
+  -InstallDns:$true `
+  -SafeModeAdministratorPassword (ConvertTo-SecureString "P@ssw0rd2026!" -AsPlainText -Force) `
+  -Force:$true
+
+# ============================================================================
+# 2. ORGANIZATIONAL UNIT (OU), БҮЛЭГ БОЛОН ХЭРЭГЛЭГЧ ҮҮСГЭХ
+# ============================================================================
+New-ADOrganizationalUnit -Name "Departments" -Path "DC=citadel,DC=mil"
+New-ADOrganizationalUnit -Name "Finance" -Path "OU=Departments,DC=citadel,DC=mil"
+New-ADOrganizationalUnit -Name "HR" -Path "OU=Departments,DC=citadel,DC=mil"
+
+New-ADGroup -Name "GG-Finance" -GroupScope Global -Path "OU=Finance,OU=Departments,DC=citadel,DC=mil"
+New-ADUser -Name "Bat Bold" -SamAccountName "bbold" -UserPrincipalName "bbold@citadel.mil" `
+  -AccountPassword (ConvertTo-SecureString "Citadel@2026" -AsPlainText -Force) `
+  -Enabled $true -Path "OU=Finance,OU=Departments,DC=citadel,DC=mil"
+Add-ADGroupMember -Identity "GG-Finance" -Members "bbold"
+
+# ============================================================================
+# 3. DHCP SCOPE (VLAN 20) БА DNS A / CNAME БИЧЛЭГҮҮД ҮҮСГЭХ
+# ============================================================================
+Add-DhcpServerv4Scope -Name "VLAN20-Clients" -StartRange 192.168.20.50 -EndRange 192.168.20.150 `
+  -SubnetMask 255.255.255.0 -State Active
+Set-DhcpServerv4OptionValue -ScopeId 192.168.20.0 -Router 192.168.20.1 `
+  -DnsServer 192.168.10.10 -DnsDomain "citadel.mil"
+Add-DhcpServerInDC -DnsName "dc01.citadel.mil" -IPAddress 192.168.10.10
+
+Add-DnsServerResourceRecordA -ZoneName "citadel.mil" -Name "fs01" -IPv4Address "192.168.10.20"
+Add-DnsServerResourceRecordCName -ZoneName "citadel.mil" -Name "portal" -HostNameAlias "fs01.citadel.mil"
+
+# ============================================================================
+# 4. FS01-WEB ДЭЭР FILE SERVER (SMB SHARE), PRINT SERVER & IIS HTTP СУУЛГАХ
+# ============================================================================
+Install-WindowsFeature -Name FS-FileServer, Print-Server, Web-Server -IncludeManagementTools
+New-Item -Path "C:\Shares\Finance" -ItemType Directory -Force
+New-SmbShare -Name "Finance" -Path "C:\Shares\Finance" -FullAccess "CITADEL\GG-Finance"
+
+# ============================================================================
+# 5. CLIENT PC (PC-FIN1)-ИЙГ CITADEL.MIL ДОМАЙНД НЭГТГЭХ
+# ============================================================================
+Add-Computer -DomainName "citadel.mil" -Credential (Get-Credential) -Restart -Force</pre>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INTERACTIVE DHCP, DNS, AD & FILE SERVER SIMULATOR  -->
+    <!-- ========================================================= -->
+    <section id="tab-simulator" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-cyber-border pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan">
+              Интерактив Enterprise Үйлчилгээний Симулятор (DHCP Relay, DNS + HTTP/File, AD Kerberos)
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Сценари сонгон сүлжээний багц болон протоколын ажиллагааг алхам алхмаар ажиглана уу.</p>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="runInfraSim('DHCP')" class="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald border border-emerald-500/50 font-bold transition">
+              1. DHCP DORA + Relay (.20.51)
+            </button>
+            <button onclick="runInfraSim('DNS_HTTP')" class="px-3.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan border border-cyan-500/50 font-bold transition">
+              2. DNS + HTTP (portal.citadel.mil)
+            </button>
+            <button onclick="runInfraSim('AD_SMB')" class="px-3.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500 hover:text-white text-purple-300 border border-purple-500/50 font-bold transition">
+              3. AD Kerberos + \\fs01\Finance
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-Stage Pipeline Indicator -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-center text-[11px]">
+          <div id="srv-stage-1" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">1. Client Request</span>
+            PC-FIN1 (VLAN 20)
+          </div>
+          <div id="srv-stage-2" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">2. L3 Gateway / Relay</span>
+            R1-GATEWAY (.20.1 ➔ .10.1)
+          </div>
+          <div id="srv-stage-3" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">3. Server Processing</span>
+            DC01 (.10.10) / FS01 (.10.20)
+          </div>
+          <div id="srv-stage-4" class="p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">4. Session Established</span>
+            IP / Web / SMB Mounted
+          </div>
+        </div>
+
+        <!-- Live Telemetry Log -->
+        <div class="p-4 bg-cyber-bg rounded-xl border border-cyber-border space-y-2">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-1.5 text-[11px]">
+            <span class="text-slate-400 font-bold">ENTERPRISE SERVICE TELEMETRY LOG:</span>
+            <span id="srv-sim-badge" class="px-2.5 py-0.5 rounded bg-cyber-surface text-slate-400 font-bold">STANDBY</span>
+          </div>
+          <div id="srv-sim-log" class="space-y-1.5 text-[11px] text-slate-300 min-h-[135px]">
+            <div class="text-slate-500 italic">Дээрх 3 сценари товчлуурын аль нэгийг дарж протоколын ажиллагааг эхлүүлнэ үү.</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: HYBRID WINDOWS POWERSHELL / CMD & CISCO CLI        -->
+    <!-- ========================================================= -->
+    <section id="tab-terminal" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">HYBRID WINDOWS & CISCO CLI</span>
+          <h2 class="text-base font-bold text-white mt-0.5">Интерактив Консол (PC-FIN1, DC01-SRV PowerShell, R1-GATEWAY)</h2>
+          <p class="text-slate-400 mt-1">Төхөөрөмжийг сэлгэн DHCP, DNS, AD болон File Share шалгах тушаалуудыг туршина уу.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <select id="hyb-dev" onchange="changeHybDev()" class="bg-cyber-surface border border-cyan-500/50 text-cyber-cyan rounded-lg px-3 py-1.5 font-bold">
+            <option value="PC">PC-FIN1&gt; (Client CMD)</option>
+            <option value="DC">PS C:\DC01-SRV&gt; (PowerShell)</option>
+            <option value="R1">R1-GATEWAY# (Cisco IOS)</option>
+          </select>
+
+          <button onclick="runHybCmd('ipconfig /all')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-emerald text-slate-300 hover:text-cyber-emerald transition">
+            ipconfig /all
+          </button>
+          <button onclick="runHybCmd('nslookup portal.citadel.mil')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition">
+            nslookup portal
+          </button>
+          <button onclick="runHybCmd('net use Z: \\\\fs01\\Finance')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-purple-400 text-slate-300 hover:text-purple-300 transition">
+            net use Z:
+          </button>
+          <button onclick="runHybCmd('Get-ADUser -Filter *')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-amber text-slate-300 hover:text-cyber-amber transition">
+            Get-ADUser
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Window -->
+      <div class="bg-black/95 rounded-xl border border-cyber-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-cyber-surface px-4 py-2 border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="hyb-title" class="text-slate-300 font-bold ml-2">PC-FIN1 - Windows Command Prompt (CITADEL\bbold)</span>
+          </div>
+          <span class="text-[10px] text-cyber-emerald font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyber-emerald animate-pulse"></span> DOMAIN SESSION ACTIVE
+          </span>
+        </div>
+
+        <div id="hyb-output" class="p-4 overflow-y-auto custom-scrollbar text-cyan-300 min-h-[320px] max-h-[440px] space-y-2 whitespace-pre-wrap">
+          <div class="text-slate-400">Citadel Enterprise Hybrid Lab Console // <span class="text-white font-bold">PC-FIN1 (citadel.mil)</span>
+Ашиглах боломжит командууд:
+• <span class="text-cyber-emerald">ipconfig /all</span> | <span class="text-cyber-emerald">ipconfig /release</span> | <span class="text-cyber-emerald">ipconfig /renew</span>
+• <span class="text-cyber-cyan">nslookup portal.citadel.mil</span> | <span class="text-cyber-cyan">ping portal.citadel.mil</span>
+• <span class="text-purple-300">net use Z: \\fs01\Finance</span> (File Server сүлжээний диск холбох)
+• <span class="text-cyber-amber">Get-ADUser -Filter *</span> | <span class="text-cyber-amber">Get-DhcpServerv4Lease -ScopeId 192.168.20.0</span>
+• <span class="text-slate-200">show ip interface brief</span> | <span class="text-slate-200">show ip dhcp binding</span>
+• <span class="text-slate-400">help</span> эсвэл <span class="text-slate-400">clear</span></div>
+        </div>
+
+        <div class="p-3 bg-cyber-surface/90 border-t border-cyber-border flex items-center space-x-2">
+          <span id="hyb-prompt" class="text-cyber-emerald font-bold select-none">C:\Users\bbold&gt; </span>
+          <input type="text" id="hyb-input" placeholder="Командоо бичнэ үү (Жишээ нь: nslookup portal.citadel.mil) ..." 
+                 class="bg-transparent border-none outline-none text-cyan-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="submitHybTerm()" class="px-3.5 py-1 bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan border border-cyan-500/40 rounded-lg font-bold transition">
+            RUN
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: 4 REAL-WORLD TROUBLESHOOTING DRILLS                -->
+    <!-- ========================================================= -->
+    <section id="tab-drills" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-amber uppercase">
+          Windows Server & Enterprise Сүлжээний Алдаа Оношилгооны 4 Бодит Кэйс
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Практик дээр DHCP, DNS, AD DS болон File Server тохируулах үед хамгийн их гардаг 4 алдаа ба засах арга.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Drill 1 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-rose space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 1: Клиент PC APIPA (169.254.x.x) Хаяг Авах</span>
+            <span class="text-[10px] text-cyber-rose bg-rose-950 px-2 py-0.5 rounded border border-rose-800">NO DHCP RELAY</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> PC-FIN1 дээр <code>ipconfig</code> хийхэд DHCP серверээс <code>192.168.20.x</code> хаяг авч чадахгүй <code>169.254.45.12</code> (APIPA) хаяг авсан.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> DC01 нь VLAN 10-д, харин PC-FIN1 нь VLAN 20-д байгаа тул DHCP Discover Broadcast роутерийг давж чадахгүй байна.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">R1-GATEWAY(config)# interface GigabitEthernet0/0/0.20
+R1-GATEWAY(config-subif)# ip helper-address 192.168.10.10</pre>
+        </div>
+
+        <!-- Drill 2 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-amber space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 2: Домайнд Нэгдэх Үед "Domain Cannot Be Contacted"</span>
+            <span class="text-[10px] text-cyber-amber bg-amber-950 px-2 py-0.5 rounded border border-amber-800">DNS OPTION 006</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> PC-FIN1-ийг <code>citadel.mil</code> домайнд холбох үед <em>"An Active Directory Domain Controller for the domain citadel.mil could not be contacted"</em> алдаа гарна.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> DHCP Option 006 дээр дотоод AD DNS (<code>192.168.10.10</code>)-ийн оронд Google DNS <code>8.8.8.8</code> бичсэн тул AD SRV бичлэгийг олоогүй.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">Set-DhcpServerv4OptionValue -ScopeId 192.168.20.0 -DnsServer 192.168.10.10
+ipconfig /renew && ipconfig /flushdns</pre>
+        </div>
+
+        <!-- Drill 3 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-purple-500 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 3: File Server Дээр "Access Is Denied" (Share vs NTFS)</span>
+            <span class="text-[10px] text-purple-300 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">PERMISSION CONFLICT</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> Хэрэглэгч <code>bbold</code> нь NTFS таб дээр <em>Modify / Full Control</em> эрхтэй боловч <code>\\fs01\Finance</code> руу файл хуулж чадахгүй.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> Windows Share Permission анхдагчаар <code>Everyone = Read</code> байдаг бөгөөд сүлжээний хандалтад Share ба NTFS-ийн <strong>хамгийн бага (Most Restrictive)</strong> эрх үйлчилдэг.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">Grant-SmbShareAccess -Name "Finance" -AccountName "Authenticated Users" -AccessRight Full -Force</pre>
+        </div>
+
+        <!-- Drill 4 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-cyan space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 4: FS01-WEB Серверт Өөр VLAN-аас Хандаж Чадахгүй Байх</span>
+            <span class="text-[10px] text-cyber-cyan bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">MISSING GATEWAY</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> VLAN 10 доторх DC01 нь FS01-WEB рүү пинг хийдэг боловч VLAN 20 дахь PC-FIN1-ээс <code>portal.citadel.mil</code> нээгдэхгүй.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> FS01-WEB серверт статик IP өгөхдөө <strong>Default Gateway (192.168.10.1)</strong> бичихээ мартсан тул өөр дэд сүлжээ рүү хариу буцааж чадахгүй байна.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">FS01-WEB Static IP Configuration:
+IP Address: 192.168.10.20 | Mask: 255.255.255.0
+Default Gateway: 192.168.10.1 | DNS Server: 192.168.10.10</pre>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: 10 CCNA/MCSA QUIZ QUESTIONS & REPORT GENERATOR     -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">МЭДЛЭГИЙН ҮНЭЛГЭЭ // WINDOWS SERVER & NETWORKING</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">Active Directory, DHCP, DNS & File/HTTP Server 10 Сорил</h2>
+          <p class="text-slate-300 mt-1">Асуулт бүрт зөв хариултыг сонгож тайлбарыг шалгана уу.</p>
+        </div>
+
+        <div class="bg-cyber-surface px-4 py-2 rounded-xl border border-cyber-border text-center shrink-0">
+          <span class="text-[10px] text-slate-400 block">НИЙТ ОНОО</span>
+          <span id="quiz-score" class="text-xl font-bold text-cyber-cyan">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div class="flex justify-end font-mono text-xs">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded-lg bg-cyber-surface hover:bg-cyber-border text-slate-300 flex items-center gap-2 border border-cyber-border transition font-bold">
+          СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+      <!-- Official Markdown Report Generator -->
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs mt-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-cyber-border pb-3">
+          <div>
+            <span class="text-[10px] text-cyber-emerald font-bold uppercase tracking-widest">ДАДЛАГЫН ТАЙЛАН // EXPORTABLE MARKDOWN</span>
+            <h3 class="text-base font-bold text-white mt-0.5">Багшид Хураалгах Албан Ёсны Лабораторийн Тайлан</h3>
+          </div>
+          <button onclick="copyReport()" class="px-4 py-2 rounded-lg bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald border border-emerald-500/40 text-xs font-bold transition flex items-center gap-2 shrink-0">
+            ТАЙЛАНГ ХУУЛАХ (MARKDOWN)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Бат-Эрдэнэ" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-id" value="B220910512" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Анги / Бүлэг:</label>
+            <input type="text" id="rep-group" value="МТ-3А" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Автомат Үүсгэгдсэн Тайлангийн Эх:</label>
+          <pre id="report-preview" class="bg-black/90 p-4 rounded-xl border border-cyber-border text-cyan-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[340px]"></pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-cyber-border bg-cyber-panel/80 mt-12 py-4 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ // СЭДЭВ 8. ХИЧЭЭЛ 3: AD DS, DHCP, DNS, FILE/PRINT & HTTP SERVER</span>
+      <span class="text-cyber-cyan/80">CISCO PACKET TRACER 9.0.1 & WINDOWS SERVER 2022/2025</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT ENGINE -->
+  <script>
+    // 1. Procedural Web Audio API Sound Synthesizer
+    let audioOn = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playTone(freq = 780, duration = 0.05, type = 'sine') {
+      if (!audioOn || !audioCtx) return;
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      showToast(audioOn ? "ДУУНЫ ДОХИО: ИДЭВХТЭЙ" : "ДУУНЫ ДОХИО: ХААЛТТАЙ");
+    }
+
+    // 2. Tab Navigation
+    function switchTab(targetId) {
+      playTone(820, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById(targetId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === targetId) {
+          btn.classList.add('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 3. Toast & Clipboard Copy
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').innerText = message;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2400);
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function copyCode(elId) {
+      playTone(960, 0.06);
+      const text = document.getElementById(elId).innerText;
+      fallbackCopyText(text);
+      showToast("ТОХИРГООНЫ КОД ХУУЛАГДЛАА!");
+    }
+
+    // 4. Interactive Infrastructure Service Simulator
+    let infraRunning = false;
+
+    function runInfraSim(mode) {
+      if (infraRunning) return;
+      infraRunning = true;
+
+      const stages = [1, 2, 3, 4].map(i => document.getElementById(`srv-stage-${i}`));
+      stages.forEach(s => s.className = "p-3 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition");
+
+      const logBox = document.getElementById('srv-sim-log');
+      const badge = document.getElementById('srv-sim-badge');
+      logBox.innerHTML = '';
+
+      badge.className = "px-2.5 py-0.5 rounded bg-amber-950 text-cyber-amber border border-amber-500 font-bold";
+      badge.innerText = `EXECUTING ${mode}...`;
+
+      if (mode === 'DHCP') {
+        setTimeout(() => {
+          playTone(720, 0.05);
+          stages[0].className = "p-3 rounded-lg bg-emerald-950 border border-cyber-emerald text-cyber-emerald font-bold glow-emerald";
+          logBox.innerHTML += `<div><span class="text-cyber-emerald font-bold">[1. DHCP DISCOVER]:</span> PC-FIN1 (0.0.0.0 ➔ 255.255.255.255, UDP 68➔67) IP хаяг хайсан Broadcast цацлаа.</div>`;
+        }, 250);
+        setTimeout(() => {
+          playTone(820, 0.05);
+          stages[1].className = "p-3 rounded-lg bg-purple-950 border border-purple-400 text-purple-300 font-bold";
+          logBox.innerHTML += `<div><span class="text-purple-300 font-bold">[2. CISCO IP HELPER RELAY]:</span> R1-GATEWAY (G0/0/0.20) дээрх <code>ip helper-address 192.168.10.10</code> багцыг Unicast болгон VLAN 10 дахь DC01-SRV рүү дамжуулав.</div>`;
+        }, 1150);
+        setTimeout(() => {
+          playTone(940, 0.06);
+          stages[2].className = "p-3 rounded-lg bg-cyan-950 border border-cyber-cyan text-cyber-cyan font-bold";
+          logBox.innerHTML += `<div><span class="text-cyber-cyan font-bold">[3. DHCP OFFER & REQUEST]:</span> DC01-SRV (192.168.10.10) нь <code>CLIENT_VLAN20</code> сангаас <strong>192.168.20.51/24</strong> хаяг санал болгов.</div>`;
+        }, 2100);
+        setTimeout(() => {
+          playTone(1100, 0.08);
+          stages[3].className = "p-3 rounded-lg bg-emerald-950 border border-cyber-emerald text-cyber-emerald font-bold glow-emerald";
+          logBox.innerHTML += `<div><span class="text-cyber-emerald font-bold">[4. DHCP ACK COMPLETE]:</span> PC-FIN1 амжилттай IP: <code>192.168.20.51</code>, Gateway: <code>192.168.20.1</code>, DNS: <code>192.168.10.10</code> авлаа!</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-cyber-emerald border border-emerald-500 font-bold";
+          badge.innerText = "DHCP DORA SUCCESS";
+          infraRunning = false;
+        }, 3000);
+      } else if (mode === 'DNS_HTTP') {
+        setTimeout(() => {
+          playTone(720, 0.05);
+          stages[0].className = "p-3 rounded-lg bg-cyan-950 border border-cyber-cyan text-cyber-cyan font-bold";
+          logBox.innerHTML += `<div><span class="text-cyber-cyan font-bold">[1. DNS QUERY]:</span> PC-FIN1 вэб хөтөч дээр <code>http://portal.citadel.mil</code> бичиж, DNS сервер (192.168.10.10:53) рүү асуулга илгээв.</div>`;
+        }, 250);
+        setTimeout(() => {
+          playTone(840, 0.05);
+          stages[1].className = "p-3 rounded-lg bg-purple-950 border border-purple-400 text-purple-300 font-bold";
+          logBox.innerHTML += `<div><span class="text-purple-300 font-bold">[2. INTER-VLAN ROUTING]:</span> R1-GATEWAY чиглүүлэгч багцыг VLAN 20-оос VLAN 10 (Server Farm) руу чиглүүлэв.</div>`;
+        }, 1150);
+        setTimeout(() => {
+          playTone(960, 0.06);
+          stages[2].className = "p-3 rounded-lg bg-amber-950 border border-cyber-amber text-cyber-amber font-bold";
+          logBox.innerHTML += `<div><span class="text-cyber-amber font-bold">[3. DNS CNAME & A RECORD]:</span> DC01-SRV нь <code>portal.citadel.mil</code> ➔ <code>fs01.citadel.mil</code> ➔ <strong>192.168.10.20</strong> гэж хариу өгөв.</div>`;
+        }, 2100);
+        setTimeout(() => {
+          playTone(1120, 0.08);
+          stages[3].className = "p-3 rounded-lg bg-emerald-950 border border-cyber-emerald text-cyber-emerald font-bold glow-emerald";
+          logBox.innerHTML += `<div><span class="text-cyber-emerald font-bold">[4. HTTP 200 OK]:</span> PC-FIN1 нь FS01-WEB (192.168.10.20:80) сервертэй TCP 3-Way Handshake хийж байгууллагын вэб порталыг амжилттай нээлээ!</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-cyber-emerald border border-emerald-500 font-bold";
+          badge.innerText = "DNS + HTTP 200 OK";
+          infraRunning = false;
+        }, 3000);
+      } else {
+        setTimeout(() => {
+          playTone(740, 0.05);
+          stages[0].className = "p-3 rounded-lg bg-purple-950 border border-purple-400 text-purple-300 font-bold";
+          logBox.innerHTML += `<div><span class="text-purple-300 font-bold">[1. KERBEROS AS-REQ]:</span> <code>CITADEL\\bbold</code> хэрэглэгч PC-FIN1 дээр нэвтэрч DC01 KDC (Port 88)-ээс TGT тасалбар хүсэв.</div>`;
+        }, 250);
+        setTimeout(() => {
+          playTone(860, 0.05);
+          stages[1].className = "p-3 rounded-lg bg-cyan-950 border border-cyber-cyan text-cyber-cyan font-bold";
+          logBox.innerHTML += `<div><span class="text-cyber-cyan font-bold">[2. TGT & TGS SERVICE TICKET]:</span> DC01-SRV хэрэглэгчийг баталгаажуулж, <code>FS01-WEB</code> файл серверт хандах Service Ticket олгосон.</div>`;
+        }, 1200);
+        setTimeout(() => {
+          playTone(980, 0.06);
+          stages[2].className = "p-3 rounded-lg bg-amber-950 border border-cyber-amber text-cyber-amber font-bold";
+          logBox.innerHTML += `<div><span class="text-cyber-amber font-bold">[3. SMB 3.1.1 & NTFS CHECK]:</span> FS01-WEB сервер нь <code>GG-Finance</code> бүлгийн NTFS Modify эрхийг шалгав.</div>`;
+        }, 2150);
+        setTimeout(() => {
+          playTone(1120, 0.08);
+          stages[3].className = "p-3 rounded-lg bg-emerald-950 border border-cyber-emerald text-cyber-emerald font-bold glow-emerald";
+          logBox.innerHTML += `<div><span class="text-cyber-emerald font-bold">[4. DRIVE Z: MAPPED]:</span> <code>\\\\fs01.citadel.mil\\Finance</code> сүлжээний хавтас <strong>Z:</strong> диск болж амжилттай холбогдлоо!</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-cyber-emerald border border-emerald-500 font-bold";
+          badge.innerText = "KERBEROS + SMB OK";
+          infraRunning = false;
+        }, 3050);
+      }
+    }
+
+    // 5. Hybrid Windows PowerShell / CMD & Cisco IOS Terminal
+    let hybMode = 'PC';
+    let dhcpLeased = true;
+    const hybOut = document.getElementById('hyb-output');
+    const hybIn = document.getElementById('hyb-input');
+    const hybPrompt = document.getElementById('hyb-prompt');
+    const hybTitle = document.getElementById('hyb-title');
+
+    function changeHybDev() {
+      playTone(760, 0.04);
+      hybMode = document.getElementById('hyb-dev').value;
+      if (hybMode === 'PC') {
+        hybPrompt.innerText = 'C:\\Users\\bbold> ';
+        hybPrompt.className = 'text-cyber-emerald font-bold select-none';
+        hybTitle.innerText = 'PC-FIN1 - Windows Command Prompt (CITADEL\\bbold)';
+      } else if (hybMode === 'DC') {
+        hybPrompt.innerText = 'PS C:\\DC01-SRV> ';
+        hybPrompt.className = 'text-cyber-cyan font-bold select-none';
+        hybTitle.innerText = 'DC01-SRV - Windows Server 2022 PowerShell (Administrator)';
+      } else {
+        hybPrompt.innerText = 'R1-GATEWAY# ';
+        hybPrompt.className = 'text-purple-300 font-bold select-none';
+        hybTitle.innerText = 'R1-GATEWAY# - Cisco IOS Software, ISR4300';
+      }
+      hybIn.focus();
+    }
+
+    hybIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitHybTerm();
+    });
+
+    function submitHybTerm() {
+      const cmd = hybIn.value.trim();
+      if (!cmd) return;
+      runHybCmd(cmd);
+      hybIn.value = '';
+    }
+
+    function runHybCmd(cmd) {
+      playTone(860, 0.04);
+      const low = cmd.trim().toLowerCase();
+
+      if (low === 'clear' || low === 'cls') {
+        hybOut.innerHTML = '';
+        return;
+      }
+
+      const cmdDiv = document.createElement('div');
+      cmdDiv.className = 'text-white font-bold mt-2';
+      cmdDiv.innerHTML = `${hybPrompt.innerText}<span class="text-cyber-cyan">${cmd}</span>`;
+      hybOut.appendChild(cmdDiv);
+
+      const resDiv = document.createElement('div');
+      resDiv.className = 'text-slate-300 mt-1 leading-relaxed';
+
+      if (low === 'help') {
+        resDiv.innerText = `Боломжит командууд:
+- ipconfig /all | ipconfig /release | ipconfig /renew
+- nslookup portal.citadel.mil | ping portal.citadel.mil
+- net use Z: \\\\fs01\\Finance
+- Get-ADUser -Filter *
+- Get-DhcpServerv4Lease -ScopeId 192.168.20.0
+- show ip interface brief | show ip dhcp binding
+- clear`;
+      } else if (low.includes('ipconfig /release')) {
+        dhcpLeased = false;
+        resDiv.innerText = `Windows IP Configuration\n   Ethernet adapter Ethernet0: IPv4 Address released (0.0.0.0).`;
+      } else if (low.includes('ipconfig /renew')) {
+        dhcpLeased = true;
+        resDiv.innerHTML = `<span class="text-cyber-emerald">Windows IP Configuration\n   DHCP Lease Renewed via R1 Relay (192.168.20.1) -> DC01 (192.168.10.10):\n   IPv4 Address: 192.168.20.51 | Mask: 255.255.255.0 | Gateway: 192.168.20.1 | DNS: 192.168.10.10</span>`;
+      } else if (low.includes('ipconfig')) {
+        if (!dhcpLeased) {
+          resDiv.innerHTML = `<span class="text-cyber-amber">Autoconfiguration IPv4 Address . : 169.254.112.45 (APIPA - Run 'ipconfig /renew')</span>`;
+        } else {
+          resDiv.innerText = `Windows IP Configuration
+   Host Name . . . . . . . . . . . . : PC-FIN1
+   Primary Dns Suffix  . . . . . . . : citadel.mil
+
+Ethernet adapter Ethernet0:
+   Connection-specific DNS Suffix  . : citadel.mil
+   DHCP Enabled. . . . . . . . . . . : Yes
+   IPv4 Address. . . . . . . . . . . : 192.168.20.51(Preferred)
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.20.1
+   DHCP Server . . . . . . . . . . . : 192.168.10.10
+   DNS Servers . . . . . . . . . . . : 192.168.10.10`;
+        }
+      } else if (low.includes('nslookup')) {
+        resDiv.innerText = `Server:  dc01.citadel.mil
+Address:  192.168.10.10
+
+Name:    fs01.citadel.mil
+Address:  192.168.10.20
+Aliases:  portal.citadel.mil`;
+      } else if (low.startsWith('ping ')) {
+        const target = cmd.split(' ')[1] || 'portal.citadel.mil';
+        resDiv.innerText = `Pinging fs01.citadel.mil [192.168.10.20] (${target}) with 32 bytes of data:
+Reply from 192.168.10.20: bytes=32 time=2ms TTL=127
+Reply from 192.168.10.20: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.20: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.20: bytes=32 time=1ms TTL=127
+
+Ping statistics for 192.168.10.20: Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)`;
+      } else if (low.startsWith('net use')) {
+        resDiv.innerHTML = `<span class="text-cyber-emerald">The command completed successfully. Drive Z: mapped to \\\\fs01\\Finance (SMB 3.1.1 Encrypted).</span>`;
+      } else if (low.includes('get-aduser')) {
+        resDiv.innerText = `DistinguishedName                                    Name        SamAccountName  Enabled
+-----------------                                    ----        --------------  -------
+CN=Administrator,CN=Users,DC=citadel,DC=mil          Administrator Administrator   True
+CN=Bat Bold,OU=Finance,OU=Departments,DC=citadel...  Bat Bold    bbold           True
+CN=Saran Naran,OU=HR,OU=Departments,DC=citadel,DC... Saran Naran snaran          True`;
+      } else if (low.includes('get-dhcpserverv4lease')) {
+        resDiv.innerText = `IPAddress       ScopeId         ClientId            HostName               AddressState
+---------       -------         --------            --------               ------------
+192.168.20.50   192.168.20.0    00-0c-29-1a-2b-01   PC-ADM1.citadel.mil    Active
+192.168.20.51   192.168.20.0    00-0c-29-1a-2b-02   PC-FIN1.citadel.mil    Active
+192.168.20.52   192.168.20.0    00-0c-29-1a-2b-03   PC-HR1.citadel.mil     Active`;
+      } else if (low.includes('show ip int') || low === 'sh ip int br') {
+        resDiv.innerText = `Interface                  IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0       unassigned      YES manual up                    up
+GigabitEthernet0/0/0.10    192.168.10.1    YES manual up                    up
+GigabitEthernet0/0/0.20    192.168.20.1    YES manual up                    up`;
+      } else if (low.includes('show ip dhcp')) {
+        resDiv.innerText = `DHCP Relay Agent Status: Enabled on GigabitEthernet0/0/0.20 -> Helper: 192.168.10.10`;
+      } else {
+        resDiv.innerHTML = `<span class="text-cyber-rose">% Танигдахгүй тушаал. 'help' гэж бичиж жагсаалтыг харна уу.</span>`;
+      }
+
+      hybOut.appendChild(resDiv);
+      hybOut.scrollTop = hybOut.scrollHeight;
+    }
+
+    // 6. 10 Technical Assessment Questions
+    const quizQuestions = [
+      {
+        q: "1. Клиент компьютер (VLAN 20) болон DHCP сервер (VLAN 10) хоёр өөр VLAN дээр байрласан үед клиент IP хаяг авч чадахгүй APIPA (169.254.x.x) авч байвал чиглүүлэгч дээр ямар тушаал тохируулах ёстой вэ?",
+        options: [
+          "ip helper-address 192.168.10.10 (клиентийн VLAN 20 дэд интерфэйс дээр)",
+          "ip nat inside",
+          "switchport mode trunk",
+          "no auto-summary"
+        ],
+        ans: 0,
+        exp: "DHCP Discover нь Layer 2 Broadcast багц тул чиглүүлэгчийг давж чаддаггүй. Клиентийн интерфэйс дээр 'ip helper-address <DHCP-IP>' бичсэнээр чиглүүлэгч түүнийг Unicast болгон DHCP сервер рүү дамжуулдаг."
+      },
+      {
+        q: "2. DHCP протоколын IP хаяг олгох 4 үе шаттай (DORA) процессын зөв дараалал аль нь вэ?",
+        options: [
+          "Discover ➔ Offer ➔ Request ➔ Acknowledge",
+          "Offer ➔ Discover ➔ Acknowledge ➔ Request",
+          "Request ➔ Offer ➔ Discover ➔ Acknowledge",
+          "Acknowledge ➔ Request ➔ Offer ➔ Discover"
+        ],
+        ans: 0,
+        exp: "Клиент эхлээд Discover цацна ➔ Сервер IP санал болгож Offer илгээнэ ➔ Клиент зөвшөөрч Request явуулна ➔ Сервер эцэслэн баталгаажуулж Acknowledge (ACK) илгээнэ."
+      },
+      {
+        q: "3. Windows Server дээр Active Directory Domain Services (AD DS) суурилуулж домайн үүсгэхэд яагаад DNS сервер заавал хамт суух шаардлагатай байдаг вэ?",
+        options: [
+          "Клиент компьютерууд домайнд нэгдэх болон нэвтрэхдээ Domain Controller-ийн байршлыг DNS-ийн SRV (_ldap._tcp) бичлэгээр хайж олдог учраас",
+          "Зөвхөн интернэтээс кино татахын тулд",
+          "IP хаягийг MAC хаяг болгохын тулд",
+          "Свичийн порт асаахын тулд"
+        ],
+        ans: 0,
+        exp: "Active Directory нь Domain Controller, Global Catalog болон Kerberos KDC серверүүдийг DNS SRV бичлэгээр олддог тул DNS-гүйгээр AD DS ажиллах боломжгүй."
+      },
+      {
+        q: "4. Клиент компьютерийг 'citadel.mil' домайнд нэгтгэхээс өмнө тухайн компьютерийн сүлжээний тохиргооны 'Preferred DNS Server' дээр аль IP хаягийг заасан байх ёстой вэ?",
+        options: [
+          "8.8.8.8 (Google Public DNS)",
+          "192.168.10.10 (Дотоод Domain Controller / DNS серверийн IP хаяг)",
+          "127.0.0.1",
+          "255.255.255.0"
+        ],
+        ans: 1,
+        exp: "Нийтийн DNS (8.8.8.8) нь танай байгууллагын дотоод 'citadel.mil' бүс болон SRV бичлэгийг мэдэхгүй тул заавал дотоод DNS сервер (192.168.10.10)-ийг заах ёстой."
+      },
+      {
+        q: "5. DNS сервер дээр 'fs01.citadel.mil' (192.168.10.20) серверт зориулж 'portal.citadel.mil' гэсэн хоёрдогч нэр (Alias) үүсгэхдээ ямар төрлийн DNS бичлэг ашиглах вэ?",
+        options: [
+          "MX Record",
+          "CNAME (Canonical Name) Record",
+          "PTR Record",
+          "NS Record"
+        ],
+        ans: 1,
+        exp: "CNAME (Canonical Name) бичлэг нь нэг домайн нэрийг (portal.citadel.mil) өөр нэг үндсэн A бичлэгтэй домэйн нэр рүү (fs01.citadel.mil) холбож өгдөг."
+      },
+      {
+        q: "6. File Server дээр сүлжээний хавтас (Shared Folder) руу хэрэглэгч сүлжээгээр хандах үед Share Permission болон NTFS Permission хоёр зөрвөл аль эрх нь үйлчлэх вэ?",
+        options: [
+          "Хамгийн их (Full Control) эрх нь үйлчилнэ",
+          "Хоёулангийнх нь хамгийн хязгаарлагдмал буюу БАГА (Most Restrictive) эрх нь үйлчилнэ",
+          "Зөвхөн Share эрх үйлчилнэ",
+          "Зөвхөн NTFS эрх үйлчилнэ"
+        ],
+        ans: 1,
+        exp: "Сүлжээгээр хандах үед Share болон NTFS эрхүүдийн огтлолцол буюу хамгийн хязгаарлагдмал (Most Restrictive) эрх хүчин төгөлдөр болдог."
+      },
+      {
+        q: "7. Active Directory дээр хэрэглэгчдийг хэлтэс тус бүрээр (Finance, HR, IT) ангилж, тэдэнд Group Policy (GPO) онооход ямар сав (Container) ашигладаг вэ?",
+        options: [
+          "Organizational Unit (OU)",
+          "DHCP Scope",
+          "VLAN Trunk",
+          "ARP Cache"
+        ],
+        ans: 0,
+        exp: "Organizational Unit (OU) нь AD DS дотор хэрэглэгч, бүлэг, компьютеруудыг логик бүтцээр зохион байгуулж Group Policy Object (GPO) холбох үндсэн нэгж юм."
+      },
+      {
+        q: "8. Active Directory домайн орчинд хэрэглэгчийн нууц үгийг сүлжээгээр ил дамжуулахгүйгээр тасалбар (Ticket - TGT) ашиглан таних үндсэн протокол аль нь вэ?",
+        options: [
+          "Telnet",
+          "Kerberos v5 (TCP/UDP Port 88)",
+          "HTTP",
+          "TFTP"
+        ],
+        ans: 1,
+        exp: "Kerberos v5 нь AD DS-ийн үндсэн баталгаажуулалтын протокол бөгөөд KDC-ээс олгосон шифрлэгдсэн тасалбараар (TGT/TGS) Single Sign-On хийх боломж олгодог."
+      },
+      {
+        q: "9. Windows клиент компьютер дээр сүлжээний хавтас (\\\\fs01\\Finance)-ийг Z: диск болгон холбох CMD тушаал аль нь вэ?",
+        options: [
+          "net use Z: \\\\fs01\\Finance",
+          "ipconfig /renew",
+          "nslookup \\\\fs01\\Finance",
+          "tracert fs01"
+        ],
+        ans: 0,
+        exp: "'net use Z: \\\\fs01\\Finance' тушаал нь SMB протоколоор алсын File Server-ийн хавтсыг локал Z: диск болгон холбодог."
+      },
+      {
+        q: "10. Print Server (Хэвлэх сервер) байгуулснаар байгууллагын сүлжээнд ямар гол давуу тал бий болох вэ?",
+        options: [
+          "Олон хэрэглэгчийн хэвлэх даалгаврыг (Print Spooler) нэг төв сервер дээр дараалалд оруулан удирдах, драйверуудыг автоматаар түгээх ба хянах",
+          "Принтерийн цаасыг автоматаар үйлдвэрлэх",
+          "DNS серверийг орлох",
+          "DHCP IP хаяг тараах"
+        ],
+        ans: 0,
+        exp: "Print Server нь хэвлэх дараалал (Spooler), эрхийн хяналт болон принтерийн драйверийг AD клиентүүдэд төвлөрсөн байдлаар түгээх үүрэгтэй."
+      }
+    ];
+
+    let answersState = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizQuestions.map((item, idx) => `
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border space-y-3">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${item.q}</p>
+          <div class="space-y-2 font-mono text-xs">
+            ${item.options.map((opt, oIdx) => `
+              <button onclick="selectAnswer(${idx}, ${oIdx})" id="opt-${idx}-${oIdx}"
+                      class="w-full text-left p-2.5 rounded-lg transition border border-cyber-border bg-cyber-bg hover:border-cyber-cyan text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + oIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="exp-${idx}" class="hidden p-3 rounded-lg text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function selectAnswer(qIdx, oIdx) {
+      if (answersState[qIdx] !== undefined) return;
+      answersState[qIdx] = oIdx;
+
+      const q = quizQuestions[qIdx];
+      const ok = (oIdx === q.ans);
+      playTone(ok ? 1020 : 340, 0.08);
+
+      const pickedBtn = document.getElementById(`opt-${qIdx}-${oIdx}`);
+      const rightBtn = document.getElementById(`opt-${qIdx}-${q.ans}`);
+      const expEl = document.getElementById(`exp-${qIdx}`);
+
+      if (ok) {
+        pickedBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-emerald-950/30 border-emerald-500/50 text-cyber-emerald block";
+        expEl.innerHTML = `<strong>✓ ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        pickedBtn.classList.add('bg-rose-950/80', 'border-cyber-rose', 'text-rose-300');
+        rightBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expEl.innerHTML = `<strong>✕ БУРУУ ХАРИУЛТ!</strong> (Зөв нь: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+      document.getElementById('quiz-score').innerText = `${score} / 10`;
+      generateReport();
+    }
+
+    function resetQuiz() {
+      playTone(660, 0.05);
+      answersState = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = '0 / 10';
+      generateReport();
+      showToast("СОРИЛ ДАХИН ЭХЭЛЛЭЭ");
+    }
+
+    // 7. Exportable Markdown Lab Report Generator
+    function generateReport() {
+      const name = document.getElementById('rep-name').value || "Б. Бат-Эрдэнэ";
+      const id = document.getElementById('rep-id').value || "B220910512";
+      const group = document.getElementById('rep-group').value || "МТ-3А";
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+
+      const report = `# ЛАБОРАТОРИЙН ТАЙЛАН: AD DS, DHCP, DNS, FILE/PRINT & HTTP SERVER
+**Хичээл:** Сүлжээний Маршрутчлал ба Сервер Удирдлага
+**Сэдэв 8. Хичээл 3:** Windows Server дээр Active Directory, DHCP, DNS, File/Print Server-ийг суурилуулж, үндсэн тохиргоо хийх
+**Оюутны Нэр:** ${name} | **Код:** ${id} | **Анги:** ${group}
+**Сорилын Үнэлгээ:** ${score} / 10 (${score * 10}%)
+
+---
+
+### 1. СҮЛЖЭЭНИЙ ДЭД БҮТЭЦ БА ХАЯГЛАЛТ
+- **R1-GATEWAY (Router-on-a-Stick):** VLAN 10 (\`192.168.10.1/24\`), VLAN 20 (\`192.168.20.1/24\`, \`ip helper-address 192.168.10.10\`)
+- **DC01-SRV (192.168.10.10/24):** Active Directory Domain Services (\`citadel.mil\`), Primary DNS Server, DHCP Server (\`CLIENT_VLAN20: 192.168.20.50–150\`)
+- **FS01-WEB (192.168.10.20/24):** File Server (SMB/FTP), Print Server, HTTP Intranet Portal (\`portal.citadel.mil\`)
+- **Client Workstations:** PC-ADM1 (\`.20.50\`), PC-FIN1 (\`.20.51\`), PC-HR1 (\`.20.52\`) — \`citadel.mil\` домайнд нэгдсэн.
+
+---
+
+### 2. БАТАЛГААЖУУЛАЛТ БА ШАЛГАЛТЫН ҮР ДҮН
+1. **DHCP & IP Helper:** Клиент PC-үүд дээр \`ipconfig /all\` хийхэд VLAN 10 дахь DHCP серверээс IP, Gateway болон DNS хаяг автоматаар олгогдсон.
+2. **DNS & HTTP Portal:** \`nslookup portal.citadel.mil\` командаар \`192.168.10.20\` руу зөв хөрвүүлэгдэж, вэб хөтөч дээр HTTP портал амжилттай нээгдсэн.
+3. **AD DS & File Share:** \`CITADEL\\bbold\` хэрэглэгчээр нэвтэрч \`\\\\fs01\\Finance\` хавтас руу NTFS эрхийн дагуу файл унших/бичих үйлдлийг баталгаажуулав.
+
+---
+
+### 3. ДҮГНЭЛТ
+Энэхүү дадлагаар байгууллагын сүлжээний үндсэн дэд бүтэц болох AD DS, DNS, DHCP, File/Print болон HTTP серверүүдийг суурилуулж, VLAN хоорондын DHCP Relay болон төвлөрсөн хандалтын удирдлагыг зохион байгуулах ур чадварыг эзэмшив.`;
+
+      document.getElementById('report-preview').innerText = report;
+    }
+
+    function copyReport() {
+      playTone(960, 0.06);
+      const text = document.getElementById('report-preview').innerText;
+      fallbackCopyText(text);
+      showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+    }
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuiz();
+      generateReport();
+      switchTab('tab-theory');
+    });
+  </script>
+</body>
+</html>

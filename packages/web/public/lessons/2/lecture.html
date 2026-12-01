@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КИБЕР ТАКТИК СҮЛЖЭЭНИЙ ТӨВ // ЛЕКЦ 25 СЛАЙД</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tactical: {
+                            bg: '#050907',
+                            panel: '#0c140e',
+                            card: '#111d14',
+                            cardAlt: '#0a170d',
+                            border: '#1f3823',
+                            borderBright: '#00ff9d',
+                            neonGreen: '#39ff14',
+                            cyan: '#00e5ff',
+                            amber: '#ffb700',
+                            red: '#ff3b30',
+                            dimText: '#76947b',
+                            olive: '#4b5320'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                        tech: ['"Chakra Petch"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #050907;
+            color: #d8edd9;
+            font-family: 'Chakra Petch', sans-serif;
+            background-image: 
+                linear-gradient(rgba(5, 9, 7, 0.96), rgba(5, 9, 7, 0.98)),
+                radial-gradient(#16301b 1px, transparent 1px);
+            background-size: 100% 100%, 28px 28px;
+            overflow-x: hidden;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%);
+            background-size: 100% 4px;
+            z-index: 50;
+            pointer-events: none;
+            opacity: 0.55;
+        }
+
+        .hud-panel {
+            position: relative;
+            border: 1px solid #1f3823;
+            background: rgba(12, 20, 14, 0.88);
+            backdrop-filter: blur(5px);
+        }
+        .hud-panel::before, .hud-panel::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+        }
+        .hud-panel::before {
+            top: -1px; left: -1px;
+            border-top: 2px solid #00ff9d;
+            border-left: 2px solid #00ff9d;
+        }
+        .hud-panel::after {
+            bottom: -1px; right: -1px;
+            border-bottom: 2px solid #00ff9d;
+            border-right: 2px solid #00ff9d;
+        }
+
+        .glow-green {
+            text-shadow: 0 0 10px rgba(57, 255, 20, 0.6);
+        }
+        .glow-cyan {
+            text-shadow: 0 0 10px rgba(0, 229, 255, 0.6);
+        }
+        .glow-amber {
+            text-shadow: 0 0 10px rgba(255, 183, 0, 0.6);
+        }
+
+        /* Tactical status pulses */
+        @keyframes pulse-dot {
+            0% { transform: scale(0.9); opacity: 0.8; }
+            50% { transform: scale(1.4); opacity: 1; filter: drop-shadow(0 0 6px #39ff14); }
+            100% { transform: scale(0.9); opacity: 0.8; }
+        }
+        .ping-slow {
+            animation: pulse-dot 2.2s infinite ease-in-out;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #050907;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1f3823;
+            border-radius: 2px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #00ff9d;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 antialiased selection:bg-tactical-neonGreen selection:text-black">
+    <div class="scanlines"></div>
+
+    <!-- TACTICAL C4ISR HEADER HUD -->
+    <header class="border-b border-tactical-border bg-tactical-panel sticky top-0 z-40 px-3 py-2 text-xs font-mono">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-2 py-0.5 rounded bg-tactical-card border border-tactical-borderBright text-tactical-borderBright font-bold">
+                    <span class="w-2 h-2 rounded-full bg-tactical-neonGreen mr-1.5 ping-slow"></span>
+                    C4ISR STATUS: BATTLE READY
+                </span>
+                <span class="hidden md:inline text-tactical-dimText">| SECURE NET: CLASSIFIED // MIL-STD-810G</span>
+                <span class="hidden lg:inline text-tactical-dimText">| GRID: 47°55'12"N 106°55'03"E</span>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <span id="tactical-clock" class="text-tactical-amber font-bold tracking-wider">2026-10-21 00:00:00 ZULU</span>
+                <div class="flex items-center space-x-1">
+                    <span class="px-2 py-0.5 bg-tactical-card border border-tactical-border text-tactical-neonGreen font-bold">DEFCON 2</span>
+                    <button onclick="toggleAudioFx()" id="audio-btn" class="px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-cyan transition">AUDIO: ON</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODULE QUICK NAVIGATION -->
+        <nav class="max-w-7xl mx-auto mt-2 pt-2 border-t border-tactical-border/50 flex flex-wrap gap-1.5 text-[11px]">
+            <a href="#mod-1" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">М-01: СУУРЬ & OSI (1-3)</a>
+            <a href="#mod-2" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">М-02: L1 & L2 ХАНГАМЖ (4-10)</a>
+            <a href="#mod-3" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">М-03: L3 & ЧИГЛҮҮЛЭЛТ (11-15)</a>
+            <a href="#mod-4" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">М-04: L4 & L7 ХАМГААЛАЛТ (16-20)</a>
+            <a href="#mod-5" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">М-05: УТАСГҮЙ, SDN & МОНИТОРИНГ (21-25)</a>
+            <a href="#interactive-suite" class="px-2.5 py-1 bg-tactical-olive/60 hover:bg-tactical-neonGreen hover:text-black border border-tactical-neonGreen text-tactical-neonGreen font-bold rounded transition">ТАКТИК СИМУЛЯТОР</a>
+            <a href="#cli-terminal" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-amber hover:text-black border border-tactical-amber text-tactical-amber rounded transition">ТЕРМИНАЛ / CLI</a>
+            <a href="#drills" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-red hover:text-white border border-tactical-red text-tactical-red rounded transition">ШУУРХАЙ ШАЛГАЛТ</a>
+        </nav>
+    </header>
+
+    <!-- MAIN BODY -->
+    <main class="max-w-7xl mx-auto px-4 py-8 space-y-12">
+
+        <!-- HERO COMMAND BRIEFING -->
+        <section class="hud-panel p-6 md:p-8 rounded-lg relative overflow-hidden">
+            <div class="absolute -right-16 -top-16 w-80 h-80 bg-tactical-borderBright/10 rounded-full filter blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div>
+                    <div class="flex items-center space-x-2 text-xs font-mono text-tactical-amber mb-2">
+                        <span class="px-2 py-0.5 border border-tactical-amber/40 bg-tactical-amber/10 rounded">АРМИЙН КИБЕР ТАКТИК СУРГАЛТЫН ТӨВ</span>
+                        <span>[DOC-ID: MIL-NET-PROTOCOL-HW-25S]</span>
+                    </div>
+                    <h1 class="text-3xl md:text-5xl font-bold font-mono tracking-tight text-white mb-2">
+                        СҮЛЖЭЭНИЙ ПРОТОКОЛУУД БА ТЕХНИК ХАНГАМЖ
+                    </h1>
+                    <p class="text-base md:text-xl text-tactical-neonGreen glow-green font-mono">
+                        &gt; 25 СЛАЙДЫН ЦОГЦ АГУУЛГА // ОНОЛ, БОДИТ ХАНГАМЖ, ТАКТИКИЙН ХАРЬЦУУЛАЛТ
+                    </p>
+                    <p class="mt-3 text-sm text-slate-300 max-w-3xl leading-relaxed">
+                        Сүлжээний протоколууд нь хийсвэр ойлголт бус, бодит техник хангамж (ASIC чип, PHY контроллер, TCAM санах ой, CPU)-д хэрэгждэг логик дүрэм юм. Тус команд төв нь 1-ээс 25-р слайд хүртэлх бүх ойлголтыг байлдааны бэлэн байдалд судалж, симуляци хийх боломжийг олгоно.
+                    </p>
+                </div>
+
+                <!-- Tactical Readiness Badge -->
+                <div class="flex-shrink-0 flex items-center justify-center">
+                    <div class="border-2 border-dashed border-tactical-neonGreen/60 p-4 rounded-lg bg-tactical-card text-center font-mono w-48 shadow-xl">
+                        <div class="text-[10px] text-tactical-amber tracking-widest uppercase">БАЙЛДААНЫ ТАЛБАР</div>
+                        <div class="text-3xl font-bold text-tactical-neonGreen tracking-wider my-1">25 SLIDES</div>
+                        <div class="text-[10px] text-tactical-dimText">100% COVERAGE</div>
+                        <div class="mt-2 text-[9px] text-slate-400 bg-black/60 p-1 rounded border border-tactical-border">
+                            L1 PHY ➔ L7 DPI
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 1: INTRODUCTION, ARCHITECTURE & OSI MAPPING (SLIDES 01 - 03) -->
+        <section id="mod-1" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-borderBright pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 01: СУУРЬ БҮТЭЦ, АРХИТЕКТУР БА OSI МАППИНГ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SLIDES 01 – 03]</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Slide 01: Introduction & Ecosystem -->
+                <div class="hud-panel p-5 rounded-lg space-y-4">
+                    <div class="flex justify-between items-center text-xs font-mono text-tactical-neonGreen border-b border-tactical-border pb-2">
+                        <span>СЛАЙД 01: ОРШИЛ БА ЭКОСИСТЕМ</span>
+                        <span class="text-tactical-amber">SLIDE 01</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-white font-mono">Протоколуудын Ангилал ба Үүрэг</h3>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        Сүлжээний протокол нь хийсвэр ойлголт биш бөгөөд бодит төхөөрөмж дээр ажилладаг логик дүрэм юм.
+                    </p>
+                    <ul class="text-xs font-mono space-y-2 text-slate-300">
+                        <li class="flex items-start">
+                            <span class="text-tactical-borderBright mr-2">▶</span>
+                            <span><strong>Зорилго:</strong> OSI 7 ба TCP/IP түвшнүүдийн протоколуудыг ASIC, CPU, PHY техник хангамжийн түвшинд гүнзгий ойлгох.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-tactical-borderBright mr-2">▶</span>
+                            <span><strong>Практик үнэ цэн:</strong> Алдаа оношилгоо (Troubleshooting), найдвартай архитектур төлөвлөлт, пакет шинжилгээний үндэс.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-tactical-borderBright mr-2">▶</span>
+                            <span><strong>Төхөөрөмжүүд:</strong> NIC, L2/L3 Switch, Router, Next-Gen Firewall, Cloud Datacenter Core.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Slide 02: Control Plane vs Data Plane Architecture -->
+                <div class="hud-panel p-5 rounded-lg lg:col-span-2 space-y-4">
+                    <div class="flex justify-between items-center text-xs font-mono text-tactical-neonGreen border-b border-tactical-border pb-2">
+                        <span>СЛАЙД 02: ПРОТОКОЛ БА ТЕХНИК ХАНГАМЖИЙН ХАМААРАЛ</span>
+                        <span class="text-tactical-cyan">SLIDE 02</span>
+                    </div>
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+                        <h3 class="text-lg font-bold text-white font-mono">Control Plane vs Data Plane (Төхөөрөмжийн Дотоод Бүтэц)</h3>
+                        <div class="flex gap-2 text-xs font-mono">
+                            <button onclick="togglePlane('data')" id="btn-plane-data" class="px-2.5 py-1 bg-tactical-neonGreen text-black font-bold rounded">DATA PLANE (ASIC)</button>
+                            <button onclick="togglePlane('control')" id="btn-plane-ctrl" class="px-2.5 py-1 bg-tactical-card text-slate-300 border border-tactical-border rounded">CONTROL PLANE (CPU)</button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Plane Detail Box -->
+                    <div id="plane-info-box" class="p-4 bg-tactical-cardAlt border border-tactical-border rounded font-mono text-xs space-y-2">
+                        <!-- Content dynamically loaded via JS -->
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+                        <div class="p-3 bg-black/40 border border-tactical-border rounded">
+                            <span class="text-tactical-neonGreen font-bold">⚡ Hardware Implementation:</span>
+                            <p class="text-slate-300 mt-1">Доод түвшний протоколууд (PHY, MAC) маш өндөр хурд шаарддаг тул <strong>ASIC чип</strong> ба <strong>FPGA</strong> дээр микрокод хэлбэрээр шууд хэрэгжинэ.</p>
+                        </div>
+                        <div class="p-3 bg-black/40 border border-tactical-border rounded">
+                            <span class="text-tactical-amber font-bold">🧠 Software Implementation:</span>
+                            <p class="text-slate-300 mt-1">Дээд түвшний протоколууд (OSPF, BGP, HTTP, DNS) төхөөрөмжийн OS (Cisco IOS, Linux Kernel)-ийн <strong>CPU ба RAM</strong> санах ойд боловсруулагдана.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 03: OSI 7-Layer vs Real Enterprise Hardware Mapping -->
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="flex justify-between items-center text-xs font-mono text-tactical-neonGreen border-b border-tactical-border pb-2">
+                    <span>СЛАЙД 03: ОНОЛЫН OSI 7 ТҮВШИН VS БОДИТ ДАТА ТӨВИЙН ТОНОГ ТӨХӨӨРӨМЖҮҮДИЙН МАППИНГ</span>
+                    <span class="text-tactical-amber">SLIDE 03</span>
+                </div>
+                <p class="text-xs text-slate-300 font-mono">
+                    Түвшин бүр дээр дарж тухайн түвшний бодит техник тоног төхөөрөмж, хэрэгждэг протоколууд болон PDU (Protocol Data Unit)-г харна уу:
+                </p>
+
+                <!-- Interactive OSI 7 Layer Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-7 gap-2 text-xs font-mono text-center">
+                    <!-- L7 -->
+                    <div onclick="selectOsiLayer(7)" id="osi-card-7" class="cursor-pointer p-3 bg-tactical-card border border-tactical-border hover:border-tactical-borderBright rounded transition flex flex-col justify-between">
+                        <div class="text-tactical-neonGreen font-bold text-sm">L7: APP</div>
+                        <div class="text-[11px] text-white my-1">HTTP, DNS, SSH</div>
+                        <div class="text-[10px] text-slate-400">PDU: Data</div>
+                    </div>
+                    <!-- L6 -->
+                    <div onclick="selectOsiLayer(6)" id="osi-card-6" class="cursor-pointer p-3 bg-tactical-card border border-tactical-border hover:border-tactical-borderBright rounded transition flex flex-col justify-between">
+                        <div class="text-tactical-neonGreen font-bold text-sm">L6: PRES</div>
+                        <div class="text-[11px] text-white my-1">TLS, SSL, JPEG</div>
+                        <div class="text-[10px] text-slate-400">PDU: Data</div>
+                    </div>
+                    <!-- L5 -->
+                    <div onclick="selectOsiLayer(5)" id="osi-card-5" class="cursor-pointer p-3 bg-tactical-card border border-tactical-border hover:border-tactical-borderBright rounded transition flex flex-col justify-between">
+                        <div class="text-tactical-neonGreen font-bold text-sm">L5: SESS</div>
+                        <div class="text-[11px] text-white my-1">RPC, NetBIOS</div>
+                        <div class="text-[10px] text-slate-400">PDU: Data</div>
+                    </div>
+                    <!-- L4 -->
+                    <div onclick="selectOsiLayer(4)" id="osi-card-4" class="cursor-pointer p-3 bg-tactical-card border border-tactical-border hover:border-tactical-borderBright rounded transition flex flex-col justify-between">
+                        <div class="text-tactical-cyan font-bold text-sm">L4: TRANS</div>
+                        <div class="text-[11px] text-white my-1">TCP, UDP</div>
+                        <div class="text-[10px] text-slate-400">PDU: Segment</div>
+                    </div>
+                    <!-- L3 -->
+                    <div onclick="selectOsiLayer(3)" id="osi-card-3" class="cursor-pointer p-3 bg-tactical-card border border-tactical-border hover:border-tactical-borderBright rounded transition flex flex-col justify-between">
+                        <div class="text-tactical-amber font-bold text-sm">L3: NET</div>
+                        <div class="text-[11px] text-white my-1">IPv4, IPv6, OSPF</div>
+                        <div class="text-[10px] text-slate-400">PDU: Packet</div>
+                    </div>
+                    <!-- L2 -->
+                    <div onclick="selectOsiLayer(2)" id="osi-card-2" class="cursor-pointer p-3 bg-tactical-card border border-tactical-border hover:border-tactical-borderBright rounded transition flex flex-col justify-between">
+                        <div class="text-tactical-borderBright font-bold text-sm">L2: LINK</div>
+                        <div class="text-[11px] text-white my-1">Ethernet, VLAN</div>
+                        <div class="text-[10px] text-slate-400">PDU: Frame</div>
+                    </div>
+                    <!-- L1 -->
+                    <div onclick="selectOsiLayer(1)" id="osi-card-1" class="cursor-pointer p-3 bg-tactical-card border-2 border-tactical-neonGreen rounded transition flex flex-col justify-between">
+                        <div class="text-tactical-red font-bold text-sm">L1: PHYS</div>
+                        <div class="text-[11px] text-white my-1">IEEE 802.3 PHY</div>
+                        <div class="text-[10px] text-slate-400">PDU: Bits</div>
+                    </div>
+                </div>
+
+                <!-- OSI Active Detail Box -->
+                <div id="osi-detail-box" class="p-4 bg-black/60 border border-tactical-border rounded font-mono text-xs text-slate-300">
+                    <!-- Populated by selectOsiLayer() -->
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 2: LAYER 1 & LAYER 2 HARDWARE AND PROTOCOLS (SLIDES 04 - 10) -->
+        <section id="mod-2" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 02: L1 & L2 ТЕХНИК ХАНГАМЖ БА СУВГИЙН ПРОТОКОЛУУД</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SLIDES 04 – 10]</span>
+            </div>
+
+            <!-- Slides 4 & 5: Physical Media, Signals, Hub & Collision Domain -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Slide 04: PHY, Signals & IEEE 802.3 -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 04: ФИЗИК ТҮВШИН (L1) — СИГНАЛ & МЕДИА</span>
+                        <span class="text-tactical-amber">SLIDE 04</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">IEEE 802.3 Стандартууд ба Дохионы Модуляци</div>
+                    <p class="text-slate-300">
+                        Тоон өгөгдлийг зэс кабелийн хүчдэлийн хэлбэлзэл эсвэл шилэн кабелийн лазер гэрлийн импульс болгон хувиргах физик процесс.
+                    </p>
+                    <div class="p-3 bg-black/40 border border-tactical-border rounded space-y-1.5 text-slate-300">
+                        <div>• <strong>Холбогдох төхөөрөмж:</strong> Ethernet PHY чип, SFP+/QSFP+ трансивер, DAC (Direct Attach Copper) кабель, Patch panel.</div>
+                        <div>• <strong>Кодоллын схемүүд:</strong> 10BASE-T (Manchester), 1000BASE-T (PAM-5), 100G/400G (PAM-4 модуляци).</div>
+                        <div>• <strong>Алдааны хүчин зүйлс:</strong> Дохионы сулрал (Attenuation), хөндлөнгийн индукцийн нөлөө (Crosstalk / EMI), Return loss.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 05: Hub, Repeater & Media Converter -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 05: L1 ТОНОГ ТӨХӨӨРӨМЖ — HUB, REPEATER</span>
+                        <span class="text-tactical-red">SLIDE 05</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Бүх Нийтийн Цацалт ба Collision Domain-ийн Асуудал</div>
+                    <p class="text-slate-300">
+                        Hub нь ухаалаг хаяглалтгүй (L1), ирсэн цахилгаан битийг бусад бүх порт руу сохроор давтан цацдаг (Electrical repeating).
+                    </p>
+                    <div class="p-3 bg-black/40 border border-tactical-border rounded space-y-1.5 text-slate-300">
+                        <div>• <strong>Collision Domain:</strong> Hub-д залгаатай бүх төхөөрөмж 1 нийтийн мөргөлдөөний бүсэд оршиж Half-duplex горимоор ажиллана.</div>
+                        <div>• <strong>Media Converter:</strong> Оптик шилэн кабелийн гэрлийн дохиог RJ45 зэс кабелийн цахилгаан дохио руу сааталгүй (zero latency) хөрвүүлнэ.</div>
+                        <div>• <strong>Тактикийн сургамж:</strong> Орчин үеийн цэргийн сүлжээнд Hub бүрэн хориглогдсон, шалтгаан нь сүлжээний ачаалал ба чагнах халдлага (Sniffing)-д өртөмтгий.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slides 6, 7: Framing, NIC, Offloading & DPUs -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Slide 06: Data Link Framing & CRC32 -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 06: СУВГИЙН ТҮВШИН (L2) — FRAMING & MAC</span>
+                        <span class="text-tactical-amber">SLIDE 06</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Ethernet II Frame-ийн Бүтэц ба MAC Хаяглалт</div>
+                    <div class="p-3 bg-black/50 border border-tactical-border rounded text-[11px] space-y-1 text-tactical-neonGreen">
+                        <div>[Preamble 7B][SFD 1B][Dst MAC 6B][Src MAC 6B][Type 2B][Payload 46-1500B][FCS/CRC 4B]</div>
+                    </div>
+                    <ul class="space-y-1 text-slate-300">
+                        <li>• <strong>MAC хаяг:</strong> 48-бит (6 байт). Эхний 24-бит нь үйлдвэрлэгчийн код (OUI), сүүлийн 24-бит нь NIC-ийн давтагдашгүй цуврал дугаар.</li>
+                        <li>• <strong>CRC32 алдаа шалгалт:</strong> FCS талбараар битийн гэмтэл илэрвэл техник хангамжийн түвшинд frame drop хийгддэг.</li>
+                    </ul>
+                </div>
+
+                <!-- Slide 07: NIC Architecture, DMA & SmartNIC/DPU -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 07: L2 ТӨХӨӨРӨМЖ — NIC КАРТ & ARCHITECTURE</span>
+                        <span class="text-tactical-cyan">SLIDE 07</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Hardware Offloading, DMA ба SmartNIC / DPU</div>
+                    <p class="text-slate-300">
+                        Сүлжээний карт нь Host компьютер болон физик кабелийн хоорондох өндөр хурдны гүүр юм.
+                    </p>
+                    <ul class="space-y-1 text-slate-300">
+                        <li>• <strong>Hardware Offloading:</strong> Checksum calculation, LSO/TSO (Large Send Offload) үйлдлийг төв CPU-ээс хөнгөвчилж картанд шилжүүлнэ.</li>
+                        <li>• <strong>DMA (Direct Memory Access):</strong> CPU-г саатуулахгүйгээр багцыг хүлээн авч RAM санах ой руу шууд бичдэг.</li>
+                        <li>• <strong>SmartNIC / DPU (Data Processing Unit):</strong> Крипто шифрлэлт, галт ханын бодлого, виртуал свитчийг картан дээрээ бие даан боловсруулна.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Slides 8, 9, 10: Switch CAM, STP/RSTP & VLAN 802.1Q Trunking -->
+            <div class="hud-panel p-6 rounded-lg space-y-5">
+                <div class="flex justify-between items-center text-xs font-mono text-tactical-neonGreen border-b border-tactical-border pb-2">
+                    <span>СЛАЙД 08, 09, 10: L2 ШИЛЖҮҮЛЭГЧ, ГОГЦООНООС СЭРГИЙЛЭХ STP БА VLAN 802.1Q СЕГМЕНТЧИЛЭЛ</span>
+                    <span class="text-tactical-borderBright">ENTERPRISE SWITCHING</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
+                    <!-- Slide 08: Switch & CAM Table -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-tactical-amber font-bold text-sm">СЛАЙД 08: CAM ХҮСНЭГТ & SWITCH</div>
+                        <p class="text-slate-300">
+                            L2 Switch нь фрэйм ирэх бүрт Source MAC хаягийг аль портоос орж ирснийг сурч <strong>CAM (Content Addressable Memory)</strong> хүснэгтэд тэмдэглэнэ.
+                        </p>
+                        <div class="text-tactical-neonGreen">
+                            • <strong>Learn:</strong> Source MAC бүртгэх<br>
+                            • <strong>Forward:</strong> Зөв порт руу илгээх<br>
+                            • <strong>Flood:</strong> Unknown Unicast тохиолдолд бусад бүх порт руу цацах.
+                        </div>
+                    </div>
+
+                    <!-- Slide 09: STP / RSTP Loops -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-tactical-red font-bold text-sm">СЛАЙД 09: STP / RSTP (ГОГЦОО)</div>
+                        <p class="text-slate-300">
+                            Нөөц кабель татсан үед үүсэх <strong>Broadcast Storm</strong> болон CAM хүснэгтийн сүйрлээс хамгаалах IEEE 802.1D / 802.1w протокол.
+                        </p>
+                        <div class="text-tactical-cyan">
+                            • <strong>BPDU:</strong> Root Bridge сонгох багц<br>
+                            • <strong>Портын төлөв:</strong> Blocking, Listening, Learning, Forwarding<br>
+                            • <strong>RSTP:</strong> Сүлжээний сэргэлтийн хугацааг 1-2 секунд болгосон.
+                        </div>
+                    </div>
+
+                    <!-- Slide 10: VLAN 802.1Q Trunking -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-tactical-neonGreen font-bold text-sm">СЛАЙД 10: VLAN & TRUNKING</div>
+                        <p class="text-slate-300">
+                            Нэг физик свич дээр логик тусгаарлалт хийх IEEE 802.1Q стандарт. Фрэймд 4 байтын VLAN ID (1-4094) бүхий шошго (Tag) хадна.
+                        </p>
+                        <div class="text-tactical-amber">
+                            • <strong>Access Port:</strong> Компьютер холбох (Untagged)<br>
+                            • <strong>Trunk Port:</strong> Свич хооронд бүх VLAN-ийг дамжуулах (Tagged 802.1Q)<br>
+                            • Хэлтсүүдийг (Санхүү, Цэрэг, Инженер) бүрэн тусгаарлана.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 3: LAYER 3 ROUTING & CORE SERVICES (SLIDES 11 - 15) -->
+        <section id="mod-3" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 03: СҮЛЖЭЭНИЙ ТҮВШИН (L3), ЧИГЛҮҮЛЭЛТ БА ҮЙЛЧИЛГЭЭ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SLIDES 11 – 15]</span>
+            </div>
+
+            <!-- Slide 11 & 12: IP Protocols, Router vs L3 Switch -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Slide 11: IPv4, IPv6, ARP, ICMP -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 11: L3 ПРОТОКОЛУУД — IP, ARP & ICMP</span>
+                        <span class="text-tactical-amber">SLIDE 11</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Глобал Логик Хаяглалт ба Туслах Протоколууд</div>
+                    <div class="space-y-2 text-slate-300">
+                        <p>• <strong>IPv4 vs IPv6:</strong> 32-бит ба 128-бит хаяглалт. IPv6 нь Header-ийг 40 байтад тогтмолжуулж чиглүүлэлтийн хурдыг нэмэгдүүлсэн.</p>
+                        <p>• <strong>ARP (Address Resolution Protocol):</strong> Логик IP хаягаар физик MAC хаягийг олж илрүүлэх. ARP Request (Broadcast) ➔ ARP Reply (Unicast).</p>
+                        <p>• <strong>ICMP:</strong> Сүлжээний оношилгоо, алдааны мэдээлэл өгөх протокол (Echo Request/Reply [Ping], TTL Expired [Traceroute]).</p>
+                    </div>
+                </div>
+
+                <!-- Slide 12: Router vs L3 Switch Internal Hardware -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 12: ROUTER VS L3 SWITCH-ИЙН АРХИТЕКТУРЫН ЯЛГАА</span>
+                        <span class="text-tactical-cyan">SLIDE 12</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Software Routing vs Hardware Wire-Speed Switching</div>
+                    <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                        <div class="p-2.5 bg-black/50 border border-tactical-border rounded">
+                            <span class="text-tactical-amber font-bold">ROUTER:</span>
+                            <div class="text-slate-300 mt-1">Олон төрлийн WAN технологи, гүн бодлого, NAT/VPN шифрлэлт, QoS хяналт хийх уян хатан чадвартай (CPU-bound).</div>
+                        </div>
+                        <div class="p-2.5 bg-black/50 border border-tactical-border rounded">
+                            <span class="text-tactical-neonGreen font-bold">L3 SWITCH:</span>
+                            <div class="text-slate-300 mt-1"><strong>TCAM</strong> санах ой ба <strong>CEF ASIC</strong> ашиглан IP чиглүүлэлтийг утасны хурдаар (Wire-speed nanosecond latency) гүйцэтгэнэ.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slides 13, 14, 15: OSPF IGP, BGP Backbone, NAT & DHCP -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 13: OSPF IGP -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 13: OSPF & EIGRP</span>
+                        <span class="text-tactical-amber">IGP</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Байгууллагын Дотоод Чиглүүлэлт</div>
+                    <p class="text-slate-300">
+                        <strong>OSPF (Open Shortest Path First):</strong> Дейкстрагийн (SPF) алгоритмтай Link-State протокол. Area 0 (Backbone)-д тулгуурлан шаталсан зохион байгуулалт хийнэ.
+                    </p>
+                    <div class="text-tactical-dimText">
+                        • LSA (Link State Advertisement) мэдээллээр топологийн сан (LSDB) бүрдүүлнэ.<br>
+                        • Metric: Cost = 10^8 / Bandwidth.
+                    </div>
+                </div>
+
+                <!-- Slide 14: BGP EGP -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 14: BGP-4 & BACKBONE</span>
+                        <span class="text-tactical-cyan">EGP</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Интернетийн Дэлхийн Замчлал</div>
+                    <p class="text-slate-300">
+                        <strong>BGP (Border Gateway Protocol):</strong> Автономт системүүд (AS) хооронд 900,000+ дэлхийн маршрутыг зохицуулдаг Path-Vector протокол.
+                    </p>
+                    <div class="text-tactical-dimText">
+                        • Тоног төхөөрөмж: ISP Edge Border Routers (Juniper MX, Cisco ASR).<br>
+                        • Шалгуур: AS-Path, Local Preference, MED бодлого.
+                    </div>
+                </div>
+
+                <!-- Slide 15: NAT & DHCP -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 15: NAT БА DHCP</span>
+                        <span class="text-tactical-borderBright">SERVICES</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Хаягийн Хувиргалт ба DORA</div>
+                    <p class="text-slate-300">
+                        • <strong>NAT/PAT:</strong> Олон private IP-г ганц public IP-ийн өөр өөр портуудаар интернет рүү гаргах.<br>
+                        • <strong>DHCP DORA:</strong> Discover, Offer, Request, Acknowledge 4 алхамт автомат тохиргоо.<br>
+                        • <strong>DHCP Relay Agent:</strong> L3 төхөөрөмж өөр subnet-ийн хүсэлтийг төв серверт хүргэх.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 4: TRANSPORT, LOAD BALANCING, L7 SERVICES & SECURITY (SLIDES 16 - 20) -->
+        <section id="mod-4" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 04: ТЭЭВЭРЛЭЛТ (L4), АППЛИКЕЙШН (L7) БА КИБЕР ХАМГААЛАЛТ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SLIDES 16 – 20]</span>
+            </div>
+
+            <!-- Slide 16 & 17: TCP vs UDP, Hardware Load Balancer -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Slide 16: TCP / UDP Stack -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 16: L4 — ТЭЭВЭРЛЭЛТИЙН ДАВХАРГА (TCP VS UDP)</span>
+                        <span class="text-tactical-cyan">SLIDE 16</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Төгсгөл Хоорондын Холболт ба Найдвартай Байдал</div>
+                    <div class="p-3 bg-black/40 border border-tactical-border rounded space-y-2 text-slate-300">
+                        <div>
+                            <span class="text-tactical-neonGreen font-bold">TCP (Transmission Control Protocol):</span> 
+                            Connection-oriented. 3-Way Handshake (SYN ➔ SYN-ACK ➔ ACK), Flow Control (Sliding Window), Congestion Control.
+                        </div>
+                        <div>
+                            <span class="text-tactical-amber font-bold">UDP (User Datagram Protocol):</span> 
+                            Connectionless. Толгойн хэмжээ нь ердөө 8 байт. Хамгийн бага сааталтай (DNS, VoIP, Live Tactical Video).
+                        </div>
+                        <div class="text-tactical-dimText">
+                            Портын ангилал: 1-1023 (Well-Known), 1024-49151 (Registered), 49152-65535 (Dynamic / Ephemeral).
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 17: Layer 4 Load Balancer -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 17: L4 ТОНОГ ТӨХӨӨРӨМЖ — LOAD BALANCER</span>
+                        <span class="text-tactical-amber">SLIDE 17</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Порт & Протоколд Суурилсан Ачаалал Тэнцвэржүүлэлт</div>
+                    <div class="p-3 bg-black/40 border border-tactical-border rounded space-y-2 text-slate-300">
+                        <div>• <strong>Холбогдох тоног төхөөрөмж:</strong> Hardware ADC (F5 BIG-IP, Citrix ADC), Software (HAProxy, NGINX).</div>
+                        <div>• <strong>Ажиллах зарчим:</strong> Ирж буй IP болон TCP/UDP порт дээр үндэслэн серверийн кластер (Server Farm) руу хуваарилах.</div>
+                        <div>• <strong>Алгоритмууд:</strong> Round Robin, Least Connections, Source IP Hash, Weighted distribution.</div>
+                        <div>• <strong>Health Check:</strong> Серверүүд рүү TCP эсвэл ICMP шалгалт явуулж гэмтэлтэй зангилааг урсгалаас шууд хасна.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slides 18, 19, 20: L7 Services, IPsec/TLS VPN, Next-Gen Firewall & DPI -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 18: L7 Services -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 18: L7 ҮЙЛЧИЛГЭЭ</span>
+                        <span class="text-tactical-neonGreen">SLIDE 18</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">DNS, HTTP/3, SSH, SNMP</div>
+                    <ul class="space-y-1.5 text-slate-300">
+                        <li>• <strong>DNS:</strong> Домайн нэрийг IP хаяг болгон хөрвүүлэх шаталсан систем (Root, TLD, Resolver).</li>
+                        <li>• <strong>HTTP/2 & HTTP/3 (QUIC):</strong> UDP суурьтай хурдан найдвартай Multiplexing веб дамжуулалт.</li>
+                        <li>• <strong>SSH (Port 22):</strong> Шифрлэгдсэн терминал удирдлага.</li>
+                        <li>• <strong>NTP:</strong> Сүлжээний нэгдсэн цагийн тохиргоо.</li>
+                    </ul>
+                </div>
+
+                <!-- Slide 19: IPsec & TLS VPN -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 19: АЮУЛГҮЙ БАЙДАЛ</span>
+                        <span class="text-tactical-cyan">SLIDE 19</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">IPsec Архитектур ба TLS 1.3</div>
+                    <ul class="space-y-1.5 text-slate-300">
+                        <li>• <strong>TLS 1.3:</strong> Тээвэрлэлтийн түвшний шифрлэлт (HTTPS, FTPS), крипто түлхүүрийн 1-RTT солилцоо.</li>
+                        <li>• <strong>IPsec VPN:</strong> L3 түвшинд хамгаалах — AH (Authentication Header) ба ESP (Encapsulation Security Payload).</li>
+                        <li>• <strong>Тоног төхөөрөмж:</strong> VPN Concentrator, Hardware Crypto Acceleration Card (Intel QAT).</li>
+                    </ul>
+                </div>
+
+                <!-- Slide 20: NGFW & DPI -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 20: L7 FIREWALL & DPI</span>
+                        <span class="text-tactical-red">SLIDE 20</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Stateful Filtering & App-ID</div>
+                    <ul class="space-y-1.5 text-slate-300">
+                        <li>• <strong>Stateful Inspection (SPI):</strong> Багцын бүхэл сессийн төлөвийг (State Table) хянах.</li>
+                        <li>• <strong>Next-Gen Firewall (NGFW):</strong> Багцын доторх агуулгыг тайлж <strong>App-ID</strong>-аар таних (Port 443 дээрх Messenger, Tor, Malware).</li>
+                        <li>• <strong>IPS/IDS Signature:</strong> Хортой кодыг бодит хугацаанд таслан зогсоох (Palo Alto, Fortinet).</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODULE 5: WIRELESS, MONITORING, SDN & LAB TASKS (SLIDES 21 - 25) -->
+        <section id="mod-5" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 05: УТАСГҮЙ СҮЛЖЭЭ, МОНИТОРИНГ, SDN БА ЛАБОРАТОРИ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SLIDES 21 – 25]</span>
+            </div>
+
+            <!-- Slides 21 & 22: Wi-Fi 6/7 Protocols and AP/WLC Enterprise Infrastructure -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Slide 21: Wireless Protocols Wi-Fi 6/7 -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 21: УТАСГҮЙ СҮЛЖЭЭ — IEEE 802.11ax/be (WI-FI 6/7)</span>
+                        <span class="text-tactical-cyan">SLIDE 21</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Агаарын Орчны Менежмент ба CSMA/CA</div>
+                    <p class="text-slate-300">
+                        Утасгүй долгионы орчинд мөргөлдөөнийг урьдчилан таамаглаж сэргийлэх <strong>CSMA/CA (Carrier Sense Multiple Access with Collision Avoidance)</strong> ба RTS/CTS механизм ажиллана.
+                    </p>
+                    <div class="p-3 bg-black/40 border border-tactical-border rounded space-y-1 text-slate-300">
+                        <div>• <strong>OFDMA & MU-MIMO:</strong> Сувгийг олон жижиг Resource Unit-д хувааж нэгэн зэрэг олон хэрэглэгчид дамжуулах.</div>
+                        <div>• <strong>WPA3 SAE:</strong> Нууц үг тайлах Offline толь бичгийн халдлагаас сэргийлэх шинэ үеийн баталгаажуулалт.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 22: AP & WLC CAPWAP Architecture -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 font-mono text-xs">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 22: УТАСГҮЙ ХАНГАМЖ — AP БА WLC КОНТРОЛЛЕР</span>
+                        <span class="text-tactical-amber">SLIDE 22</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Төвлөрсөн Архитектур ба CAPWAP Туннель</div>
+                    <p class="text-slate-300">
+                        Орчин үеийн байгууллагад дан салангид (Fat AP) биш төвлөрсөн <strong>Lightweight (Fit) AP + Wireless LAN Controller (WLC)</strong> хослолыг ашигладаг.
+                    </p>
+                    <div class="p-3 bg-black/40 border border-tactical-border rounded space-y-1 text-slate-300">
+                        <div>• <strong>CAPWAP Протокол:</strong> Control ба Data трафикийг салган шифрлэгдсэн UDP туннелээр WLC рүү зөөвөрлөнө.</div>
+                        <div>• <strong>Fast Roaming (802.11r/k/v):</strong> Нэг AP-аас нөгөө рүү шилжих үед холболт огт тасалдахгүй (миллисекундын дотор) шилжинэ.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slides 23, 24, 25: Monitoring, SDN, and Conclusion Lab -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 23: SNMP, NetFlow, Syslog -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 23: МОНИТОРИНГ</span>
+                        <span class="text-tactical-neonGreen">SLIDE 23</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">SNMP, NetFlow & Syslog</div>
+                    <ul class="space-y-1.5 text-slate-300">
+                        <li>• <strong>SNMPv3:</strong> MIB/OID ашиглан CPU, RAM, Port ачааллыг шифрлэгдсэн сувгаар тандах.</li>
+                        <li>• <strong>NetFlow / IPFIX:</strong> Төхөөрөмжөөр урсаж буй сессийн багцын тоо, протокол, эхлэл төгсгөлийг бүртгэх.</li>
+                        <li>• <strong>Syslog & NTP:</strong> Алдааны мэдэгдлийг Severity (0-7) түвшингээр төв серверт цагийн нарийвчлалтай цуглуулах.</li>
+                    </ul>
+                </div>
+
+                <!-- Slide 24: SDN Architecture -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 24: SDN ХУВЬСГАЛ</span>
+                        <span class="text-tactical-cyan">SLIDE 24</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Програмчлагдмал Сүлжээ</div>
+                    <ul class="space-y-1.5 text-slate-300">
+                        <li>• <strong>Decoupling:</strong> Төхөөрөмжийн тархмал удирдлагыг салгаж төв <strong>SDN Controller</strong> дээр төвлөрүүлэх.</li>
+                        <li>• <strong>Southbound API:</strong> OpenFlow, NETCONF/YANG протоколоор свич рүү Flow Table дүрэм шахах.</li>
+                        <li>• <strong>Northbound API:</strong> RESTful API ашиглан Python скриптээр бүхэл сүлжээг бүрэн автоматжуулах.</li>
+                    </ul>
+                </div>
+
+                <!-- Slide 25: Labs & Practical Missions -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 border-tactical-borderBright">
+                    <div class="flex justify-between items-center text-tactical-borderBright border-b border-tactical-border pb-1">
+                        <span>СЛАЙД 25: ДААЛГАВАР</span>
+                        <span class="text-tactical-amber">LAB ASSIGNMENT</span>
+                    </div>
+                    <div class="text-sm font-bold text-white">Практик Лаборатори ба Бие Даалт</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• <strong>Лаборатори 1 (Wireshark):</strong> ARP, TCP 3-Way Handshake, DNS query багцын толгой хэсгийг барьж шинжлэх.</div>
+                        <div>• <strong>Лаборатори 2 (Packet Tracer):</strong> VLAN, Trunking, OSPF routing болон DHCP тохируулж сүлжээний урсгалыг баталгаажуулах.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE COMBAT DRILL SUITE: SIMULATORS & PROTOCOL INSPECTORS -->
+        <section id="interactive-suite" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ СИМУЛЯТОР БА ТАКТИК БАГЦЫН ШИНЖИЛГЭЭ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[LIVE COMBAT DRILL]</span>
+            </div>
+
+            <!-- SIMULATOR 1: L2 SWITCH CAM TABLE & MAC LEARNING SIMULATOR (SLIDE 08) -->
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-2">
+                    <div>
+                        <span class="text-xs font-mono text-tactical-neonGreen font-bold">&gt; L2 SWITCH CAM TABLE & FORWARDING PROCESS SIMULATOR (Слайд 08)</span>
+                        <p class="text-[11px] text-slate-400 font-mono">Төгсгөлийн хостоос пакет илгээж свич MAC хаяг хэрхэн сурч, шүүж буйг бодитоор турш.</p>
+                    </div>
+                    <button onclick="resetCamSimulator()" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-red text-xs font-mono rounded">
+                        Reset CAM
+                    </button>
+                </div>
+
+                <!-- Switch Visual Stage -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 font-mono text-xs">
+                    <!-- Host Sender Controls -->
+                    <div class="p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-3">
+                        <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">1. ФРЭЙМ ИЛГЭЭХ ТОХИРГОО</div>
+                        <div class="space-y-2">
+                            <div>
+                                <label class="text-slate-400 block mb-1">Илгээгч төхөөрөмж (Source):</label>
+                                <select id="sim-src-host" class="w-full bg-black border border-tactical-border text-tactical-neonGreen p-1.5 rounded outline-none">
+                                    <option value="1">Host 1 (Port Fa0/1 - MAC: 00:AA:BB:11:22:33)</option>
+                                    <option value="2">Host 2 (Port Fa0/2 - MAC: 00:11:22:33:44:55)</option>
+                                    <option value="3">Host 3 (Port Fa0/3 - MAC: 00:CC:DD:44:55:66)</option>
+                                    <option value="4">Host 4 (Port Fa0/4 - MAC: 00:EE:FF:77:88:99)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-slate-400 block mb-1">Очих төхөөрөмж (Destination):</label>
+                                <select id="sim-dst-host" class="w-full bg-black border border-tactical-border text-tactical-neonGreen p-1.5 rounded outline-none">
+                                    <option value="3">Host 3 (Port Fa0/3 - MAC: 00:CC:DD:44:55:66)</option>
+                                    <option value="1">Host 1 (Port Fa0/1 - MAC: 00:AA:BB:11:22:33)</option>
+                                    <option value="2">Host 2 (Port Fa0/2 - MAC: 00:11:22:33:44:55)</option>
+                                    <option value="4">Host 4 (Port Fa0/4 - MAC: 00:EE:FF:77:88:99)</option>
+                                    <option value="unknown">Unknown MAC (FF:FF:FF:FF:FF:FF)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="transmitSimFrame()" class="w-full py-2 bg-tactical-neonGreen text-black font-bold rounded hover:bg-tactical-borderBright transition">
+                            ФРЭЙМ ИЛГЭЭХ (TRANSMIT)
+                        </button>
+                    </div>
+
+                    <!-- CAM Table Live Display -->
+                    <div class="p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-2 lg:col-span-2">
+                        <div class="flex justify-between items-center text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                            <span>CAM TABLE (SWITCH MAC ADDRESS MEMORY)</span>
+                            <span id="cam-entry-count" class="text-tactical-dimText text-[10px]">БҮРТГЭЛ: 0</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-[11px]">
+                                <thead>
+                                    <tr class="text-slate-400 border-b border-tactical-border/70">
+                                        <th class="py-1">Port</th>
+                                        <th class="py-1">VLAN</th>
+                                        <th class="py-1">MAC Address</th>
+                                        <th class="py-1">Type</th>
+                                        <th class="py-1">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cam-table-body" class="divide-y divide-tactical-border/40 text-slate-300">
+                                    <tr id="cam-empty-row">
+                                        <td colspan="5" class="py-4 text-center text-slate-500 italic">Свичийн CAM хүснэгт хоосон байна. Багц илгээж сургана уу.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Real-time Action Log -->
+                        <div id="sim-action-log" class="mt-3 p-2.5 bg-black/70 border border-tactical-border rounded text-[11px] text-tactical-neonGreen min-h-[50px] flex items-center">
+                            &gt; Switch бэлэн байна.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SIMULATOR 2: TCP 3-WAY HANDSHAKE STATE MACHINE (SLIDE 16) -->
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="text-xs font-mono text-tactical-cyan font-bold border-b border-tactical-border pb-2">
+                    &gt; TCP 3-WAY HANDSHAKE & SESSION ESTABLISHMENT ENGINE (Слайд 16)
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs text-center items-center">
+                    <!-- Client Side -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-tactical-amber font-bold">CLIENT (HOST-A)</div>
+                        <div id="tcp-client-state" class="text-tactical-neonGreen font-bold text-sm">CLOSED</div>
+                        <div class="text-[10px] text-slate-400">Port: 49152 (Ephemeral)</div>
+                    </div>
+
+                    <!-- Pipeline & Controls -->
+                    <div class="space-y-3">
+                        <div id="tcp-wire-display" class="p-3 bg-black/60 border border-dashed border-tactical-border rounded text-slate-400 text-xs min-h-[70px] flex items-center justify-center">
+                            Холболт эхлүүлэхийн тулд SYN илгээнэ үү
+                        </div>
+                        <div class="flex justify-center gap-2">
+                            <button onclick="stepTcpHandshake()" id="tcp-next-btn" class="px-4 py-2 bg-tactical-cyan text-black font-bold rounded hover:bg-tactical-borderBright transition">
+                                АЛХАМ ДАРААХ
+                            </button>
+                            <button onclick="resetTcpHandshake()" class="px-3 py-2 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-slate-300 rounded">
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Server Side -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-tactical-amber font-bold">SERVER (TACTICAL-WEB)</div>
+                        <div id="tcp-server-state" class="text-tactical-cyan font-bold text-sm">LISTEN</div>
+                        <div class="text-[10px] text-slate-400">Port: 443 (HTTPS)</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COMMAND TERMINAL / CISCO IOS EMULATOR (SLIDES 11, 13, 19, 25) -->
+        <section id="cli-terminal" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ЦЭРГИЙН ТӨХӨӨРӨМЖИЙН ШУУРХАЙ CLI ТЕРМИНАЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[CISCO IOS SIMULATOR]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-mono text-slate-400 gap-2">
+                    <div>TACTICAL COMMAND ROUTER [MIL-EDGE-CORE-01] // IOS-XE 17.6</div>
+                    <div class="text-tactical-neonGreen">STATUS: PRIVILEGED EXEC MODE (#)</div>
+                </div>
+
+                <!-- Command Hotkeys -->
+                <div class="flex flex-wrap gap-2 text-xs font-mono">
+                    <button onclick="executeTerminal('show ip interface brief')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show ip interface brief</button>
+                    <button onclick="executeTerminal('show mac address-table')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show mac address-table</button>
+                    <button onclick="executeTerminal('show ip route')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show ip route</button>
+                    <button onclick="executeTerminal('show vlan brief')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show vlan brief</button>
+                    <button onclick="executeTerminal('ping 192.168.10.1')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-amber">ping 192.168.10.1</button>
+                    <button onclick="executeTerminal('traceroute 8.8.8.8')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-amber">traceroute 8.8.8.8</button>
+                    <button onclick="clearTerminalScreen()" class="px-2.5 py-1 bg-tactical-red/20 text-tactical-red border border-tactical-red/50 hover:bg-tactical-red hover:text-white rounded ml-auto">Clear Screen</button>
+                </div>
+
+                <!-- Terminal Screen -->
+                <div class="bg-black/95 border border-tactical-borderBright/40 rounded-lg p-4 font-mono text-xs md:text-sm text-tactical-neonGreen h-72 overflow-y-auto space-y-2" id="tactical-terminal-screen">
+                    <div class="text-slate-400">// TACTICAL C4ISR SECURE GATEWAY [MIL-EDGE-CORE-01]</div>
+                    <div class="text-slate-400">// Тусламж авах бол 'help' эсвэл дээрх товчлууруудыг дарна уу.</div>
+                    <div class="text-tactical-amber">MIL-EDGE-CORE-01# _</div>
+                </div>
+
+                <!-- Terminal Input -->
+                <form id="terminal-cli-form" onsubmit="handleTerminalSubmit(event)" class="flex gap-2">
+                    <span class="self-center font-mono text-xs text-tactical-neonGreen hidden sm:inline">MIL-EDGE-CORE-01#</span>
+                    <input type="text" id="cli-user-input" placeholder="Команд бичнэ үү (ж: show ip route, show vlan brief, ping 192.168.10.1)..." class="flex-1 bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-xs md:text-sm font-mono text-tactical-neonGreen outline-none">
+                    <button type="submit" class="px-4 py-2 bg-tactical-neonGreen text-black font-mono font-bold text-xs rounded hover:bg-tactical-borderBright transition">RUN</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- TACTICAL COMBAT EVALUATION & MISSION DRILLS (ALL 25 SLIDES) -->
+        <section id="drills" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">БАЙЛДААНЫ ДААЛГАВАР: МЭДЛЭГ ШАЛГАХ 5 СОРИЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SLIDES 1-25 QUIZ]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6">
+                <div class="flex justify-between items-center text-xs font-mono text-tactical-amber border-b border-tactical-border pb-2">
+                    <span>КИБЕР ЦЭРГИЙН МЭДЛЭГИЙН ШАЛГАЛТ</span>
+                    <span id="drill-score-status" class="text-tactical-neonGreen font-bold">ОНОО: 0 / 5</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="quiz-deck">
+                    <!-- Q1 (Slides 01-03) -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 01 (L2 vs L3 ХАНГАМЖ)</div>
+                        <p class="text-xs text-slate-200">L3 Switch нь ямар санах ой ба чип ашиглан IP чиглүүлэлтийг утасны хурдаар (Wire-speed) хийдэг вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(1, 'tcam', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) TCAM санах ой ба CEF ASIC</button>
+                            <button onclick="answerDrill(1, 'dram', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Энгийн CPU ба DRAM санах ой</button>
+                            <button onclick="answerDrill(1, 'hub', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Hub-ийн дохио давтагч</button>
+                        </div>
+                        <div id="q1-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q2 (Slides 08-10) -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 02 (ГОГЦОО БА СВИЧ)</div>
+                        <p class="text-xs text-slate-200">Switch-үүдийн хооронд нөөц холболт хийхэд Broadcast Storm үүсэхээс аль протокол хамгаалдаг вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(2, 'rip', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) RIPv2</button>
+                            <button onclick="answerDrill(2, 'stp', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) STP / RSTP (IEEE 802.1w)</button>
+                            <button onclick="answerDrill(2, 'dns', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) DNS Resolver</button>
+                        </div>
+                        <div id="q2-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q3 (Slides 13-14) -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 03 (ЧИГЛҮҮЛЭЛТИЙН АНГИЛАЛ)</div>
+                        <p class="text-xs text-slate-200">Дэлхийн хэмжээний бие даасан системүүд (AS) хооронд интернетийн 900,000+ замыг зохицуулдаг EGP протокол аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(3, 'bgp', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) BGP-4 (Border Gateway)</button>
+                            <button onclick="answerDrill(3, 'ospf', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) OSPF Area 0</button>
+                            <button onclick="answerDrill(3, 'arp', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) ARP Broadcast</button>
+                        </div>
+                        <div id="q3-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q4 (Slides 16-20) -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 04 (L7 КИБЕР ХАМГААЛАЛТ)</div>
+                        <p class="text-xs text-slate-200">Port 443 дээрх шифрлэгдсэн урсгалаас Facebook Messenger, Тор, хортой кодыг багцын гүн шинжилгээгээр таньдаг төхөөрөмж аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(4, 'hub', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Passive Repeater</button>
+                            <button onclick="answerDrill(4, 'ngfw', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Next-Generation Firewall (NGFW / DPI)</button>
+                            <button onclick="answerDrill(4, 'modem', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) DSL Модем</button>
+                        </div>
+                        <div id="q4-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q5 (Slides 21-24) -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2 md:col-span-2 lg:col-span-1">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 05 (SDN БА КОНТРОЛЛЕР)</div>
+                        <p class="text-xs text-slate-200">SDN архитектурт төв Controller-оос свичүүд рүү урсгалын дүрмийг (Flow Table) бичдэг Southbound протокол аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(5, 'openflow', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) OpenFlow / NETCONF</button>
+                            <button onclick="answerDrill(5, 'http', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) HTTP/1.1</button>
+                            <button onclick="answerDrill(5, 'pop3', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) POP3 Mail</button>
+                        </div>
+                        <div id="q5-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER HUD -->
+    <footer class="mt-16 border-t border-tactical-border bg-tactical-panel py-6 px-4 text-xs font-mono text-center text-slate-400">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-tactical-dimText">
+                // КИБЕР ХОЛБООНЫ ЦАХИМ ТӨВ // ЛЕКЦ 01 : 25 СЛАЙДЫН ЦОГЦ ВЕБ СИСТЕМ
+            </div>
+            <div class="flex items-center space-x-4">
+                <span>MIL-STD PROTOCOL STACK</span>
+                <span class="text-tactical-neonGreen">● ALL SYSTEMS NOMINAL</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- INTERACTIVE JAVASCRIPT ENGINE -->
+    <script>
+        // Audio Synthesizer (No external asset dependency)
+        let audioEnabled = true;
+        let audioCtx = null;
+
+        function playBeep(freq = 880, type = 'sine', duration = 0.08) {
+            if (!audioEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                // Audio context policy
+            }
+        }
+
+        function toggleAudioFx() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audio-btn');
+            if (audioEnabled) {
+                btn.innerText = 'AUDIO: ON';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-cyan transition';
+                playBeep(950);
+            } else {
+                btn.innerText = 'AUDIO: MUTED';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-red transition';
+            }
+        }
+
+        // Tactical Real-Time Clock
+        function updateMilitaryClock() {
+            const now = new Date();
+            const year = now.getUTCFullYear();
+            const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(now.getUTCDate()).padStart(2, '0');
+            const h = String(now.getUTCHours()).padStart(2, '0');
+            const m = String(now.getUTCMinutes()).padStart(2, '0');
+            const s = String(now.getUTCSeconds()).padStart(2, '0');
+            const el = document.getElementById('tactical-clock');
+            if (el) {
+                el.innerText = `${year}-${month}-${day} ${h}:${m}:${s} ZULU`;
+            }
+        }
+        setInterval(updateMilitaryClock, 1000);
+        updateMilitaryClock();
+
+        // Data Plane vs Control Plane Toggle (Slide 02)
+        const planeData = {
+            data: {
+                title: "DATA PLANE (FORWARDING PLANE) — ASIC & ТЕХНИК ХАНГАМЖ",
+                desc: "Багцыг нэг портоос нөгөө порт руу шууд утасны хурдаар (Wire-speed nanoseconds) шилжүүлэх үйл ажиллагааг хариуцна. Төв процессорыг оролцуулахгүйгээр урьдчилан бэлдсэн TCAM/FIB хүснэгтээр дамжуулна.",
+                components: "• ASIC (Application-Specific Integrated Circuit) пакет процессор\n• TCAM (Ternary Content Addressable Memory) - 1 үйлдлээр MAC/IP шалгах\n• Switching Fabric / Crossbar матриц\n• PHY чип ба Оптик трансивер порт (SFP+/QSFP)"
+            },
+            control: {
+                title: "CONTROL PLANE (ROUTING LOGIC) — CPU & ҮЙЛДЛИЙН СИСТЕМ",
+                desc: "Сүлжээний чиглүүлэлтийн алгоритмууд (OSPF, BGP, STP) ажиллаж, топологийн өөрчлөлтийг хянаж, чиглүүлэлтийн хүснэгтийг (Routing Information Base - RIB) байгуулан Data Plane-ийн ASIC санах ой руу илгээх тархи юм.",
+                components: "• Төхөөрөмжийн Олон цөмт CPU / NPU\n• Үйлдлийн систем (Cisco IOS-XE, Junos, Linux Kernel)\n• Системийн RAM / Flash санах ой\n• Хөршүүдтэй харилцах Routing & Spanning-Tree протоколууд"
+            }
+        };
+
+        function togglePlane(type) {
+            playBeep(700);
+            const box = document.getElementById('plane-info-box');
+            const btnData = document.getElementById('btn-plane-data');
+            const btnCtrl = document.getElementById('btn-plane-ctrl');
+
+            if (type === 'data') {
+                btnData.className = 'px-2.5 py-1 bg-tactical-neonGreen text-black font-bold rounded';
+                btnCtrl.className = 'px-2.5 py-1 bg-tactical-card text-slate-300 border border-tactical-border rounded';
+            } else {
+                btnCtrl.className = 'px-2.5 py-1 bg-tactical-neonGreen text-black font-bold rounded';
+                btnData.className = 'px-2.5 py-1 bg-tactical-card text-slate-300 border border-tactical-border rounded';
+            }
+
+            box.innerHTML = `
+                <div class="text-tactical-neonGreen font-bold">${planeData[type].title}</div>
+                <p class="text-slate-300 leading-relaxed">${planeData[type].desc}</p>
+                <div class="p-2 bg-black/60 border border-tactical-border rounded text-tactical-cyan whitespace-pre-line">${planeData[type].components}</div>
+            `;
+        }
+        // Init default plane
+        togglePlane('data');
+
+        // OSI Interactive 7 Layers (Slide 03)
+        const osiDetails = {
+            7: {
+                title: "LAYER 7 — APPLICATION (ХЭРЭГЛЭЭНИЙ ТҮВШИН)",
+                pdu: "Data (Өгөгдөл)",
+                hw: "L7 Application Firewall, Web Application Firewall (WAF), Cloud Server, Reverse Proxy",
+                protocols: "HTTP/3, HTTPS, DNS, SSH, SNMPv3, NTP, BGP (TCP 179)",
+                role: "Хэрэглэгчийн аппликейшнд сүлжээний үйлчилгээ үзүүлэх, агуулга ба өгөгдлийг шүүн боловсруулах."
+            },
+            6: {
+                title: "LAYER 6 — PRESENTATION (ИЛЭРХИЙЛЛИЙН ТҮВШИН)",
+                pdu: "Data (Өгөгдөл)",
+                hw: "TLS/SSL Hardware Acceleration Card (Intel QAT), Host OS Crypto Subsystem",
+                protocols: "TLS 1.3, SSL, ASCII, JPEG, MPEG, gzip шахалт",
+                role: "Өгөгдлийн хэлбэржүүлэлт, кодчилол, тэгш хэмт/тэгш бус криптограф шифрлэлт."
+            },
+            5: {
+                title: "LAYER 5 — SESSION (СЕССИЙН ТҮВШИН)",
+                pdu: "Data (Өгөгдөл)",
+                hw: "Application Gateway, OS Socket Subsystem",
+                protocols: "RPC, NetBIOS, SOCKS5, Session Management",
+                role: "Хоёр програмын хооронд сесс холболтыг нээх, хянах, хадгалах, найдвартай салгах."
+            },
+            4: {
+                title: "LAYER 4 — TRANSPORT (ДАМЖУУЛЛЫН ТҮВШИН)",
+                pdu: "Segment (TCP) / Datagram (UDP)",
+                hw: "L4 Hardware Load Balancer (F5, Citrix ADC), Host OS Network Stack",
+                protocols: "TCP (3-Way Handshake, Flow Control), UDP (Fast Stateless)",
+                role: "Төгсгөл хоорондын портын хаяглалт (Port 1-65535), алдаагүй найдвартай урсгал зохицуулалт."
+            },
+            3: {
+                title: "LAYER 3 — NETWORK (СҮЛЖЭЭНИЙ ТҮВШИН)",
+                pdu: "Packet (Багц)",
+                hw: "Enterprise Router (ISR/ASR), Multi-layer L3 Switch, Core Routing Fabric",
+                protocols: "IPv4, IPv6, ICMP, ARP, OSPF, EIGRP, BGP",
+                role: "Глобал логик хаяглалт, дэд сүлжээнүүдийг чиглүүлэх (Routing), замчлах шийдвэр гаргах."
+            },
+            2: {
+                title: "LAYER 2 — DATA LINK (СУВГИЙН ТҮВШИН)",
+                pdu: "Frame (Хүрээ)",
+                hw: "L2 Ethernet Switch (Catalyst 2960), NIC сүлжээний карт, Wireless Access Point (MAC bridge)",
+                protocols: "Ethernet II, IEEE 802.1Q (VLAN), STP (802.1D/w), ARP, LACP",
+                role: "Зэргэлдээ физик зангилаануудын хооронд 48-бит MAC хаягаар frame дамжуулах, алдааг CRC32-оор шалгах."
+            },
+            1: {
+                title: "LAYER 1 — PHYSICAL (ФИЗИК ТҮВШИН)",
+                pdu: "Bits (Бит 0/1)",
+                hw: "SFP+/QSFP трансивер, UTP Кабель, Шилэн кабель (Fiber), Ethernet PHY чип, Media Converter",
+                protocols: "IEEE 802.3 (10BASE-T-ээс 100GBASE-SR хүртэл), PAM4, Manchester",
+                role: "Битийг физик орчинд цахилгаан хүчдэл эсвэл гэрлийн лазер импульс болгон хувиргах."
+            }
+        };
+
+        function selectOsiLayer(num) {
+            playBeep(550 + num * 60);
+            for (let i = 1; i <= 7; i++) {
+                const card = document.getElementById(`osi-card-${i}`);
+                if (i === num) {
+                    card.className = "cursor-pointer p-3 bg-tactical-cardAlt border-2 border-tactical-neonGreen rounded transition flex flex-col justify-between shadow-lg";
+                } else {
+                    card.className = "cursor-pointer p-3 bg-tactical-card border border-tactical-border hover:border-tactical-borderBright rounded transition flex flex-col justify-between";
+                }
+            }
+
+            const data = osiDetails[num];
+            const box = document.getElementById('osi-detail-box');
+            box.innerHTML = `
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-tactical-border pb-2 mb-2 gap-1">
+                    <span class="text-tactical-neonGreen font-bold text-sm">${data.title}</span>
+                    <span class="text-tactical-amber">PDU ХЭЛБЭР: <strong>${data.pdu}</strong></span>
+                </div>
+                <div class="space-y-1">
+                    <div><strong class="text-white">Бодит тоног төхөөрөмж:</strong> <span class="text-tactical-cyan">${data.hw}</span></div>
+                    <div><strong class="text-white">Хэрэгждэг протоколууд:</strong> <span class="text-slate-300">${data.protocols}</span></div>
+                    <div class="text-tactical-dimText pt-1">${data.role}</div>
+                </div>
+            `;
+        }
+        // Init with Layer 1
+        selectOsiLayer(1);
+
+        // L2 SWITCH CAM TABLE SIMULATOR ENGINE (Slide 08)
+        let camDatabase = {};
+        const hostMacMap = {
+            "1": { mac: "00:AA:BB:11:22:33", port: "Fa0/1", vlan: 10 },
+            "2": { mac: "00:11:22:33:44:55", port: "Fa0/2", vlan: 10 },
+            "3": { mac: "00:CC:DD:44:55:66", port: "Fa0/3", vlan: 20 },
+            "4": { mac: "00:EE:FF:77:88:99", port: "Fa0/4", vlan: 20 },
+            "unknown": { mac: "FF:FF:FF:FF:FF:FF", port: null, vlan: null }
+        };
+
+        function transmitSimFrame() {
+            playBeep(880, 'square', 0.1);
+            const srcKey = document.getElementById('sim-src-host').value;
+            const dstKey = document.getElementById('sim-dst-host').value;
+
+            if (srcKey === dstKey) {
+                updateSimLog(`[Анхаар] Илгээгч ба хүлээн авагч нэг төхөөрөмж байж болохгүй.`, 'text-tactical-red');
+                return;
+            }
+
+            const src = hostMacMap[srcKey];
+            const dst = hostMacMap[dstKey];
+
+            // 1. LEARN PROCESS
+            const isNew = !camDatabase[src.mac];
+            camDatabase[src.mac] = {
+                port: src.port,
+                vlan: src.vlan,
+                type: 'DYNAMIC',
+                status: 'ACTIVE'
+            };
+
+            renderCamTable();
+
+            // 2. FORWARD / FILTER / FLOOD PROCESS
+            let actionText = "";
+            if (dstKey === 'unknown') {
+                actionText = `[STEP 1: LEARN] Порт ${src.port}-оос ${src.mac} сурч авлаа. ➔ [STEP 2: FLOOD] Хүрэх MAC үл мэдэгдэх тул бусад БҮХ портууд руу Frame Flooding хийв!`;
+            } else if (camDatabase[dst.mac]) {
+                const targetPort = camDatabase[dst.mac].port;
+                actionText = `[STEP 1: LEARN] Порт ${src.port}-оос ${src.mac} шинэчлэв. ➔ [STEP 2: FORWARD] Хүрэх ${dst.mac} хаяг CAM-д байна! Шүүлтүүрээр зөвхөн ${targetPort} порт руу шууд чиглүүллээ.`;
+            } else {
+                actionText = `[STEP 1: LEARN] Порт ${src.port}-оос ${src.mac} хадгалав. ➔ [STEP 2: UNKNOWN UNICAST FLOOD] Хүрэх ${dst.mac} хараахан CAM-д байхгүй тул бүх портоор цацлаа.`;
+            }
+
+            updateSimLog(actionText, 'text-tactical-neonGreen');
+        }
+
+        function updateSimLog(msg, colorClass) {
+            const logBox = document.getElementById('sim-action-log');
+            logBox.className = `mt-3 p-2.5 bg-black/70 border border-tactical-border rounded text-[11px] min-h-[50px] flex items-center ${colorClass}`;
+            logBox.textContent = `> ${msg}`;
+        }
+
+        function renderCamTable() {
+            const tbody = document.getElementById('cam-table-body');
+            const keys = Object.keys(camDatabase);
+            document.getElementById('cam-entry-count').innerText = `БҮРТГЭЛ: ${keys.length}`;
+
+            if (keys.length === 0) {
+                tbody.innerHTML = `<tr id="cam-empty-row"><td colspan="5" class="py-4 text-center text-slate-500 italic">Свичийн CAM хүснэгт хоосон байна. Багц илгээж сургана уу.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            keys.forEach(mac => {
+                const item = camDatabase[mac];
+                const tr = document.createElement('tr');
+                tr.className = 'border-b border-tactical-border/30 hover:bg-tactical-border/20';
+                tr.innerHTML = `
+                    <td class="py-1.5 font-bold text-tactical-neonGreen">${item.port}</td>
+                    <td class="py-1.5">${item.vlan}</td>
+                    <td class="py-1.5 text-white font-mono">${mac}</td>
+                    <td class="py-1.5 text-tactical-dimText">${item.type}</td>
+                    <td class="py-1.5 text-tactical-cyan">${item.status}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetCamSimulator() {
+            playBeep(400);
+            camDatabase = {};
+            renderCamTable();
+            updateSimLog('CAM хүснэгтийг цэвэрлэв. Switch суралцах горимд орлоо.', 'text-slate-300');
+        }
+
+        // TCP 3-WAY HANDSHAKE STATE MACHINE (Slide 16)
+        let tcpStep = 0;
+        const tcpClientEl = document.getElementById('tcp-client-state');
+        const tcpServerEl = document.getElementById('tcp-server-state');
+        const tcpWireEl = document.getElementById('tcp-wire-display');
+        const tcpBtn = document.getElementById('tcp-next-btn');
+
+        function stepTcpHandshake() {
+            playBeep(720);
+            tcpStep++;
+            if (tcpStep === 1) {
+                // Client sends SYN
+                tcpClientEl.innerText = "SYN_SENT";
+                tcpClientEl.className = "text-tactical-amber font-bold text-sm";
+                tcpWireEl.innerHTML = `<span class="text-tactical-amber font-bold">[1. SYN]</span> Client ➔ Server: Seq=100 (Холболт эхлүүлэх хүсэлт)`;
+                tcpBtn.innerText = "АЛХАМ 2: СЕРВЕР ХАРИУ";
+            } else if (tcpStep === 2) {
+                // Server sends SYN-ACK
+                tcpServerEl.innerText = "SYN_RECEIVED";
+                tcpServerEl.className = "text-tactical-cyan font-bold text-sm";
+                tcpWireEl.innerHTML = `<span class="text-tactical-cyan font-bold">[2. SYN-ACK]</span> Server ➔ Client: Seq=300, Ack=101 (Хүсэлтийг хүлээн авч батлав)`;
+                tcpBtn.innerText = "АЛХАМ 3: ACK ИЛГЭЭХ";
+            } else if (tcpStep === 3) {
+                // Client sends ACK, both established
+                tcpClientEl.innerText = "ESTABLISHED";
+                tcpClientEl.className = "text-tactical-neonGreen font-bold text-sm";
+                tcpServerEl.innerText = "ESTABLISHED";
+                tcpServerEl.className = "text-tactical-neonGreen font-bold text-sm";
+                tcpWireEl.innerHTML = `<span class="text-tactical-neonGreen font-bold">[3. ACK]</span> Client ➔ Server: Ack=301 (Холболт амжилттай байгуулагдлаа!)`;
+                tcpBtn.innerText = "ДАХИН ЭХЛҮҮЛЭХ";
+            } else {
+                resetTcpHandshake();
+            }
+        }
+
+        function resetTcpHandshake() {
+            tcpStep = 0;
+            tcpClientEl.innerText = "CLOSED";
+            tcpClientEl.className = "text-tactical-neonGreen font-bold text-sm";
+            tcpServerEl.innerText = "LISTEN";
+            tcpServerEl.className = "text-tactical-cyan font-bold text-sm";
+            tcpWireEl.innerText = "Холболт эхлүүлэхийн тулд SYN илгээнэ үү";
+            tcpBtn.innerText = "АЛХАМ ДАРААХ";
+        }
+
+        // TACTICAL CISCO CLI TERMINAL EMULATOR
+        const terminalScreen = document.getElementById('tactical-terminal-screen');
+        const cliInput = document.getElementById('cli-user-input');
+
+        const cliCmdResponses = {
+            'show ip interface brief': `Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   192.168.10.1    YES NVRAM  up                    up      
+GigabitEthernet0/0/1   203.0.113.2     YES NVRAM  up                    up      
+TenGigabit0/1/0        10.100.1.1      YES NVRAM  up                    up      
+Vlan10                 192.168.20.1    YES NVRAM  up                    up      
+Loopback0              1.1.1.1         YES manual up                    up`,
+            
+            'show mac address-table': `          Mac Address Table
+-------------------------------------------
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+  10    00aa.bb11.2233    DYNAMIC     Gi0/0/1
+  10    0011.2233.4455    DYNAMIC     Gi0/0/2
+  20    00cc.dd44.5566    DYNAMIC     Gi0/0/3
+Total Mac Addresses for this criterion: 3`,
+
+            'show ip route': `Codes: L - local, C - connected, S - static, O - OSPF, B - BGP
+
+Gateway of last resort is 203.0.113.1 to network 0.0.0.0
+
+S*    0.0.0.0/0 [1/0] via 203.0.113.1
+C     192.168.10.0/24 is directly connected, GigabitEthernet0/0/0
+L     192.168.10.1/32 is directly connected, GigabitEthernet0/0/0
+O     10.20.0.0/16 [110/2] via 10.100.1.2, 02:44:12, TenGigabit0/1/0
+B     198.51.100.0/24 [20/0] via 203.0.113.1, 14:22:01`,
+
+            'show vlan brief': `VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Gi0/0/24
+10   MILITARY_COMMAND                 active    Gi0/0/1, Gi0/0/2
+20   TACTICAL_INTEL                   active    Gi0/0/3, Gi0/0/4
+30   WEAPONS_SECURE                   active    Gi0/0/5`,
+
+            'ping 192.168.10.1': `Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 192.168.10.1, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/3 ms`,
+
+            'traceroute 8.8.8.8': `Type escape sequence to abort.
+Tracing the route to 8.8.8.8
+VRF info: (none)
+  1 203.0.113.1 3 msec 2 msec 1 msec
+  2 198.51.100.254 11 msec 10 msec 11 msec
+  3 8.8.8.8 14 msec 15 msec 14 msec`
+        };
+
+        function executeTerminal(cmd) {
+            playBeep(900, 'sine', 0.05);
+            appendTerminal(`MIL-EDGE-CORE-01# ${cmd}`, 'text-tactical-amber');
+            const normalized = cmd.trim().toLowerCase();
+
+            setTimeout(() => {
+                if (cliCmdResponses[normalized]) {
+                    appendTerminal(cliCmdResponses[normalized], 'text-tactical-neonGreen');
+                } else if (normalized === 'help' || normalized === '?') {
+                    appendTerminal(`Боломжит командууд:\n  show ip interface brief\n  show mac address-table\n  show ip route\n  show vlan brief\n  ping <ip>\n  traceroute <ip>\n  clear`, 'text-slate-300');
+                } else if (normalized.startsWith('ping')) {
+                    appendTerminal(`Sending ICMP Echos...\n!!!!!\nSuccess rate is 100 percent (5/5).`, 'text-tactical-neonGreen');
+                } else if (normalized === 'clear') {
+                    clearTerminalScreen();
+                    return;
+                } else {
+                    appendTerminal(`% Invalid or unauthorized command: "${cmd}". Тусламж авах бол 'help' бичнэ үү.`, 'text-tactical-red');
+                }
+                appendTerminal(`MIL-EDGE-CORE-01# _`, 'text-tactical-amber');
+            }, 100);
+        }
+
+        function appendTerminal(text, color) {
+            const pre = document.createElement('pre');
+            pre.className = `${color} whitespace-pre-wrap leading-relaxed font-mono`;
+            pre.textContent = text;
+            terminalScreen.appendChild(pre);
+            terminalScreen.scrollTop = terminalScreen.scrollHeight;
+        }
+
+        function handleTerminalSubmit(e) {
+            e.preventDefault();
+            const val = cliInput.value.trim();
+            if (!val) return;
+            executeTerminal(val);
+            cliInput.value = '';
+        }
+
+        function clearTerminalScreen() {
+            terminalScreen.innerHTML = `
+                <div class="text-slate-400">// TACTICAL C4ISR SECURE GATEWAY [MIL-EDGE-CORE-01]</div>
+                <div class="text-tactical-amber">MIL-EDGE-CORE-01# _</div>
+            `;
+        }
+
+        // TACTICAL DRILL & QUIZ EVALUATION (5 QUESTIONS)
+        let userScore = 0;
+        const answeredQuestions = {};
+
+        const drillAnswers = {
+            1: 'tcam',
+            2: 'stp',
+            3: 'bgp',
+            4: 'ngfw',
+            5: 'openflow'
+        };
+
+        function answerDrill(qNum, selected, btn) {
+            if (answeredQuestions[qNum]) return;
+            answeredQuestions[qNum] = true;
+
+            const resDiv = document.getElementById(`q${qNum}-result`);
+            resDiv.classList.remove('hidden');
+
+            const parent = btn.parentElement;
+            parent.querySelectorAll('button').forEach(b => {
+                b.disabled = true;
+                b.classList.add('opacity-60');
+            });
+
+            if (selected === drillAnswers[qNum]) {
+                playBeep(1200, 'sine', 0.15);
+                userScore++;
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-neonGreen', 'text-black', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-neonGreen pt-1';
+                resDiv.textContent = '✔ ЗӨВ! Тактикийн норм стандартыг хангалаа.';
+            } else {
+                playBeep(240, 'sawtooth', 0.2);
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-red', 'text-white', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-red pt-1';
+                resDiv.textContent = '✖ АЛДАА! Хичээлийн холбогдох слайдыг дахин нягтална уу.';
+            }
+
+            document.getElementById('drill-score-status').innerText = `ОНОО: ${userScore} / 5`;
+        }
+    </script>
+</body>
+</html>

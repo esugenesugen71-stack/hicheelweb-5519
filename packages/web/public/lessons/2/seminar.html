@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OPERATION PROTOCOL FORTRESS // Сүлжээний Протоколууд & OSI Lab</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="/lessons/vendor/lucide-0.577.0.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            fortress: {
+              bg: '#050a12',
+              card: '#0a1424',
+              surface: '#0f1f38',
+              border: '#18325a',
+              neon: '#10b981',       /* Emerald Neon */
+              cyan: '#06b6d4',       /* Tactical Cyan */
+              amber: '#f59e0b',
+              alert: '#ef4444',
+              radar: '#00f59b'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
+            sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 26px 26px;
+      background-image: 
+        linear-gradient(to right, rgba(16, 185, 129, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(6, 182, 212, 0.04) 1px, transparent 1px);
+    }
+    .hud-glow-green {
+      box-shadow: 0 0 25px -4px rgba(16, 185, 129, 0.35);
+    }
+    .hud-glow-cyan {
+      box-shadow: 0 0 20px -3px rgba(6, 182, 212, 0.35);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #060e1a;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #18325a;
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #10b981;
+    }
+  </style>
+</head>
+<body class="bg-fortress-bg text-slate-200 font-sans min-h-screen selection:bg-emerald-500 selection:text-black custom-scrollbar tactical-grid relative">
+
+  <!-- Tactical Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-fortress-surface border border-fortress-neon text-emerald-300 px-4 py-3 rounded-lg shadow-2xl">
+    <i data-lucide="shield-alert" class="w-5 h-5 text-emerald-400"></i>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND LOGGED TO SYSTEM</span>
+  </div>
+
+  <!-- HUD Top Command Header -->
+  <header class="border-b border-fortress-border/80 bg-fortress-card/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Mission & Course Banner -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded bg-emerald-950/70 border border-fortress-neon flex items-center justify-center hud-glow-green text-fortress-neon">
+          <i data-lucide="cpu" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded">
+              СЭДЭВ 2 // ХИЧЭЭЛ 2
+            </span>
+            <span class="text-xs font-mono text-cyan-400 flex items-center gap-1">
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 
+              ОПЕРАЦИ: PROTOCOL FORTRESS (4 ЦАГ)
+            </span>
+          </div>
+          <h1 class="text-base md:text-lg font-bold font-mono text-slate-100 tracking-tight">
+            Сүлжээний Протоколуудын Хуваарилалт & Хариуцлагын Үүрэг
+          </h1>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls -->
+      <div class="flex items-center space-x-3 text-xs font-mono">
+        <div class="hidden sm:flex bg-fortress-surface/80 px-3 py-1.5 rounded border border-fortress-border items-center space-x-2">
+          <span class="text-slate-400">ПРОТОКОЛ:</span>
+          <span class="text-emerald-400 font-bold">TCP/IP & OSI (L1-L7)</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded bg-fortress-surface border border-fortress-border hover:border-fortress-neon text-slate-300 hover:text-emerald-400 transition" title="Дууны дохио сэлгэх">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Menu Bar -->
+    <div class="border-t border-fortress-border/40 bg-fortress-bg/85 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-briefing')" class="nav-btn active px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-briefing">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span>1. OSI & TCP/IP ЗАГВАР</span>
+        </button>
+        <button onclick="switchTab('tab-matrix')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-matrix">
+          <i data-lucide="table-2" class="w-4 h-4"></i>
+          <span>2. ПРОТОКОЛЫН МАТРИЦ & ХӨЛ</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-topology">
+          <i data-lucide="network" class="w-4 h-4"></i>
+          <span>3. PACKET TRACER ТОПОЛОГИ</span>
+        </button>
+        <button onclick="switchTab('tab-configs')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-configs">
+          <i data-lucide="terminal" class="w-4 h-4"></i>
+          <span>4. CLI & СЕРВЕР ЗААВАР</span>
+        </button>
+        <button onclick="switchTab('tab-scenarios')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-scenarios">
+          <i data-lucide="wrench" class="w-4 h-4"></i>
+          <span>5. 4 БОДИТ КЭЙС ОНОШИЛГОО</span>
+        </button>
+        <button onclick="switchTab('tab-console')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-console">
+          <i data-lucide="terminal-square" class="w-4 h-4"></i>
+          <span>6. ВИРТУАЛ CLI СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-quiz">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>7. 10 СОРИЛ ТЕСТ</span>
+        </button>
+        <button onclick="switchTab('tab-report')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-report">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+          <span>8. ТАЙЛАН ҮҮСГЭХ</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- 1. BRIEFING: OSI 7 LAYERS VS TCP/IP 4 LAYERS              -->
+    <!-- ========================================================= -->
+    <section id="tab-briefing" class="tab-pane block space-y-6">
+      
+      <div class="bg-fortress-card border-l-4 border-fortress-neon p-5 rounded-r-lg border-y border-r border-fortress-border/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-mono font-bold text-emerald-400 tracking-widest uppercase">ОПЕРАЦИЙН УДИРДАМЖ // BRIEFING</div>
+          <h2 class="text-xl font-bold text-white mt-1">OSI 7 Түвшинт Загвар ба TCP/IP Протоколын Цөм</h2>
+          <p class="text-xs text-slate-300 mt-2 max-w-4xl leading-relaxed">
+            Сүлжээний өгөгдөл дамжуулах процесс нь шаталсан дүрэм журмын (Protocol Stack) дагуу явагддаг. 
+            Энэхүү лабораториор <strong>TCP/IP</strong> ба <strong>OSI</strong> загварын харьцуулалт, 
+            <strong>PDU (Protocol Data Unit)</strong>-ийн баглалт/задралт (Encapsulation/Decapsulation), 
+            хэрэглээний түвшний <strong>HTTP/HTTPS, DNS, DHCP, FTP, SMTP</strong> болон оношилгооны <strong>ICMP</strong> протоколуудын үүрэг хариуцлагыг 
+            Cisco Packet Tracer дээр угсарч, бодит алдаануудыг оношлон засварлана.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3 py-2 rounded bg-fortress-surface border border-fortress-border text-emerald-300">
+            Хичээл: <strong>4 Цаг (2-3-р долоо хоног)</strong>
+          </div>
+          <div class="px-3 py-2 rounded bg-fortress-surface border border-fortress-border text-cyan-300">
+            Зорилтот түвшин: <strong>CCNA Level 1</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- OSI vs TCP/IP Interactive Layer Mapping Deck -->
+      <div class="bg-fortress-card p-5 rounded-lg border border-fortress-border space-y-4">
+        <div class="flex items-center justify-between border-b border-fortress-border/60 pb-3">
+          <h3 class="text-sm font-mono font-bold text-emerald-400 flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4"></i> ШАХАЛТ БА БАГЛАЛТ: OSI 7-Р ТҮВШИН VS TCP/IP 4 ТҮВШИН
+          </h3>
+          <span class="text-[11px] font-mono text-slate-400">PDU Encapsulation Flow (Дээрээс Доош)</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-7 gap-3 font-mono text-xs">
+          
+          <!-- L7: Application -->
+          <div class="bg-fortress-surface/90 border border-fortress-border p-3 rounded-lg flex flex-col justify-between hover:border-emerald-400 transition">
+            <div>
+              <div class="text-[10px] text-emerald-400 font-bold">L7: APPLICATION</div>
+              <div class="text-white font-bold text-sm mt-1">Хэрэглээний</div>
+              <p class="text-[11px] text-slate-300 mt-2">Хэрэглэгч ба программын интерфейс.</p>
+              <div class="mt-2 text-[10px] text-cyan-300">HTTP, DNS, DHCP, FTP, SMTP</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-fortress-border/60 text-[10px] text-emerald-400 font-bold">
+              PDU: Data (Өгөгдөл)
+            </div>
+          </div>
+
+          <!-- L6: Presentation -->
+          <div class="bg-fortress-surface/90 border border-fortress-border p-3 rounded-lg flex flex-col justify-between hover:border-emerald-400 transition">
+            <div>
+              <div class="text-[10px] text-emerald-400 font-bold">L6: PRESENTATION</div>
+              <div class="text-white font-bold text-sm mt-1">Илтгэх</div>
+              <p class="text-[11px] text-slate-300 mt-2">Өгөгдлийн хөрвүүлэлт, шифрлэлт, шахалт.</p>
+              <div class="mt-2 text-[10px] text-cyan-300">SSL/TLS, ASCII, JPEG</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-fortress-border/60 text-[10px] text-emerald-400 font-bold">
+              PDU: Formatted Data
+            </div>
+          </div>
+
+          <!-- L5: Session -->
+          <div class="bg-fortress-surface/90 border border-fortress-border p-3 rounded-lg flex flex-col justify-between hover:border-emerald-400 transition">
+            <div>
+              <div class="text-[10px] text-emerald-400 font-bold">L5: SESSION</div>
+              <div class="text-white font-bold text-sm mt-1">Холболтын</div>
+              <p class="text-[11px] text-slate-300 mt-2">Холболтыг үүсгэх, удирдах, салгах.</p>
+              <div class="mt-2 text-[10px] text-cyan-300">RPC, NetBIOS, Sockets</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-fortress-border/60 text-[10px] text-emerald-400 font-bold">
+              PDU: Session Data
+            </div>
+          </div>
+
+          <!-- L4: Transport -->
+          <div class="bg-fortress-surface/90 border border-fortress-border p-3 rounded-lg flex flex-col justify-between border-t-2 border-t-cyan-500 hover:border-cyan-400 transition">
+            <div>
+              <div class="text-[10px] text-cyan-400 font-bold">L4: TRANSPORT</div>
+              <div class="text-white font-bold text-sm mt-1">Тээвэрлэлтийн</div>
+              <p class="text-[11px] text-slate-300 mt-2">Төгсгөл хоорондын найдвартай урсгал, Порт хаяглалт.</p>
+              <div class="mt-2 text-[10px] text-cyan-300">TCP (Найдвартай) / UDP</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-fortress-border/60 text-[10px] text-cyan-400 font-bold">
+              PDU: Segment / Datagram
+            </div>
+          </div>
+
+          <!-- L3: Network -->
+          <div class="bg-fortress-surface/90 border border-fortress-border p-3 rounded-lg flex flex-col justify-between border-t-2 border-t-amber-500 hover:border-amber-400 transition">
+            <div>
+              <div class="text-[10px] text-amber-400 font-bold">L3: NETWORK</div>
+              <div class="text-white font-bold text-sm mt-1">Сүлжээний</div>
+              <p class="text-[11px] text-slate-300 mt-2">Логик хаяглалт (IP) ба хамгийн оновчтой зам сонголт.</p>
+              <div class="mt-2 text-[10px] text-amber-300">IPv4, IPv6, ICMP, OSPF</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-fortress-border/60 text-[10px] text-amber-400 font-bold">
+              PDU: Packet (Багц)
+            </div>
+          </div>
+
+          <!-- L2: Data Link -->
+          <div class="bg-fortress-surface/90 border border-fortress-border p-3 rounded-lg flex flex-col justify-between border-t-2 border-t-purple-500 hover:border-purple-400 transition">
+            <div>
+              <div class="text-[10px] text-purple-400 font-bold">L2: DATA LINK</div>
+              <div class="text-white font-bold text-sm mt-1">Сувгийн</div>
+              <p class="text-[11px] text-slate-300 mt-2">Физик хаяглалт (MAC) ба алдаа шалгах (FCS CRC).</p>
+              <div class="mt-2 text-[10px] text-purple-300">Ethernet, 802.11 Wi-Fi, ARP</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-fortress-border/60 text-[10px] text-purple-400 font-bold">
+              PDU: Frame (Кадр)
+            </div>
+          </div>
+
+          <!-- L1: Physical -->
+          <div class="bg-fortress-surface/90 border border-fortress-border p-3 rounded-lg flex flex-col justify-between border-t-2 border-t-rose-500 hover:border-rose-400 transition">
+            <div>
+              <div class="text-[10px] text-rose-400 font-bold">L1: PHYSICAL</div>
+              <div class="text-white font-bold text-sm mt-1">Физик</div>
+              <p class="text-[11px] text-slate-300 mt-2">Битүүдийг цахилгаан, гэрэл эсвэл радио долгионоор илгээх.</p>
+              <div class="mt-2 text-[10px] text-rose-300">RJ45, Шилэн кабель, RF</div>
+            </div>
+            <div class="mt-3 pt-2 border-t border-fortress-border/60 text-[10px] text-rose-400 font-bold">
+              PDU: Bits (0 ба 1)
+            </div>
+          </div>
+
+        </div>
+
+        <div class="p-3 bg-fortress-surface/40 rounded border border-fortress-border text-xs font-mono text-slate-300 flex flex-wrap items-center justify-between gap-2">
+          <span>🧠 <strong>TCP/IP Хуваарилалт:</strong> L7, L6, L5 ➔ <strong class="text-emerald-400">Application</strong> | L4 ➔ <strong class="text-cyan-400">Transport</strong> | L3 ➔ <strong class="text-amber-400">Internet</strong> | L2, L1 ➔ <strong class="text-purple-400">Network Access</strong></span>
+          <span class="text-emerald-400">Encapsulation: Data ➔ Segment ➔ Packet ➔ Frame ➔ Bits</span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 2. PROTOCOL MATRIX & PORT INSPECTOR                      -->
+    <!-- ========================================================= -->
+    <section id="tab-matrix" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border">
+        <h2 class="text-base font-mono font-bold text-emerald-400 uppercase flex items-center gap-2">
+          <i data-lucide="table" class="w-5 h-5"></i> Сүлжээний Үндсэн 7 Протоколын Үүрэг, Хөл Дугаар (Well-Known Ports)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Төхөөрөмжүүд хоорондоо холбогдоход ашиглагддаг үндсэн протоколуудын архитектурын задаргаа.
+        </p>
+      </div>
+
+      <!-- Protocol Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 font-mono text-xs">
+        
+        <!-- DNS -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border hover:border-emerald-500 transition space-y-2">
+          <div class="flex items-center justify-between border-b border-fortress-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="globe" class="w-4 h-4 text-emerald-400"></i> DNS
+            </span>
+            <span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[10px] border border-emerald-800">PORT 53 (UDP/TCP)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            <strong>Domain Name System:</strong> Хүний ойлгох домэйн нэрийг (жишээ нь: <code class="text-cyan-300">fortress.local</code>) машины ойлгох 32-битийн тоон IP хаяг (192.168.10.100) руу хөрвүүлнэ.
+          </p>
+          <div class="text-[10px] text-slate-400 bg-fortress-surface p-2 rounded border border-fortress-border">
+            Хүсэлт: UDP 53 (хурдан) | Хүснэгт шилжүүлэх (Zone Transfer): TCP 53
+          </div>
+        </div>
+
+        <!-- DHCP -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border hover:border-cyan-500 transition space-y-2">
+          <div class="flex items-center justify-between border-b border-fortress-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="server" class="w-4 h-4 text-cyan-400"></i> DHCP
+            </span>
+            <span class="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 text-[10px] border border-cyan-800">UDP 67 (Srv) / 68 (Cli)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            <strong>Dynamic Host Configuration:</strong> Компьютерүүдэд IP хаяг, Subnet Mask, Default Gateway, DNS хаягийг автоматаар түрээслүүлэн олгодог 4 шатлалт <strong>DORA</strong> процесс.
+          </p>
+          <div class="text-[10px] text-slate-400 bg-fortress-surface p-2 rounded border border-fortress-border">
+            1. Discover ➔ 2. Offer ➔ 3. Request ➔ 4. Acknowledgment (Broadcast)
+          </div>
+        </div>
+
+        <!-- HTTP / HTTPS -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border hover:border-amber-500 transition space-y-2">
+          <div class="flex items-center justify-between border-b border-fortress-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="file-code" class="w-4 h-4 text-amber-400"></i> HTTP / HTTPS
+            </span>
+            <span class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 text-[10px] border border-amber-800">PORT 80 / 443 (TCP)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            <strong>Hypertext Transfer Protocol:</strong> Вэб браузер ба Вэб серверийн хооронд HTML хуудас солилцох протокол. HTTPS нь TLS/SSL шифрлэлтээр хамгаалагддаг.
+          </p>
+          <div class="text-[10px] text-slate-400 bg-fortress-surface p-2 rounded border border-fortress-border">
+            Төлөв: Stateless | TCP 3-Way Handshake (SYN ➔ SYN-ACK ➔ ACK)
+          </div>
+        </div>
+
+        <!-- FTP -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border hover:border-purple-500 transition space-y-2">
+          <div class="flex items-center justify-between border-b border-fortress-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="hard-drive-download" class="w-4 h-4 text-purple-400"></i> FTP
+            </span>
+            <span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 text-[10px] border border-purple-800">PORT 20 / 21 (TCP)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            <strong>File Transfer Protocol:</strong> Файл татаж авах ба сервер рүү байршуулах протокол. Хоёр тусдаа суваг ашигладаг онцлогтой.
+          </p>
+          <div class="text-[10px] text-slate-400 bg-fortress-surface p-2 rounded border border-fortress-border">
+            Port 21: Control (Команд/Нэвтрэлт) | Port 20: Data (Бодит өгөгдөл зөөх)
+          </div>
+        </div>
+
+        <!-- SMTP / POP3 -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border hover:border-rose-500 transition space-y-2">
+          <div class="flex items-center justify-between border-b border-fortress-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="mail" class="w-4 h-4 text-rose-400"></i> SMTP / POP3
+            </span>
+            <span class="px-2 py-0.5 rounded bg-rose-950 text-rose-300 text-[10px] border border-rose-800">PORT 25 / 110 (TCP)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            <strong>Simple Mail Transfer Protocol:</strong> Цахим шуудан илгээх протокол (Port 25). Хүлээн авагч талд захиа татаж уншихад <strong>POP3 (Port 110)</strong> эсвэл <strong>IMAP (Port 143)</strong> хэрэглэнэ.
+          </p>
+          <div class="text-[10px] text-slate-400 bg-fortress-surface p-2 rounded border border-fortress-border">
+            Илгээх: SMTP (Push) | Татаж авах: POP3/IMAP (Pull)
+          </div>
+        </div>
+
+        <!-- ICMP -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border hover:border-emerald-500 transition space-y-2">
+          <div class="flex items-center justify-between border-b border-fortress-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i> ICMP
+            </span>
+            <span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 text-[10px] border border-emerald-800">IP PROTOCOL 1 (L3)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            <strong>Internet Control Message Protocol:</strong> Сүлжээний холболтыг шалгах, алдааны мэдээлэл өгөх Layer 3 протокол. Портын дугаар ашигладаггүй!
+          </p>
+          <div class="text-[10px] text-slate-400 bg-fortress-surface p-2 rounded border border-fortress-border">
+            Командууд: <code class="text-cyan-300">ping</code> (Type 8 Echo Req / Type 0 Reply) ба <code class="text-cyan-300">tracert</code>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 3. CISCO PACKET TRACER 9.0.1 FULL TOPOLOGY BLUEPRINT     -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-fortress-card border-l-4 border-fortress-cyan p-4 rounded-r-lg border-y border-r border-fortress-border/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyan-400 font-bold uppercase tracking-widest">ХЭЭРИЙН СУРГУУЛИЛТЫН СХЕМ // TOPOLOGY</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">"OPERATION PROTOCOL FORTRESS" Лабораторийн Бүтээц</h2>
+          <p class="text-xs text-slate-300 mt-1">Cisco Packet Tracer дээр угсрах 2 дэд сүлжээ (LAN-USER & SERVER-FARM) бүхий цогц топологи.</p>
+        </div>
+        <div class="bg-fortress-surface px-3 py-1.5 rounded border border-fortress-border text-xs font-mono text-emerald-300">
+          Сүлжээ 1: 192.168.1.0/24 | Сүлжээ 2: 192.168.10.0/24
+        </div>
+      </div>
+
+      <!-- Tactical Visual SVG Architecture -->
+      <div class="bg-fortress-card rounded-lg border border-fortress-border p-5 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-4 border-b border-fortress-border/60 pb-3">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="network" class="w-4 h-4 text-emerald-400"></i>
+            <span class="font-mono text-xs font-bold text-slate-200 uppercase tracking-wider">Cisco Packet Tracer 9.0.1 Кабелийн Загвар</span>
+          </div>
+          <span class="text-[11px] font-mono text-slate-400">Copper Straight-Through Cabling</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[860px] h-[380px]" viewBox="0 0 920 380" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="diag-grid-p" width="20" height="20" patternUnits="userSpaceOnUse">
+              <rect width="20" height="20" fill="transparent" />
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#122543" stroke-width="0.8"/>
+            </pattern>
+            <rect width="920" height="380" fill="url(#diag-grid-p)" rx="8" />
+
+            <!-- Subnet Boundary Area 1: Client LAN -->
+            <rect x="30" y="30" width="370" height="320" rx="12" fill="#081426" stroke="#10b981" stroke-width="1.5" stroke-dasharray="6,4" fill-opacity="0.5"/>
+            <text x="50" y="58" fill="#10b981" font-size="11" font-family="monospace" font-weight="bold">ZONE 1: CLIENT LAN (192.168.1.0/24)</text>
+
+            <!-- Subnet Boundary Area 2: Server Farm -->
+            <rect x="520" y="30" width="370" height="320" rx="12" fill="#081426" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="6,4" fill-opacity="0.5"/>
+            <text x="540" y="58" fill="#06b6d4" font-size="11" font-family="monospace" font-weight="bold">ZONE 2: SERVER FARM (192.168.10.0/24)</text>
+
+            <!-- CONNECTIONS -->
+            <!-- PC1 to SW-LAN -->
+            <line x1="120" y1="125" x2="220" y2="190" stroke="#10b981" stroke-width="2"/>
+            <text x="145" y="145" fill="#94a3b8" font-size="9" font-family="monospace">Fa0/2</text>
+
+            <!-- PC2 to SW-LAN -->
+            <line x1="120" y1="210" x2="220" y2="200" stroke="#10b981" stroke-width="2"/>
+            <text x="150" y="198" fill="#94a3b8" font-size="9" font-family="monospace">Fa0/3</text>
+
+            <!-- Laptop to SW-LAN -->
+            <line x1="120" y1="295" x2="220" y2="210" stroke="#10b981" stroke-width="2"/>
+            <text x="145" y="270" fill="#94a3b8" font-size="9" font-family="monospace">Fa0/4</text>
+
+            <!-- SW-LAN to HQ-R1 -->
+            <line x1="300" y1="200" x2="420" y2="200" stroke="#10b981" stroke-width="3"/>
+            <text x="350" y="190" fill="#10b981" font-size="9" font-family="monospace" text-anchor="middle">Fa0/1 ⟷ Gig0/0/0</text>
+
+            <!-- HQ-R1 to SW-SRV -->
+            <line x1="500" y1="200" x2="620" y2="200" stroke="#06b6d4" stroke-width="3"/>
+            <text x="560" y="190" fill="#06b6d4" font-size="9" font-family="monospace" text-anchor="middle">Gig0/0/1 ⟷ Fa0/1</text>
+
+            <!-- SW-SRV to DNS/Web Server -->
+            <line x1="700" y1="190" x2="790" y2="120" stroke="#06b6d4" stroke-width="2"/>
+            <text x="735" y="140" fill="#94a3b8" font-size="9" font-family="monospace">Fa0/2</text>
+
+            <!-- SW-SRV to FTP Server -->
+            <line x1="700" y1="200" x2="790" y2="200" stroke="#06b6d4" stroke-width="2"/>
+            <text x="735" y="195" fill="#94a3b8" font-size="9" font-family="monospace">Fa0/3</text>
+
+            <!-- SW-SRV to Mail Server -->
+            <line x1="700" y1="210" x2="790" y2="280" stroke="#06b6d4" stroke-width="2"/>
+            <text x="735" y="260" fill="#94a3b8" font-size="9" font-family="monospace">Fa0/4</text>
+
+            <!-- HARDWARE NODES -->
+            <!-- Workstations -->
+            <g transform="translate(60, 95)">
+              <rect width="65" height="50" rx="5" fill="#0c1f38" stroke="#10b981" stroke-width="1.5"/>
+              <text x="32" y="24" fill="#10b981" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-ALPHA</text>
+              <text x="32" y="38" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">DHCP Client</text>
+            </g>
+
+            <g transform="translate(60, 185)">
+              <rect width="65" height="50" rx="5" fill="#0c1f38" stroke="#10b981" stroke-width="1.5"/>
+              <text x="32" y="24" fill="#10b981" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-BRAVO</text>
+              <text x="32" y="38" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">DHCP Client</text>
+            </g>
+
+            <g transform="translate(60, 275)">
+              <rect width="65" height="50" rx="5" fill="#0c1f38" stroke="#10b981" stroke-width="1.5"/>
+              <text x="32" y="24" fill="#10b981" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">LAPTOP-1</text>
+              <text x="32" y="38" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">DHCP Client</text>
+            </g>
+
+            <!-- Switch SW-LAN -->
+            <g transform="translate(220, 175)">
+              <rect width="80" height="55" rx="6" fill="#0a1a33" stroke="#10b981" stroke-width="2"/>
+              <text x="40" y="28" fill="#10b981" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW-LAN</text>
+              <text x="40" y="44" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">2960-24TT</text>
+            </g>
+
+            <!-- Router HQ-R1 (Central Gateway) -->
+            <g transform="translate(420, 160)">
+              <circle cx="40" cy="40" r="38" fill="#091b35" stroke="#10b981" stroke-width="2.5"/>
+              <circle cx="40" cy="40" r="44" fill="none" stroke="#06b6d4" stroke-width="1" stroke-dasharray="4,3"/>
+              <text x="40" y="35" fill="#00f59b" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">HQ-R1</text>
+              <text x="40" y="50" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Cisco 2911</text>
+              <text x="40" y="62" fill="#06b6d4" font-size="8" font-family="monospace" text-anchor="middle">DHCP + GW</text>
+            </g>
+
+            <!-- Switch SW-SRV -->
+            <g transform="translate(620, 175)">
+              <rect width="80" height="55" rx="6" fill="#0a1a33" stroke="#06b6d4" stroke-width="2"/>
+              <text x="40" y="28" fill="#06b6d4" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW-SRV</text>
+              <text x="40" y="44" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">2960-24TT</text>
+            </g>
+
+            <!-- Servers -->
+            <!-- 1. DNS & Web Server -->
+            <g transform="translate(790, 85)">
+              <rect width="95" height="60" rx="6" fill="#081830" stroke="#06b6d4" stroke-width="1.5"/>
+              <text x="47" y="22" fill="#06b6d4" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">DNS / WEB</text>
+              <text x="47" y="36" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">192.168.10.100</text>
+              <text x="47" y="50" fill="#10b981" font-size="7.5" font-family="monospace" text-anchor="middle">Port 53 / 80</text>
+            </g>
+
+            <!-- 2. FTP Server -->
+            <g transform="translate(790, 170)">
+              <rect width="95" height="60" rx="6" fill="#081830" stroke="#818cf8" stroke-width="1.5"/>
+              <text x="47" y="22" fill="#818cf8" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">FTP-SERVER</text>
+              <text x="47" y="36" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">192.168.10.200</text>
+              <text x="47" y="50" fill="#a78bfa" font-size="7.5" font-family="monospace" text-anchor="middle">Port 20 / 21</text>
+            </g>
+
+            <!-- 3. Mail Server -->
+            <g transform="translate(790, 255)">
+              <rect width="95" height="60" rx="6" fill="#081830" stroke="#f43f5e" stroke-width="1.5"/>
+              <text x="47" y="22" fill="#f43f5e" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">MAIL-SERVER</text>
+              <text x="47" y="36" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">192.168.10.250</text>
+              <text x="47" y="50" fill="#fb7185" font-size="7.5" font-family="monospace" text-anchor="middle">SMTP / POP3</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Tactical IP Addressing Plan -->
+      <div class="bg-fortress-card rounded-lg border border-fortress-border overflow-hidden">
+        <div class="p-3 bg-fortress-surface/70 border-b border-fortress-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="binary" class="w-4 h-4 text-emerald-400"></i>
+            <span class="font-mono text-xs font-bold text-slate-200 uppercase">Сүлжээний Дэлгэрэнгүй Хаягжуулалт (IP Addressing Table)</span>
+          </div>
+          <span class="text-[11px] font-mono text-emerald-400 bg-emerald-950/60 px-2.5 py-0.5 rounded border border-emerald-800">
+            Routing Scheme: Directly Connected Subnets
+          </span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-fortress-bg/90 text-slate-400 border-b border-fortress-border">
+              <tr>
+                <th class="p-3">Төхөөрөмж</th>
+                <th class="p-3">Интерфейс</th>
+                <th class="p-3">IP Хаяг</th>
+                <th class="p-3">Subnet Mask</th>
+                <th class="p-3">Default Gateway</th>
+                <th class="p-3">Ажиллах Протоколууд</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-fortress-border/50 text-slate-300">
+              <tr class="hover:bg-fortress-surface/40">
+                <td class="p-3 font-bold text-emerald-400">HQ-R1 (Router)</td>
+                <td class="p-3">Gig0/0/0</td>
+                <td class="p-3 text-white font-semibold">192.168.1.1</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-emerald-400">Gateway (LAN), DHCP Server Pool</td>
+              </tr>
+              <tr class="hover:bg-fortress-surface/40">
+                <td class="p-3 font-bold text-emerald-400">HQ-R1 (Router)</td>
+                <td class="p-3">Gig0/0/1</td>
+                <td class="p-3 text-white font-semibold">192.168.10.1</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-cyan-400">Gateway (Server Farm)</td>
+              </tr>
+              <tr class="hover:bg-fortress-surface/40">
+                <td class="p-3 font-bold text-cyan-400">DNS & Web Server</td>
+                <td class="p-3">Fa0</td>
+                <td class="p-3 text-white">192.168.10.100</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-cyan-300">192.168.10.1</td>
+                <td class="p-3 text-cyan-300">DNS (53), HTTP (80), HTTPS (443)</td>
+              </tr>
+              <tr class="hover:bg-fortress-surface/40">
+                <td class="p-3 font-bold text-purple-400">FTP Server</td>
+                <td class="p-3">Fa0</td>
+                <td class="p-3 text-white">192.168.10.200</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-cyan-300">192.168.10.1</td>
+                <td class="p-3 text-purple-300">FTP Control (21), FTP Data (20)</td>
+              </tr>
+              <tr class="hover:bg-fortress-surface/40">
+                <td class="p-3 font-bold text-rose-400">Mail Server</td>
+                <td class="p-3">Fa0</td>
+                <td class="p-3 text-white">192.168.10.250</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-cyan-300">192.168.10.1</td>
+                <td class="p-3 text-rose-300">SMTP (25), POP3 (110)</td>
+              </tr>
+              <tr class="hover:bg-fortress-surface/40">
+                <td class="p-3 font-semibold text-slate-200">PC-Alpha / Bravo</td>
+                <td class="p-3">Fa0</td>
+                <td class="p-3 text-emerald-400">DHCP (192.168.1.10-50)</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-emerald-300">192.168.1.1</td>
+                <td class="p-3 text-slate-400">DHCP Client, Web/FTP Client, ICMP</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 4. STEP-BY-STEP CLI & SERVER CONFIG GUIDE                 -->
+    <!-- ========================================================= -->
+    <section id="tab-configs" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border">
+        <h2 class="text-base font-mono font-bold text-emerald-400 uppercase flex items-center gap-2">
+          <i data-lucide="terminal" class="w-5 h-5"></i> Cisco Packet Tracer: Хуулж Тавихад Бэлэн CLI & Сервер Тохиргоо
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Чиглүүлэгч (HQ-R1) болон Серверүүдийн тохиргоог нэг бүрчлэн алхам алхмаар дагана уу.
+        </p>
+      </div>
+
+      <div class="space-y-4 font-mono text-xs">
+        
+        <!-- Router HQ-R1 CLI -->
+        <div class="bg-fortress-card rounded-lg border border-fortress-border overflow-hidden">
+          <div class="p-3.5 bg-fortress-surface/60 border-b border-fortress-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs border border-emerald-500/30">1</span>
+              <span class="font-bold text-white uppercase">HQ-R1: Интерфэйсүүд ба DHCP Сервер Тохиргоо (Cisco IOS)</span>
+            </div>
+            <button onclick="copyCode('cli-router-p2')" class="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-fortress-bg text-slate-300">
+            <pre id="cli-router-p2" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+hostname HQ-R1
+
+! 1. LAN Gateway Интерфэйс (Хэрэглэгчийн сүлжээ)
+interface GigabitEthernet0/0/0
+ description LAN_USERS_GATEWAY
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+ exit
+
+! 2. Server Farm Gateway Интерфэйс (Серверийн сүлжээ)
+interface GigabitEthernet0/0/1
+ description SERVER_FARM_GATEWAY
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+ exit
+
+! 3. DHCP Pool үүсгэх (Хэрэглэгчдийн сүлжээнд автоматаар хаяг олгох)
+ip dhcp excluded-address 192.168.1.1 192.168.1.9
+
+ip dhcp pool FORTRESS_CLIENTS
+ network 192.168.1.0 255.255.255.0
+ default-router 192.168.1.1
+ dns-server 192.168.10.100
+ domain-name fortress.local
+ exit
+
+do write</pre>
+          </div>
+          <div class="p-3 bg-fortress-surface/30 border-t border-fortress-border/50 text-[11px] text-slate-400">
+            💡 <strong>Тайлбар:</strong> <code class="text-emerald-300">dns-server 192.168.10.100</code> тушаал нь үйлчлүүлэгч компьютерт DHCP-ээр дамжуулан DNS серверийн хаягийг автоматаар зааж өгөх учир хэрэглэгч домэйн нэрээр вэбэд шууд хандах нөхцөлийг бүрдүүлнэ.
+          </div>
+        </div>
+
+        <!-- DNS & Web Server Config -->
+        <div class="bg-fortress-card rounded-lg border border-fortress-border overflow-hidden">
+          <div class="p-3.5 bg-fortress-surface/60 border-b border-fortress-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs border border-cyan-500/30">2</span>
+              <span class="font-bold text-white uppercase">DNS & WEB СЕРВЕР (192.168.10.100) ҮЙЛЧИЛГЭЭ ТОХИРУУЛАХ</span>
+            </div>
+            <span class="text-[10px] text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800">GUI Services</span>
+          </div>
+          <div class="p-4 bg-fortress-bg text-slate-300 space-y-3">
+            <div>
+              <strong class="text-cyan-400">A. DNS Үйлчилгээг идэвхжүүлэх (Services ➔ DNS):</strong>
+              <p class="mt-1">1. DNS Service: <strong class="text-emerald-400">ON</strong> болгоно.</p>
+              <p>2. <strong>Name:</strong> <code class="text-emerald-300 bg-slate-900 px-1 rounded">fortress.local</code> | <strong>Type:</strong> A Record | <strong>Address:</strong> <code class="text-emerald-300 bg-slate-900 px-1 rounded">192.168.10.100</code> ➔ <strong>Add</strong> дарна.</p>
+              <p>3. <strong>Name:</strong> <code class="text-emerald-300 bg-slate-900 px-1 rounded">ftp.fortress.local</code> | <strong>Type:</strong> A Record | <strong>Address:</strong> <code class="text-emerald-300 bg-slate-900 px-1 rounded">192.168.10.200</code> ➔ <strong>Add</strong> дарна.</p>
+              <p>4. <strong>Name:</strong> <code class="text-emerald-300 bg-slate-900 px-1 rounded">mail.fortress.local</code> | <strong>Type:</strong> A Record | <strong>Address:</strong> <code class="text-emerald-300 bg-slate-900 px-1 rounded">192.168.10.250</code> ➔ <strong>Add</strong> дарна.</p>
+            </div>
+            <div class="border-t border-fortress-border/40 pt-2">
+              <strong class="text-cyan-400">B. HTTP / HTTPS Вэб хуудас үүсгэх (Services ➔ HTTP):</strong>
+              <p class="mt-1">1. HTTP & HTTPS хоёуланг: <strong class="text-emerald-400">ON</strong> болгоно.</p>
+              <p>2. <code class="text-slate-300">index.html</code> файлыг <strong>(edit)</strong> хийж доорх байдлаар цэргийн кибер-хамгаалалтын гарчиг оруулаад Save хийнэ:</p>
+              <pre class="bg-black/80 p-2.5 rounded text-[10px] text-emerald-400 mt-2">&lt;html&gt;
+  &lt;h1&gt;[OPERATION PROTOCOL FORTRESS: LEVEL-1 ACCESS GRANTED]&lt;/h1&gt;
+  &lt;p&gt;Secure Military Node 10.100 online. All protocols operational.&lt;/p&gt;
+&lt;/html&gt;</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- FTP Server Config -->
+        <div class="bg-fortress-card rounded-lg border border-fortress-border overflow-hidden">
+          <div class="p-3.5 bg-fortress-surface/60 border-b border-fortress-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold text-xs border border-purple-500/30">3</span>
+              <span class="font-bold text-white uppercase">FTP СЕРВЕР (192.168.10.200): Данс ба Эрх Тохируулах</span>
+            </div>
+            <span class="text-[10px] text-purple-400 bg-purple-950/60 px-2 py-0.5 rounded border border-purple-800">FTP Accounts</span>
+          </div>
+          <div class="p-4 bg-fortress-bg text-slate-300 space-y-2">
+            <p>1. FTP Сервер дээр дарж <strong>Services ➔ FTP</strong> цэс рүү орно.</p>
+            <p>2. FTP Service-ийг: <strong class="text-emerald-400">ON</strong> болгоно.</p>
+            <p>3. Хэрэглэгч үүсгэх: 
+              <strong>Username:</strong> <code class="text-purple-300 bg-slate-900 px-1 rounded">cadet</code> | 
+              <strong>Password:</strong> <code class="text-purple-300 bg-slate-900 px-1 rounded">Cisco123!</code>
+            </p>
+            <p>4. Permissions хэсгээс: <strong class="text-emerald-300">[x] Write, [x] Read, [x] Delete, [x] Rename, [x] List</strong> бүх эрхийг сонгоод <strong>Add (+)</strong> товчийг дарна.</p>
+          </div>
+        </div>
+
+        <!-- Mail Server Config -->
+        <div class="bg-fortress-card rounded-lg border border-fortress-border overflow-hidden">
+          <div class="p-3.5 bg-fortress-surface/60 border-b border-fortress-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-rose-500/20 text-rose-300 flex items-center justify-center font-bold text-xs border border-rose-500/30">4</span>
+              <span class="font-bold text-white uppercase">MAIL СЕРВЕР (192.168.10.250): SMTP / POP3 И-Мэйл Тохиргоо</span>
+            </div>
+            <span class="text-[10px] text-rose-400 bg-rose-950/60 px-2 py-0.5 rounded border border-rose-800">Email Domain</span>
+          </div>
+          <div class="p-4 bg-fortress-bg text-slate-300 space-y-2">
+            <p>1. Сервер дээр дарж <strong>Services ➔ EMAIL</strong> цэс рүү орно.</p>
+            <p>2. SMTP Service ба POP3 Service-ийг хоёуланг: <strong class="text-emerald-400">ON</strong> болгоно.</p>
+            <p>3. <strong>Domain Name:</strong> <code class="text-rose-300 bg-slate-900 px-1 rounded">fortress.local</code> гэж бичээд <strong>Set</strong> товч дарна.</p>
+            <p>4. Хэрэглэгчийн данс үүсгэх:
+              User: <code class="text-slate-200">alpha</code>, Pass: <code class="text-slate-200">cisco</code> ➔ <strong>(+)</strong> | 
+              User: <code class="text-slate-200">bravo</code>, Pass: <code class="text-slate-200">cisco</code> ➔ <strong>(+)</strong>.
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 5. REAL-WORLD TROUBLESHOOTING SCENARIOS                   -->
+    <!-- ========================================================= -->
+    <section id="tab-scenarios" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border">
+        <h2 class="text-base font-mono font-bold text-emerald-400 uppercase flex items-center gap-2">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-400"></i> Сүлжээний Алдаа Оношилгооны 4 Бодит Кэйс (Troubleshooting)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Инженер хүний өдөр тутмын ажилд тохиолддог бодит доголдол, шинж тэмдэг, оношилгооны тушаал ба засах аргачлал.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Scenario 1: DNS Failure -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border border-l-4 border-l-rose-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 1: Домэйн нэрээр хандаж чадахгүй байх</span>
+            <span class="text-[10px] text-rose-400 bg-rose-950 px-2 py-0.5 rounded border border-rose-800">DNS FAILURE</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> PC-1 дээрээс <code class="text-cyan-300">ping 192.168.10.100</code> амжилттай болж байгаа мөртлөө браузер дээр <code class="text-cyan-300">fortress.local</code> гэж бичихэд вэб нээгдэхгүй "Host Not Found" алдаа заана.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Компьютер дээр <code class="text-emerald-400">nslookup fortress.local</code> ажиллуулахад "DNS request timed out" эсвэл "Server: Unknown" гэж гарна.</p>
+            <p>🛠️ <strong>Засах арга:</strong> Компьютерийн IP тохиргоонд DNS серверийг <code class="text-emerald-400">192.168.10.100</code> болгож гараар зааж өгөх, эсвэл Router дээрх DHCP сангийн <code class="text-emerald-400">dns-server 192.168.10.100</code> комманд дутуу бичигдсэнийг засварлах.</p>
+          </div>
+        </div>
+
+        <!-- Scenario 2: DHCP APIPA (169.254.x.x) -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border border-l-4 border-l-amber-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 2: Компьютер 169.254.x.x хаяг авч сүлжээ унах</span>
+            <span class="text-[10px] text-amber-400 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">DHCP APIPA</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> Компьютер сүлжээнд холбогдсон боловч интернет болон сервер рүү огт хандахгүй байна.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> <code class="text-emerald-400">ipconfig</code> комманд өгөхөд IP хаяг нь <strong>169.254.85.12</strong> (APIPA - Automatic Private IP Addressing) болсон байна. Энэ нь DHCP серверээс хариу ирээгүйг илтгэнэ.</p>
+            <p>🛠️ <strong>Засах арга:</strong> Чиглүүлэгчийн LAN порт унтарсан (shutdown) эсэх, кабель буруу портод залгагдсан эсэхийг шалгана. Дараа нь компьютерийн CMD дээр <code class="text-emerald-400">ipconfig /release</code> өгөөд араас нь <code class="text-emerald-400">ipconfig /renew</code> коммандаар хаягийг шинээр авна.</p>
+          </div>
+        </div>
+
+        <!-- Scenario 3: Gateway Missing -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border border-l-4 border-l-cyan-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 3: Өөр сүлжээний Сервер рүү хандаж чадахгүй байх</span>
+            <span class="text-[10px] text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">NO GATEWAY</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> PC-Alpha нь зэргэлдээх PC-Bravo (192.168.1.11) рүү ping хийж чадаж байгаа мөртлөө Сервер (192.168.10.100) рүү хандаж чадахгүй.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> <code class="text-emerald-400">tracert 192.168.10.100</code> өгөхөд анхны hop буюу Default Gateway руугаа огт гарахгүй байна.</p>
+            <p>🛠️ <strong>Засах арга:</strong> Компьютерийн Default Gateway дээр <code class="text-emerald-400">192.168.1.1</code> (HQ-R1-ийн LAN интерфэйс) хаягийг тодорхойлж өгнө. Gateway байхгүй бол өөр дэд сүлжээ рүү багц хэзээ ч гарахгүй.</p>
+          </div>
+        </div>
+
+        <!-- Scenario 4: FTP Permission Denied -->
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border border-l-4 border-l-purple-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 4: FTP Сервер рүү файл хуулж чадахгүй байх</span>
+            <span class="text-[10px] text-purple-400 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">FTP PERMISSION</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> Хэрэглэгч FTP сервер рүү амжилттай нэвтэрсэн мөртлөө <code class="text-purple-300">put confidential.txt</code> коммандаар файл байршуулах үед "550 Permission denied" алдаа заана.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Хэрэглэгчийн данс үүссэн боловч түүнд бичих (Write) эрх олгогдоогүй байна.</p>
+            <p>🛠️ <strong>Засах арга:</strong> FTP Серверийн удирдлагын хэсэгт орж хэрэглэгчийн эрх дээр <strong>[x] Write</strong> чекийг идэвхжүүлж Save хийнэ.</p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 6. INTERACTIVE VIRTUAL CLI CONSOLE SIMULATOR             -->
+    <!-- ========================================================= -->
+    <section id="tab-console" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest">TACTICAL TERMINAL SIMULATOR</span>
+          <h2 class="text-base font-bold text-white mt-0.5">Команд Хэрэгслүүдийг Бичиж Турших Консол (Interactive Host CLI)</h2>
+          <p class="text-xs text-slate-400 mt-1 font-mono">
+            Дор байрлах команд товчнуудыг ашиглах, эсвэл доорх оролтонд коммандаа шууд бичиж ажиллуулна уу.
+          </p>
+        </div>
+
+        <!-- Quick Command Badges -->
+        <div class="flex flex-wrap gap-2 shrink-0 font-mono text-xs">
+          <button onclick="executeTerminalCommand('ipconfig /all')" class="px-2.5 py-1 rounded bg-fortress-surface border border-fortress-border hover:border-emerald-400 text-slate-300 hover:text-emerald-300 transition">
+            ipconfig /all
+          </button>
+          <button onclick="executeTerminalCommand('ping 192.168.10.100')" class="px-2.5 py-1 rounded bg-fortress-surface border border-fortress-border hover:border-emerald-400 text-slate-300 hover:text-emerald-300 transition">
+            ping 192.168.10.100
+          </button>
+          <button onclick="executeTerminalCommand('tracert 192.168.10.100')" class="px-2.5 py-1 rounded bg-fortress-surface border border-fortress-border hover:border-emerald-400 text-slate-300 hover:text-emerald-300 transition">
+            tracert 192.168.10.100
+          </button>
+          <button onclick="executeTerminalCommand('nslookup fortress.local')" class="px-2.5 py-1 rounded bg-fortress-surface border border-fortress-border hover:border-emerald-400 text-slate-300 hover:text-emerald-300 transition">
+            nslookup fortress.local
+          </button>
+          <button onclick="executeTerminalCommand('ftp 192.168.10.200')" class="px-2.5 py-1 rounded bg-fortress-surface border border-fortress-border hover:border-emerald-400 text-slate-300 hover:text-emerald-300 transition">
+            ftp 192.168.10.200
+          </button>
+          <button onclick="executeTerminalCommand('clear')" class="px-2.5 py-1 rounded bg-rose-950/60 border border-rose-800 text-rose-300 hover:bg-rose-900 transition">
+            clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Simulated Terminal Screen -->
+      <div class="bg-black/95 rounded-lg border border-fortress-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-fortress-surface px-4 py-2 border-b border-fortress-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span class="text-slate-300 font-bold ml-2">PC-Alpha Command Prompt (Windows 10 / Packet Tracer Host)</span>
+          </div>
+          <span class="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> READY
+          </span>
+        </div>
+
+        <div id="cli-screen" class="p-4 overflow-y-auto custom-scrollbar text-emerald-300 min-h-[260px] max-h-[380px] space-y-2">
+          <!-- Terminal History will render here -->
+          <div class="text-slate-400">
+            Microsoft Windows [Version 10.0.19045.3803]<br>
+            (c) Microsoft Corporation. All rights reserved.<br><br>
+            <span class="text-emerald-400">Тайлбар:</span> Та доорх тушаалуудыг бичиж турших боломжтой: <br>
+            • <code class="text-cyan-300">ipconfig</code>, <code class="text-cyan-300">ipconfig /all</code>, <code class="text-cyan-300">ipconfig /release</code>, <code class="text-cyan-300">ipconfig /renew</code><br>
+            • <code class="text-cyan-300">ping 192.168.1.1</code>, <code class="text-cyan-300">ping 192.168.10.100</code>, <code class="text-cyan-300">ping fortress.local</code><br>
+            • <code class="text-cyan-300">tracert 192.168.10.100</code><br>
+            • <code class="text-cyan-300">nslookup fortress.local</code><br>
+            • <code class="text-cyan-300">ftp 192.168.10.200</code><br>
+            • <code class="text-cyan-300">clear</code> (дэлгэц цэвэрлэх)<br>
+          </div>
+        </div>
+
+        <!-- Terminal Input Bar -->
+        <div class="p-3 bg-fortress-surface/80 border-t border-fortress-border flex items-center space-x-2">
+          <span class="text-emerald-400 font-bold select-none">C:\Users\Cadet&gt;</span>
+          <input type="text" id="cli-input" placeholder="Командоо энд бичнэ үү (Жишээ нь: ping 192.168.10.100) ..." 
+                 class="bg-transparent border-none outline-none text-emerald-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="handleTerminalInput()" class="px-3 py-1 bg-emerald-500/20 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 rounded transition">
+            ENTER
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 7. 10 KNOWLEDGE ASSESSMENT QUIZ                           -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest">МЭДЛЭГИЙН ШАЛГАЛТ // EVALUATION</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">Сүлжээний Протоколууд & OSI 10 Сорил</h2>
+          <p class="text-xs text-slate-300 mt-1 font-mono">CCNA болон их сургуулийн түвшний 10 тест. Хариуг сонгож шууд тайлбартай нь танилцана уу.</p>
+        </div>
+
+        <div class="bg-fortress-surface px-4 py-2 rounded-lg border border-fortress-border text-center shrink-0">
+          <span class="text-[10px] font-mono text-slate-400 block">ОНОО</span>
+          <span id="quiz-score" class="text-xl font-mono font-bold text-emerald-400">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Injected via JavaScript -->
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded bg-fortress-surface hover:bg-fortress-border text-xs font-mono font-bold text-slate-300 flex items-center gap-2 border border-fortress-border transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- 8. LAB REPORT GENERATOR & EXPORT                          -->
+    <!-- ========================================================= -->
+    <section id="tab-report" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest">АЖИЛ ДҮГНЭХ // REPORT GENERATOR</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">Лабораторийн Ажлын Тайлан Экспортлох</h2>
+          <p class="text-xs text-slate-300 mt-1 font-mono">Оюутны мэдээллээ оруулаад багшид хураалгах албан ёсны Markdown тайланг үүсгэн хуулж авна уу.</p>
+        </div>
+
+        <button onclick="copyReport()" class="px-3.5 py-2 rounded bg-emerald-500/20 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 text-xs font-mono font-bold transition flex items-center gap-2 shrink-0">
+          <i data-lucide="copy" class="w-4 h-4"></i> ТАЙЛАНГ БҮРЭН ХУУЛАХ
+        </button>
+      </div>
+
+      <div class="bg-fortress-card p-5 rounded-lg border border-fortress-border space-y-4 font-mono text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Бат-Эрдэнэ" oninput="updateReportText()" class="w-full bg-fortress-bg border border-fortress-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-code" value="B220910045" oninput="updateReportText()" class="w-full bg-fortress-bg border border-fortress-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Огноо:</label>
+            <input type="text" id="rep-date" value="2026-10-27" oninput="updateReportText()" class="w-full bg-fortress-bg border border-fortress-border rounded p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Үүсгэгдсэн Тайлан (Markdown format):</label>
+          <pre id="report-output" class="bg-black/90 p-4 rounded-lg border border-fortress-border text-emerald-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[350px]">
+          </pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-fortress-border/70 bg-fortress-card/70 mt-12 py-5 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ // СЭДЭВ 2: ПРОТОКОЛУУДЫН ХУВААРИЛАЛТ</span>
+      <span class="text-emerald-400/80">LAB ENVIRONMENT: CISCO PACKET TRACER 9.0.1 READY</span>
+    </div>
+  </footer>
+
+  <!-- SCRIPT LOGIC -->
+  <script>
+    // Audio synthesizer for military HUD sounds
+    let audioEnabled = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playBeep(freq = 600, duration = 0.05, type = 'sine') {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('audio-toggle');
+      if (audioEnabled) {
+        btn.innerHTML = '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: ИДЭВХЖЛЭЭ");
+      } else {
+        btn.innerHTML = '<i data-lucide="volume-x" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: УНТРААЛАА");
+      }
+      lucide.createIcons();
+    }
+
+    // Tab Navigation Logic
+    function switchTab(tabId) {
+      playBeep(700, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === tabId) {
+          btn.classList.add('bg-fortress-neon/15', 'text-emerald-400', 'border-fortress-neon/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-fortress-neon/15', 'text-emerald-400', 'border-fortress-neon/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Toast logic
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.innerText = msg;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2500);
+    }
+
+    // Copy helper
+    function copyCode(elementId) {
+      playBeep(900, 0.06);
+      const text = document.getElementById(elementId).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("CLI ТОХИРГОО САНАХ ОЙД ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("CLI ТОХИРГОО САНАХ ОЙД ХУУЛАГДЛАА!");
+      });
+    }
+
+    // =========================================================
+    // INTERACTIVE TERMINAL SIMULATOR LOGIC
+    // =========================================================
+    const terminalScreen = document.getElementById('cli-screen');
+    const terminalInput = document.getElementById('cli-input');
+
+    if (terminalInput) {
+      terminalInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          handleTerminalInput();
+        }
+      });
+    }
+
+    function handleTerminalInput() {
+      const val = terminalInput.value.trim();
+      if (!val) return;
+      executeTerminalCommand(val);
+      terminalInput.value = '';
+    }
+
+    function executeTerminalCommand(cmd) {
+      playBeep(850, 0.05);
+      const cleanCmd = cmd.trim();
+
+      if (cleanCmd.toLowerCase() === 'clear') {
+        terminalScreen.innerHTML = '';
+        return;
+      }
+
+      // Append user command
+      const cmdLine = document.createElement('div');
+      cmdLine.className = 'text-white font-bold mt-2';
+      cmdLine.innerHTML = `C:\\Users\\Cadet&gt; <span class="text-cyan-400">${cleanCmd}</span>`;
+      terminalScreen.appendChild(cmdLine);
+
+      const respLine = document.createElement('div');
+      respLine.className = 'text-slate-300 mt-1 leading-relaxed';
+
+      // Command Dispatcher
+      const lower = cleanCmd.toLowerCase();
+      if (lower === 'ipconfig') {
+        respLine.innerHTML = `
+Windows IP Configuration
+
+Ethernet adapter Ethernet0:
+   Connection-specific DNS Suffix  . : fortress.local
+   Link-local IPv6 Address . . . . . : fe80::51b2:940c:7a1e:31d%4
+   IPv4 Address. . . . . . . . . . . : 192.168.1.10
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.1.1`;
+      } else if (lower === 'ipconfig /all') {
+        respLine.innerHTML = `
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : PC-ALPHA
+   Primary Dns Suffix  . . . . . . . : fortress.local
+   Node Type . . . . . . . . . . . . : Hybrid
+   IP Routing Enabled. . . . . . . . : No
+   WINS Proxy Enabled. . . . . . . . : No
+
+Ethernet adapter Ethernet0:
+   Description . . . . . . . . . . . : FastEthernet Controller 0
+   Physical Address. . . . . . . . . : 00-60-2F-88-A4-01
+   DHCP Enabled. . . . . . . . . . . : Yes
+   Autoconfiguration Enabled . . . . : Yes
+   IPv4 Address. . . . . . . . . . . : 192.168.1.10(Preferred)
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Lease Obtained. . . . . . . . . . : Tuesday, October 27, 2026 09:30:00
+   Lease Expires . . . . . . . . . . : Wednesday, October 28, 2026 09:30:00
+   Default Gateway . . . . . . . . . : 192.168.1.1
+   DHCP Server . . . . . . . . . . . : 192.168.1.1
+   DNS Servers . . . . . . . . . . . : 192.168.10.100`;
+      } else if (lower === 'ipconfig /release') {
+        respLine.innerHTML = `
+Windows IP Configuration
+
+Ethernet adapter Ethernet0:
+   Connection-specific DNS Suffix  . : 
+   IPv4 Address. . . . . . . . . . . : 0.0.0.0
+   Subnet Mask . . . . . . . . . . . : 0.0.0.0
+   Default Gateway . . . . . . . . . : 
+[DHCP Release Packet sent. IP address surrendered.]`;
+      } else if (lower === 'ipconfig /renew') {
+        respLine.innerHTML = `
+Windows IP Configuration
+
+[DORA Process initiated...]
+DHCP DISCOVER ➔ DHCP OFFER (from 192.168.1.1) ➔ DHCP REQUEST ➔ DHCP ACK.
+Ethernet adapter Ethernet0:
+   Connection-specific DNS Suffix  . : fortress.local
+   IPv4 Address. . . . . . . . . . . : 192.168.1.10
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.1.1`;
+      } else if (lower.startsWith('ping 192.168.10.100') || lower.startsWith('ping fortress.local')) {
+        respLine.innerHTML = `
+Pinging fortress.local [192.168.10.100] with 32 bytes of data:
+Reply from 192.168.10.100: bytes=32 time=1ms TTL=127
+Reply from 192.168.10.100: bytes=32 time<1ms TTL=127
+Reply from 192.168.10.100: bytes=32 time<1ms TTL=127
+Reply from 192.168.10.100: bytes=32 time<1ms TTL=127
+
+Ping statistics for 192.168.10.100:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 1ms, Average = 0ms`;
+      } else if (lower.startsWith('ping 192.168.1.1')) {
+        respLine.innerHTML = `
+Pinging 192.168.1.1 with 32 bytes of data:
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+
+Ping statistics for 192.168.1.1:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)`;
+      } else if (lower.startsWith('tracert')) {
+        respLine.innerHTML = `
+Tracing route to fortress.local [192.168.10.100]
+over a maximum of 30 hops:
+
+  1    <1 ms    <1 ms    <1 ms  192.168.1.1 (HQ-R1 Gateway)
+  2     1 ms     1 ms     1 ms  192.168.10.100 (DNS & Web Server)
+
+Trace complete. (2 Hops to target)`;
+      } else if (lower.startsWith('nslookup')) {
+        respLine.innerHTML = `
+Server:  fortress.local
+Address:  192.168.10.100
+
+Name:    fortress.local
+Address:  192.168.10.100
+Aliases: www.fortress.local`;
+      } else if (lower.startsWith('ftp')) {
+        respLine.innerHTML = `
+Connected to 192.168.10.200 (FTP-SERVER).
+220 Service ready for new user.
+User (192.168.10.200:(none)): cadet
+331 User name okay, need password.
+Password: ********
+230 User logged in, proceed.
+ftp> dir
+200 Command okay.
+150 Opening BINARY mode data connection for file list.
+-rw-r--r--   1 root  root      14500 Oct 27 09:00 mission_orders.pdf
+-rw-r--r--   1 root  root       2048 Oct 27 09:15 config_backup.cfg
+226 Transfer complete.
+ftp> quit
+221 Goodbye.`;
+      } else {
+        respLine.innerHTML = `<span class="text-rose-400">'${cleanCmd}' нь хүчингүй команд байна. Дээрх зааварт байгаа коммандуудаас оруулна уу.</span>`;
+      }
+
+      terminalScreen.appendChild(respLine);
+      terminalScreen.scrollTop = terminalScreen.scrollHeight;
+    }
+
+    // =========================================================
+    // 10 KNOWLEDGE CHECK ASSESSMENT QUIZ
+    // =========================================================
+    const quizQuestions = [
+      {
+        q: "1. Компьютер өөрийн дэд сүлжээнд байгаа төхөөрөмжтэй харилцахдаа IP хаягийг MAC хаяг руу хөрвүүлэхэд ямар протокол ашигладаг вэ?",
+        options: [
+          "DNS (Domain Name System)",
+          "ARP (Address Resolution Protocol)",
+          "DHCP (Dynamic Host Configuration Protocol)",
+          "ICMP (Internet Control Message Protocol)"
+        ],
+        ans: 1,
+        exp: "ARP нь Layer 2 (Data Link) ба Layer 3-ын заагт ажиллаж, 32-битийн логик IP хаягт харгалзах 48-битийн физик MAC хаягийг тодорхойлдог."
+      },
+      {
+        q: "2. Компьютерт автоматаар IP хаяг түгээх DHCP үйлчилгээний 4 шатлалт 'DORA' процессын зөв дараалал аль нь вэ?",
+        options: [
+          "Discover ➔ Offer ➔ Request ➔ Acknowledgment",
+          "Demand ➔ Order ➔ Receive ➔ Accept",
+          "Download ➔ Open ➔ Read ➔ Apply",
+          "DNS ➔ OSPF ➔ RIP ➔ ARP"
+        ],
+        ans: 0,
+        exp: "DORA: 1. DHCP Discover (Client broadcast) ➔ 2. DHCP Offer (Server санал болгох) ➔ 3. DHCP Request (Client сонгох) ➔ 4. DHCP ACK (Server баталгаажуулах)."
+      },
+      {
+        q: "3. Тээвэрлэлтийн түвшний (L4) TCP болон UDP протоколуудын хамгийн гол ялгаа юу вэ?",
+        options: [
+          "TCP нь зөвхөн шилэн кабелиар ажилладаг, UDP нь зөвхөн Wi-Fi-аар ажилладаг",
+          "TCP нь холболт үүсгэж (3-way handshake) багц хүрснийг баталгаажуулдаг найдвартай бол UDP нь баталгаажуулалтгүй хурдан дамжуулдаг",
+          "UDP нь 100 дахин том багц дамжуулдаг",
+          "Ямар ч ялгаа байхгүй"
+        ],
+        ans: 1,
+        exp: "TCP нь 3-way handshake хийж баталгаатай дамжуулдаг тул Web, FTP, Email-д тохиромжтой. UDP нь толгой багатай, хурдан тул DNS, Voice (VoIP), Streaming-д ашиглагддаг."
+      },
+      {
+        q: "4. ICMP протоколын сүлжээний оношилгоонд гүйцэтгэх үндсэн үүрэг аль нь вэ?",
+        options: [
+          "Вэб хуудсыг хурдан татах",
+          "Сүлжээний холболтыг шалгах (Echo Request/Reply) болон чиглүүлэлтийн алдаа, саатлын мэдээллийг дамжуулах",
+          "Нууц үгийг шифрлэх",
+          "Компьютерт MAC хаяг олгох"
+        ],
+        ans: 1,
+        exp: "ICMP нь 'ping' болон 'tracert' коммандын суурь бөгөөд очих газар хүрч болох эсэх, замд гарсан саатал (TTL exceeded)-ыг шалгадаг."
+      },
+      {
+        q: "5. 'tracert' (эсвэл traceroute) комманд нь зам дахь чиглүүлэгчдийг илрүүлэхдээ IP толгойн ямар талбарыг ашигладаг вэ?",
+        options: [
+          "Checksum",
+          "TTL (Time to Live) утгыг 1, 2, 3 гэж өсгөж алдааны мэдээлэл цуглуулах замаар",
+          "MAC address",
+          "Window size"
+        ],
+        ans: 1,
+        exp: "Tracert нь TTL=1 утгатай багц илгээж эхний роутероос 'ICMP Time Exceeded' хариу авч, дараа нь TTL=2, 3 болгон нэмэгдүүлсээр замын бүх роутерийг тодорхойлдог."
+      },
+      {
+        q: "6. DNS сервер нь аль портыг ямар протоколоор ашиглан ердийн хаягийн хүсэлтийг шийдвэрлэдэг вэ?",
+        options: [
+          "Port 80 TCP",
+          "Port 53 UDP",
+          "Port 443 TCP",
+          "Port 21 UDP"
+        ],
+        ans: 1,
+        exp: "Ердийн хэрэглэгчийн DNS query хүсэлт нь бага хэмжээтэй, хурд шаарддаг тул UDP Port 53 ашигладаг."
+      },
+      {
+        q: "7. Компьютер дээр 'ipconfig' гэж бичихэд '169.254.x.x' хаяг харагдвал сүлжээнд ямар асуудал үүссэнийг илтгэх вэ?",
+        options: [
+          "Сүлжээ 10Gbps хурдтай холбогдсон байна",
+          "DHCP серверээс хаяг авч чадаагүй тул үйлдлийн систем APIPA хаяг оноосон байна",
+          "Вэб сервер амжилттай асаалттай байна",
+          "Вирус компьютерийг бүрэн устгасан байна"
+        ],
+        ans: 1,
+        exp: "169.254.0.0/16 нь APIPA муж бөгөөд DHCP серверээс хариу ирэхгүй үед Windows өөрөө оноодог хаяг юм."
+      },
+      {
+        q: "8. FTP протокол яагаад 2 өөр портын дугаар (20 ба 21) ашигладаг вэ?",
+        options: [
+          "Нэг нь IPv4, нөгөө нь IPv6-д зориулагдсан",
+          "Port 21 нь комманд болон нэвтрэлтийг (Control) хянах, Port 20 нь бодит файлын өгөгдлийг (Data) зөөх зориулалттай",
+          "Аль нэг нь тасарвал нөөцөөр ажиллах",
+          "Зөвхөн Cisco төхөөрөмж дээр ажиллах"
+        ],
+        ans: 1,
+        exp: "FTP нь Out-of-band хяналттай: Port 21 нь удирдлагын холболт (USER, PASS, QUIT), харин Port 20 нь бодит файл зөөвөрлөх суваг болдог."
+      },
+      {
+        q: "9. Цахим шуудангийн (E-Mail) протоколуудаас захиаг СЕРВЕР РҮҮ ИЛГЭЭХДЭЭ ашигладаг протокол аль нь вэ?",
+        options: [
+          "POP3",
+          "IMAP",
+          "SMTP (Simple Mail Transfer Protocol - Port 25)",
+          "HTTP"
+        ],
+        ans: 2,
+        exp: "SMTP нь имэйлийг сервер рүү болон серверүүд хооронд илгээх (Push) үүрэгтэй. Харин POP3 болон IMAP нь ирсэн захиаг татаж уншихад (Pull) ашиглагддаг."
+      },
+      {
+        q: "10. OSI загварын 3-р түвшин (Network Layer)-ийн PDU (Protocol Data Unit)-ийг юу гэж нэрлэдэг вэ?",
+        options: [
+          "Segment",
+          "Packet (Багц)",
+          "Frame (Кадр)",
+          "Bits (Бит)"
+        ],
+        ans: 1,
+        exp: "L4: Segment | L3: Packet | L2: Frame | L1: Bits гэж шаталсан нэршилтэй байдаг."
+      }
+    ];
+
+    let userAnswers = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizQuestions.map((q, idx) => `
+        <div class="bg-fortress-card p-4 rounded-lg border border-fortress-border space-y-3" id="quiz-block-${idx}">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${q.q}</p>
+          <div class="space-y-2">
+            ${q.options.map((opt, optIdx) => `
+              <button onclick="handleOptionSelect(${idx}, ${optIdx})" id="opt-${idx}-${optIdx}" class="w-full text-left p-2.5 rounded text-xs font-mono transition border border-fortress-border/70 bg-fortress-bg hover:border-emerald-400/60 text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + optIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="quiz-exp-${idx}" class="hidden p-3 rounded text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function handleOptionSelect(qIdx, optIdx) {
+      if (userAnswers[qIdx] !== undefined) return;
+      userAnswers[qIdx] = optIdx;
+
+      const q = quizQuestions[qIdx];
+      const isCorrect = (optIdx === q.ans);
+      playBeep(isCorrect ? 1000 : 350, 0.08);
+
+      const selectedBtn = document.getElementById(`opt-${qIdx}-${optIdx}`);
+      const correctBtn = document.getElementById(`opt-${qIdx}-${q.ans}`);
+      const expBox = document.getElementById(`quiz-exp-${qIdx}`);
+
+      if (isCorrect) {
+        selectedBtn.classList.add('bg-emerald-950/80', 'border-emerald-500', 'text-emerald-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-emerald-950/30 border-emerald-500/50 text-emerald-300 block";
+        expBox.innerHTML = `<strong>ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        selectedBtn.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-300');
+        correctBtn.classList.add('bg-emerald-950/80', 'border-emerald-500', 'text-emerald-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expBox.innerHTML = `<strong>БУРУУ ХАРИУЛТ!</strong> (Зөв хариулт: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      updateScore();
+      updateReportText();
+    }
+
+    function updateScore() {
+      let correctCount = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizQuestions[k].ans) correctCount++;
+      });
+      document.getElementById('quiz-score').innerText = `${correctCount} / 10`;
+    }
+
+    function resetQuiz() {
+      playBeep(600, 0.05);
+      userAnswers = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = `0 / 10`;
+      showToast("СОРИЛ ДАХИН ЭХЭЛЛЭЭ");
+      updateReportText();
+    }
+
+    // =========================================================
+    // LAB REPORT GENERATOR LOGIC
+    // =========================================================
+    function updateReportText() {
+      const name = document.getElementById('rep-name').value || "Б. Бат-Эрдэнэ";
+      const code = document.getElementById('rep-code').value || "B220910045";
+      const date = document.getElementById('rep-date').value || "2026-10-27";
+      
+      let correctCount = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizQuestions[k].ans) correctCount++;
+      });
+
+      const reportContent = `# ЛАБОРАТОРИЙН ТАЙЛАН: СҮЛЖЭЭНИЙ ПРОТОКОЛУУДЫН ХУВААРИЛАЛТ
+**Хичээл:** Сүлжээний Маршрутчлал ба Шилжүүлэгч (Сэдэв 2. Хичээл 2)
+**Лабораторийн Нэр:** OPERATION PROTOCOL FORTRESS
+**Оюутны Нэр:** ${name}
+**Оюутны Код:** ${code}
+**Огноо:** ${date}
+**Сорилын Үнэлгээ:** ${correctCount} / 10 (${correctCount * 10}%)
+
+---
+
+### 1. ГҮЙЦЭТГЭСЭН АЖЛЫН ТОЙМ
+1. **Топологи:** Cisco Packet Tracer 9.0.1 дээр 1 Router (HQ-R1), 2 Switch (SW-LAN, SW-SRV), 3 Сервер (DNS/Web, FTP, Mail) болон 3 ажлын станц бүхий бүрэн LAN & Server Farm сүлжээг угсарсан.
+2. **IP Хаяглал ба DHCP:** 
+   - LAN Gateway (Gig0/0/0): 192.168.1.1/24
+   - Server Farm Gateway (Gig0/0/1): 192.168.10.1/24
+   - DHCP Pool 'FORTRESS_CLIENTS'-ээр дамжуулан PC-Alpha, PC-Bravo-д хаяг, Default Gateway, DNS хаягийг амжилттай түгээсэн.
+3. **Серверийн Үйлчилгээнүүд:**
+   - DNS (Port 53): fortress.local (192.168.10.100), ftp.fortress.local, mail.fortress.local бүртгэлийг үүсгэсэн.
+   - HTTP/HTTPS (Port 80/443): Custom вэб сайтыг байршуулж туршсан.
+   - FTP (Port 20/21): 'cadet' хэрэглэгчийн бүрэн эрхтэй данс үүсгэж файл дамжуулалтыг шалгасан.
+   - Mail (SMTP 25 / POP3 110): 'fortress.local' домэйноор имэйл дамжуулалтыг тохируулсан.
+
+---
+
+### 2. ОНОШИЛГОО БА ТУШААЛЫН ҮР ДҮН
+- **ipconfig /all:** Компьютер 192.168.1.10 хаягийг DHCP-ээр амжилттай хүлээн авсан.
+- **ping 192.168.10.100:** Саатал < 1ms, 0% loss (ICMP Echo Reply амжилттай).
+- **tracert 192.168.10.100:** Нийт 2 hop (192.168.1.1 ➔ 192.168.10.100) дамжин очсон.
+- **nslookup fortress.local:** DNS сервер нэрийг 192.168.10.100 гэж амжилттай хөрвүүлсэн.
+
+---
+
+### 3. ДҮГНЭЛТ
+Энэхүү лабораторийн ажлаар OSI 7 түвшин болон TCP/IP протоколуудын үүрэг, L4 портуудын хуваарилалт, DNS, DHCP, FTP, HTTP, ICMP-ийн ажиллах механизм болон бодит алдааг (APIPA, DNS fail) засах арга барилыг бүрэн эзэмшив.`;
+
+      document.getElementById('report-output').innerText = reportContent;
+    }
+
+    function copyReport() {
+      playBeep(900, 0.06);
+      const text = document.getElementById('report-output').innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      });
+    }
+
+    // App Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuiz();
+      updateReportText();
+      switchTab('tab-briefing');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

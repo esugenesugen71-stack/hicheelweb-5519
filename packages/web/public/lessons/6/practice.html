@@ -1,0 +1,1744 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OP-DYN-06-LAB3 // Сэдэв 6. Хичээл 3: RIP, OSPF, EIGRP Чиглүүлэлтийн Лаборатори</title>
+  <!-- Tailwind CSS -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Lucide Icons -->
+  <script src="/lessons/vendor/lucide-0.577.0.min.js"></script>
+  <!-- Fonts: Orbitron, Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cyber: {
+              bg: '#0a0e17',
+              panel: '#111827',
+              surface: '#172033',
+              border: '#22304d',
+              cyan: '#00f0ff',
+              emerald: '#00ff88',
+              amber: '#ffb800',
+              rose: '#ff3366',
+              purple: '#a855f7'
+            }
+          },
+          fontFamily: {
+            display: ['Orbitron', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 28px 28px;
+      background-image:
+        linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+    }
+    .glow-cyan { box-shadow: 0 0 20px -3px rgba(0, 240, 255, 0.35); }
+    .glow-emerald { box-shadow: 0 0 20px -3px rgba(0, 255, 136, 0.35); }
+    .glow-amber { box-shadow: 0 0 20px -3px rgba(255, 184, 0, 0.35); }
+    .glow-rose { box-shadow: 0 0 20px -3px rgba(255, 51, 102, 0.45); }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #0a0e17; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #22304d; border-radius: 3px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+    @keyframes pulse-led {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #00ff88); }
+      50% { opacity: 0.35; filter: none; }
+    }
+    .led-active { animation: pulse-led 1.8s infinite ease-in-out; }
+    @keyframes path-dash {
+      to { stroke-dashoffset: -28; }
+    }
+    .active-route-flow {
+      stroke-dasharray: 8, 6;
+      animation: path-dash 0.9s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-cyber-bg text-slate-200 font-sans min-h-screen selection:bg-cyber-cyan selection:text-black custom-scrollbar tactical-grid">
+
+  <!-- Tactical Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-cyber-surface border border-cyber-cyan text-cyan-300 px-4 py-3 rounded-lg shadow-2xl">
+    <i data-lucide="shield-check" class="w-5 h-5 text-cyber-cyan"></i>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND EXECUTED</span>
+  </div>
+
+  <!-- Top Tactical Cyber-Command HUD Header -->
+  <header class="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <!-- Operation Identity -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-lg bg-cyan-950/90 border border-cyber-cyan flex items-center justify-center glow-cyan text-cyber-cyan shrink-0">
+          <i data-lucide="route" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-cyan-500/15 text-cyber-cyan border border-cyan-500/40 rounded">
+              OP-DYN-06-LAB3 // СЭДЭВ 6. ХИЧЭЭЛ 3
+            </span>
+            <span class="text-xs font-mono text-cyber-emerald flex items-center gap-1.5 font-semibold">
+              <span class="inline-block w-2 h-2 rounded-full bg-cyber-emerald animate-pulse"></span>
+              OPERATION DYNAMIC TRIAD // RIP-OSPF-EIGRP
+            </span>
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-amber-500/15 text-cyber-amber border border-amber-500/40 rounded">
+              DEFCON 3 // 8,9-Р ДОЛОО ХОНОГ
+            </span>
+          </div>
+          <h1 class="text-sm sm:text-base md:text-lg font-bold font-display text-white tracking-wide mt-0.5">
+            Cisco Router дээр RIP, OSPF, EIGRP Чиглүүлэлт Тохируулах Лаборатори
+          </h1>
+        </div>
+      </div>
+
+      <!-- Telemetry HUD & Lab Timer & Audio -->
+      <div class="flex items-center space-x-2.5 text-xs font-mono">
+        <div class="hidden md:flex bg-cyber-surface px-3 py-1.5 rounded-lg border border-cyber-border items-center space-x-2">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-cyber-cyan"></i>
+          <span class="text-slate-400">LAB TIMER:</span>
+          <span id="lab-timer" class="text-cyber-cyan font-bold">00:00:00</span>
+        </div>
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded-lg border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">AD:</span>
+          <span class="text-purple-300 font-bold">D:90</span>
+          <span class="text-slate-600">|</span>
+          <span class="text-cyber-emerald font-bold">O:110</span>
+          <span class="text-slate-600">|</span>
+          <span class="text-cyber-amber font-bold">R:120</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition" title="Системийн дууны дохио сэлгэх">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 7-Tab Navigation Bar -->
+    <div class="border-t border-cyber-border/50 bg-cyber-bg/90 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-1.5 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-theory">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+          <span>1. ДААЛГАВАР & ОНОЛ</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-topology">
+          <i data-lucide="network" class="w-3.5 h-3.5"></i>
+          <span>2. ТОПОЛОГИ & ХАЯГЛАЛ</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-cli">
+          <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+          <span>3. CLI ТОХИРГОО</span>
+        </button>
+        <button onclick="switchTab('tab-simulator')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-simulator">
+          <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+          <span>4. ИНТЕРАКТИВ СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-terminal')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-terminal">
+          <i data-lucide="square-terminal" class="w-3.5 h-3.5"></i>
+          <span>5. CLI КОНСОЛ</span>
+        </button>
+        <button onclick="switchTab('tab-drills')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-drills">
+          <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+          <span>6. АЛДАА ОНОШИЛГОО</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-quiz">
+          <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+          <span>7. СОРИЛ & ТАЙЛАН</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: MISSION & COMPREHENSIVE ROUTING THEORY             -->
+    <!-- ========================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Mission Briefing Card -->
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-5 rounded-r-xl border-y border-r border-cyber-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <div class="text-[11px] font-mono font-bold text-cyber-cyan tracking-widest uppercase flex items-center gap-2">
+            <i data-lucide="target" class="w-4 h-4"></i> ДАДЛАГЫН ТАКТИК ДААЛГАВАР // CISCO PACKET TRACER 9.0.1
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold text-white">3 Router, 3 Switch, 3 PC Бүхий Сүлжээнд RIPv2, OSPFv2, EIGRP Дараалан Тохируулах</h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-4xl leading-relaxed">
+            <strong>R1-HQ</strong>, <strong>R2-CORE</strong>, <strong>R3-BRANCH</strong> гэсэн 3 чиглүүлэгчийг гурвалжин хэлбэрээр холбож, тус бүрт нь 1 свич (<strong>SW1, SW2, SW3</strong>) болон 1 компьютер (<strong>PC1, PC2, PC3</strong>) залгана. 
+            Эхлээд <strong>RIPv2</strong> тохируулан Hop Count замын сонголтыг шалгана. Дараа нь RIP-ийг устгахгүйгээр <strong>OSPFv2</strong> (AD 110) нэмж тохируулан чиглүүлэлтийн хүснэгт (Routing Table) хэрхэн автоматаар солигдохыг ажиглана. Эцэст нь <strong>EIGRP</strong> (AD 90) тохируулан хамгийн өндөр итгэлцэлтэй протокол хүснэгтийг эзэмшиж, сүлжээ хооронд <code>ping</code> амжилттай явагдаж буйг баталгаажуулна.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-cyan-300">
+            Бүрэлдэхүүн: <strong>3 RTR + 3 SW + 3 PC</strong>
+          </div>
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-emerald-300">
+            Үе шат: <strong>RIP ➔ OSPF ➔ EIGRP</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Administrative Distance Hierarchy Bar -->
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3 font-mono text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-cyber-border pb-2.5">
+          <span class="font-bold text-white uppercase flex items-center gap-2">
+            <i data-lucide="award" class="w-4 h-4 text-cyber-amber"></i> Administrative Distance (AD) — Замын Итгэлцлийн Шатлал (Бага нь ялна!)
+          </span>
+          <span class="text-[11px] text-cyber-cyan">EIGRP (90) &lt; OSPF (110) &lt; RIP (120)</span>
+        </div>
+        <p class="text-slate-300 text-xs font-sans leading-relaxed">
+          Нэг сүлжээ рүү хүрэх замыг олон өөр чиглүүлэлтийн протокол зэрэг зарласан үед чиглүүлэгч <strong>Metric-ийг биш, харин Administrative Distance (AD)</strong> утгыг эхэлж хардаг. AD бага байх тусам илүү найдвартай гэж үзэн <code>show ip route</code> хүснэгтэд суулгадаг.
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center pt-1">
+          <div class="p-3 rounded-lg bg-slate-900 border border-slate-700">
+            <span class="text-[10px] text-slate-400 block">Directly Connected</span>
+            <strong class="text-white text-base">AD = 0</strong>
+            <span class="text-[10px] text-slate-400 block mt-0.5">Code: C / L</span>
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900 border border-slate-700">
+            <span class="text-[10px] text-slate-400 block">Static Route</span>
+            <strong class="text-cyan-300 text-base">AD = 1</strong>
+            <span class="text-[10px] text-slate-400 block mt-0.5">Code: S</span>
+          </div>
+          <div class="p-3 rounded-lg bg-purple-950/60 border-2 border-purple-400 glow-cyan">
+            <span class="text-[10px] text-purple-300 font-bold block">Cisco EIGRP (Ялагч!)</span>
+            <strong class="text-white text-base">AD = 90</strong>
+            <span class="text-[10px] text-purple-300 block mt-0.5">Code: D (DUAL)</span>
+          </div>
+          <div class="p-3 rounded-lg bg-emerald-950/50 border border-cyber-emerald">
+            <span class="text-[10px] text-cyber-emerald font-bold block">OSPFv2 (2-р байр)</span>
+            <strong class="text-white text-base">AD = 110</strong>
+            <span class="text-[10px] text-cyber-emerald block mt-0.5">Code: O (SPF)</span>
+          </div>
+          <div class="p-3 rounded-lg bg-amber-950/50 border border-cyber-amber">
+            <span class="text-[10px] text-cyber-amber font-bold block">RIPv2 (3-р байр)</span>
+            <strong class="text-white text-base">AD = 120</strong>
+            <span class="text-[10px] text-cyber-amber block mt-0.5">Code: R (Hop)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Protocol Paradigms Comparison -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
+        
+        <!-- RIPv2 -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border border-t-4 border-t-cyber-amber space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-amber text-sm flex items-center gap-2">
+              <i data-lucide="footprints" class="w-4 h-4"></i> 1. RIPv2 (Distance Vector)
+            </span>
+            <span class="text-[10px] text-amber-300 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">AD: 120 | UDP 520</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            <strong>Беллман-Форд (Bellman-Ford)</strong> алгоритм ашигладаг. Кабелийн хурдыг огт харахгүй, зөвхөн дамжсан чиглүүлэгчийн тоог (<strong>Hop Count</strong>) тооцдог.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-amber font-bold">Хязгаар:</span> Дээд тал нь 15 hop (16 = Unreachable).</div>
+            <div>• <span class="text-cyber-amber font-bold">Шинэчлэлт:</span> 30 сек тутамд бүх хүснэгтээ <code>224.0.0.9</code> хаягаар цацна.</div>
+            <div>• <span class="text-cyber-rose font-bold">Сул тал:</span> 1-hop удаан Serial замыг 2-hop 1Gbps шилэн кабелиас илүүд үзэж сонгодог!</div>
+          </div>
+        </div>
+
+        <!-- OSPFv2 -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border border-t-4 border-t-cyber-emerald space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-emerald text-sm flex items-center gap-2">
+              <i data-lucide="map" class="w-4 h-4"></i> 2. OSPFv2 (Link-State)
+            </span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">AD: 110 | IP Proto 89</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            <strong>Дейкстра (Dijkstra SPF)</strong> алгоритм ашиглан сүлжээний бүрэн газрын зураг (<strong>LSDB</strong>) байгуулж, зурвасын өргөнд суурилсан <strong>Cost</strong> тооцдог.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-emerald font-bold">Томьёо:</span> <code>Cost = Reference_BW / Interface_BW</code></div>
+            <div>• <span class="text-cyber-emerald font-bold">Multicast:</span> <code>224.0.0.5</code> (All OSPF) & <code>224.0.0.6</code> (DR/BDR).</div>
+            <div>• <span class="text-cyber-cyan font-bold">Анхаар:</span> 1G ба 100M портыг ялгахын тулд <code>auto-cost reference-bandwidth 10000</code> өгнө.</div>
+          </div>
+        </div>
+
+        <!-- EIGRP -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border border-t-4 border-t-purple-500 space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-purple-300 text-sm flex items-center gap-2">
+              <i data-lucide="zap" class="w-4 h-4"></i> 3. EIGRP (Advanced Hybrid)
+            </span>
+            <span class="text-[10px] text-purple-300 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">AD: 90 | IP Proto 88</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            Cisco-ийн <strong>DUAL (Diffusing Update Algorithm)</strong> дээр суурилсан, үндсэн зам (<strong>Successor</strong>) болон бэлэн нөөц замыг (<strong>Feasible Successor</strong>) урьдчилан хадгалдаг.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-purple-300 font-bold">Composite Metric:</span> <code>256 * ((10^7 / Min_BW) + Total_Delay/10)</code></div>
+            <div>• <span class="text-purple-300 font-bold">Хурд:</span> Үндсэн зам тасрахад 1 миллисекундэд сэргэнэ (<code>224.0.0.10</code>).</div>
+            <div>• <span class="text-cyber-emerald font-bold">Дүрэм:</span> Бүх роутер дээр <strong>AS дугаар</strong> яг ижил байна.</div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: 3-ROUTER TRIANGLE TOPOLOGY & ADDRESSING MATRIX     -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-4 rounded-r-xl border-y border-r border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyber-cyan font-bold uppercase tracking-widest">ТОПОЛОГИЙН ЗУРАГ ТӨСӨЛ // ASYMMETRIC TRIANGLE</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">3 Router, 3 Switch, 3 PC Бүхий Хурдны Ялгаатай Гурвалжин Сүлжээ</h2>
+          <p class="text-xs text-slate-300 mt-1">RIP (1-Hop удаан зам сонгодог) болон OSPF/EIGRP (2-Hop өндөр хурдны зам сонгодог)-ийн ялгааг тод харуулах зориулалттай бүтэц.</p>
+        </div>
+        <div class="bg-cyber-surface px-3 py-1.5 rounded-lg border border-cyber-border text-xs font-mono text-cyber-emerald font-bold">
+          3 WAN (/30) + 3 LAN (/24)
+        </div>
+      </div>
+
+      <!-- SVG Tactical Network Blueprint -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border p-5 overflow-hidden">
+        <div class="flex items-center justify-between mb-3 border-b border-cyber-border pb-2.5 font-mono text-xs">
+          <span class="font-bold text-white uppercase flex items-center gap-2">
+            <i data-lucide="network" class="w-4 h-4 text-cyber-cyan"></i> Cisco Packet Tracer 9.0.1 Гурвалжин Схемийн Зураглал
+          </span>
+          <span class="text-[11px] text-cyber-amber">R1-R2 & R2-R3: 1 Gbps Fiber/Copper | R1-R3: 10 Mbps Удаан Холбоос</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[920px] h-[460px]" viewBox="0 0 920 460" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="grid-dyn" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#16233b" stroke-width="0.8"/>
+            </pattern>
+            <rect width="920" height="460" fill="url(#grid-dyn)" rx="10" />
+
+            <!-- WAN LINK 1: R1-HQ (G0/0/1) <-> R2-CORE (G0/0/1) [1 Gbps HIGH SPEED] -->
+            <line x1="400" y1="88" x2="235" y2="230" stroke="#00ff88" stroke-width="4" class="active-route-flow"/>
+            <rect x="170" y="128" width="175" height="44" rx="6" fill="#08241d" stroke="#00ff88" stroke-width="1.2"/>
+            <text x="257" y="145" fill="#00ff88" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">WAN 1: 10.1.12.0/30</text>
+            <text x="257" y="159" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">1 Gbps (OSPF Cost: 10)</text>
+
+            <!-- WAN LINK 2: R2-CORE (G0/0/2) <-> R3-BRANCH (G0/0/2) [1 Gbps HIGH SPEED] -->
+            <line x1="295" y1="262" x2="625" y2="262" stroke="#00ff88" stroke-width="4" class="active-route-flow"/>
+            <rect x="370" y="236" width="180" height="44" rx="6" fill="#08241d" stroke="#00ff88" stroke-width="1.2"/>
+            <text x="460" y="253" fill="#00ff88" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">WAN 2: 10.1.23.0/30</text>
+            <text x="460" y="267" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">1 Gbps (OSPF Cost: 10)</text>
+
+            <!-- WAN LINK 3: R1-HQ (G0/0/2) <-> R3-BRANCH (G0/0/1) [10 Mbps SLOW LINK] -->
+            <line x1="520" y1="88" x2="685" y2="230" stroke="#ffb800" stroke-width="3" stroke-dasharray="6,4"/>
+            <rect x="575" y="128" width="185" height="44" rx="6" fill="#211808" stroke="#ffb800" stroke-width="1.2"/>
+            <text x="667" y="145" fill="#ffb800" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">WAN 3: 10.1.13.0/30</text>
+            <text x="667" y="159" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">10 Mbps (OSPF Cost: 1000)</text>
+
+            <!-- LAN CONNECTIONS -->
+            <!-- R1 -> SW1 -> PC1 -->
+            <line x1="565" y1="55" x2="645" y2="55" stroke="#00f0ff" stroke-width="2.5"/>
+            <line x1="720" y1="55" x2="775" y2="55" stroke="#00f0ff" stroke-width="2.5"/>
+
+            <!-- R2 -> SW2 -> PC2 -->
+            <line x1="185" y1="295" x2="185" y2="335" stroke="#00f0ff" stroke-width="2.5"/>
+            <line x1="185" y1="370" x2="185" y2="400" stroke="#00f0ff" stroke-width="2.5"/>
+
+            <!-- R3 -> SW3 -> PC3 -->
+            <line x1="735" y1="295" x2="735" y2="335" stroke="#00f0ff" stroke-width="2.5"/>
+            <line x1="735" y1="370" x2="735" y2="400" stroke="#00f0ff" stroke-width="2.5"/>
+
+            <!-- R1-HQ NODE -->
+            <g transform="translate(355, 22)">
+              <rect width="210" height="68" rx="8" fill="#131c33" stroke="#00f0ff" stroke-width="2.2"/>
+              <text x="105" y="20" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R1-HQ (RID: 1.1.1.1)</text>
+              <text x="105" y="36" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">G0/0/0: 192.168.10.1/24</text>
+              <text x="105" y="50" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">G0/0/1: .12.1 | G0/0/2: .13.1</text>
+              <circle cx="16" cy="16" r="4" fill="#00ff88" class="led-active"/>
+            </g>
+            <!-- SW1 & PC1 -->
+            <rect x="645" y="36" width="75" height="38" rx="6" fill="#0f2342" stroke="#00f0ff" stroke-width="1.6"/>
+            <text x="682" y="59" fill="#00f0ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW1</text>
+            <rect x="775" y="26" width="125" height="58" rx="6" fill="#0b1f36" stroke="#00f0ff" stroke-width="1.8"/>
+            <text x="837" y="46" fill="#00f0ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC1 (LAN 1)</text>
+            <text x="837" y="61" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">192.168.10.10/24</text>
+            <text x="837" y="74" fill="#00ff88" font-size="8" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+
+            <!-- R2-CORE NODE -->
+            <g transform="translate(80, 230)">
+              <rect width="215" height="68" rx="8" fill="#131c33" stroke="#00ff88" stroke-width="2.2"/>
+              <text x="107" y="20" fill="#00ff88" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R2-CORE (RID: 2.2.2.2)</text>
+              <text x="107" y="36" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">G0/0/0: 192.168.20.1/24</text>
+              <text x="107" y="50" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">G0/0/1: .12.2 | G0/0/2: .23.1</text>
+              <circle cx="16" cy="16" r="4" fill="#00ff88" class="led-active"/>
+            </g>
+            <!-- SW2 & PC2 -->
+            <rect x="135" y="335" width="100" height="35" rx="6" fill="#0f2342" stroke="#00ff88" stroke-width="1.6"/>
+            <text x="185" y="356" fill="#00ff88" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW2 (LAN 2)</text>
+            <rect x="115" y="398" width="140" height="50" rx="6" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+            <text x="185" y="416" fill="#00ff88" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC2: 192.168.20.10</text>
+            <text x="185" y="432" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.20.1 /24</text>
+
+            <!-- R3-BRANCH NODE -->
+            <g transform="translate(625, 230)">
+              <rect width="215" height="68" rx="8" fill="#131c33" stroke="#a855f7" stroke-width="2.2"/>
+              <text x="107" y="20" fill="#d8b4fe" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R3-BRANCH (RID: 3.3.3.3)</text>
+              <text x="107" y="36" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">G0/0/0: 192.168.30.1/24</text>
+              <text x="107" y="50" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">G0/0/1: .13.2 | G0/0/2: .23.2</text>
+              <circle cx="16" cy="16" r="4" fill="#00ff88" class="led-active"/>
+            </g>
+            <!-- SW3 & PC3 -->
+            <rect x="685" y="335" width="100" height="35" rx="6" fill="#0f2342" stroke="#a855f7" stroke-width="1.6"/>
+            <text x="735" y="356" fill="#d8b4fe" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW3 (LAN 3)</text>
+            <rect x="665" y="398" width="140" height="50" rx="6" fill="#170d29" stroke="#a855f7" stroke-width="1.8"/>
+            <text x="735" y="416" fill="#d8b4fe" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC3: 192.168.30.10</text>
+            <text x="735" y="432" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.30.1 /24</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Complete IP Addressing Matrix -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <span class="font-bold text-white uppercase flex items-center gap-2">
+            <i data-lucide="table" class="w-4 h-4 text-cyber-cyan"></i> Төхөөрөмж, Интерфэйс ба IPv4 Хаяглалтын Бүрэн Хүснэгт
+          </span>
+          <span class="text-[11px] text-cyber-emerald font-bold">Wildcard: /24 = 0.0.0.255 | /30 = 0.0.0.3</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left">
+            <thead class="bg-cyber-bg text-slate-400 border-b border-cyber-border">
+              <tr>
+                <th class="p-3">Төхөөрөмж</th>
+                <th class="p-3">Интерфэйс</th>
+                <th class="p-3">IPv4 Хаяг</th>
+                <th class="p-3">Subnet Mask</th>
+                <th class="p-3">Wildcard Mask</th>
+                <th class="p-3">Холбогдох Тал / Хурд</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-cyber-border/50 text-slate-300">
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-cyan" rowspan="3">R1-HQ<br><span class="text-[10px] text-slate-400">RID: 1.1.1.1</span></td>
+                <td class="p-3">GigabitEthernet0/0/0</td>
+                <td class="p-3 text-white font-bold">192.168.10.1</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-cyber-cyan">0.0.0.255</td>
+                <td class="p-3">SW1 Fa0/1 (LAN 1 Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/1</td>
+                <td class="p-3 text-white font-bold">10.1.12.1</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-cyber-cyan">0.0.0.3</td>
+                <td class="p-3 text-cyber-emerald">R2-CORE G0/0/1 (1 Gbps WAN 1)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/2</td>
+                <td class="p-3 text-white font-bold">10.1.13.1</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-cyber-cyan">0.0.0.3</td>
+                <td class="p-3 text-cyber-amber">R3-BRANCH G0/0/1 (10 Mbps WAN 3)</td>
+              </tr>
+
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-emerald" rowspan="3">R2-CORE<br><span class="text-[10px] text-slate-400">RID: 2.2.2.2</span></td>
+                <td class="p-3">GigabitEthernet0/0/0</td>
+                <td class="p-3 text-white font-bold">192.168.20.1</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-cyber-emerald">0.0.0.255</td>
+                <td class="p-3">SW2 Fa0/1 (LAN 2 Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/1</td>
+                <td class="p-3 text-white font-bold">10.1.12.2</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-cyber-emerald">0.0.0.3</td>
+                <td class="p-3 text-cyber-emerald">R1-HQ G0/0/1 (1 Gbps WAN 1)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/2</td>
+                <td class="p-3 text-white font-bold">10.1.23.1</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-cyber-emerald">0.0.0.3</td>
+                <td class="p-3 text-cyber-emerald">R3-BRANCH G0/0/2 (1 Gbps WAN 2)</td>
+              </tr>
+
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-purple-300" rowspan="3">R3-BRANCH<br><span class="text-[10px] text-slate-400">RID: 3.3.3.3</span></td>
+                <td class="p-3">GigabitEthernet0/0/0</td>
+                <td class="p-3 text-white font-bold">192.168.30.1</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-purple-300">0.0.0.255</td>
+                <td class="p-3">SW3 Fa0/1 (LAN 3 Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/1</td>
+                <td class="p-3 text-white font-bold">10.1.13.2</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-purple-300">0.0.0.3</td>
+                <td class="p-3 text-cyber-amber">R1-HQ G0/0/2 (10 Mbps WAN 3)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3">GigabitEthernet0/0/2</td>
+                <td class="p-3 text-white font-bold">10.1.23.2</td>
+                <td class="p-3">255.255.255.252</td>
+                <td class="p-3 text-purple-300">0.0.0.3</td>
+                <td class="p-3 text-cyber-emerald">R2-CORE G0/0/2 (1 Gbps WAN 2)</td>
+              </tr>
+
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-white">PC1 / PC2 / PC3</td>
+                <td class="p-3">FastEthernet0</td>
+                <td class="p-3 text-cyber-cyan">192.168.10.10 / .20.10 / .30.10</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3">GW: .10.1 / .20.1 / .30.1</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: STEP-BY-STEP CISCO IOS CLI CONFIGURATIONS          -->
+    <!-- ========================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-cyan uppercase flex items-center gap-2">
+          <i data-lucide="terminal" class="w-5 h-5"></i> Cisco Packet Tracer 9.0.1 4-Үе Шаттай Тохиргооны Скриптүүд
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Эхлээд Үе шат 1-ийг бүх 3 роутер дээр хийсний дараа Үе шат 2 (RIPv2) ➔ Үе шат 3 (OSPFv2) ➔ Үе шат 4 (EIGRP)-ийг дараалан оруулж Routing Table өөрчлөгдөхийг шалгана уу.
+        </p>
+      </div>
+
+      <!-- PHASE 1: BASE INTERFACE & BANDWIDTH SETUP -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyber-cyan font-bold border border-cyan-500/40">ҮЕ ШАТ 1</span>
+            <span class="font-bold text-white uppercase">Бүх 3 Чиглүүлэгчийн Интерфэйс ба IP Хаяг Тохируулах (Base Config)</span>
+          </div>
+          <span class="text-[11px] text-slate-400">Packet Tracer дээр 4321 эсвэл 2911 (HWIC-2T/NIM-2GE) ашиглана</span>
+        </div>
+        <div class="p-4 bg-cyber-bg grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- R1-HQ Base -->
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-2 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-cyan font-bold">R1-HQ (Base IP)</span>
+              <button onclick="copyCode('base-r1')" class="px-2 py-0.5 bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="base-r1" class="p-3 text-[10.5px] text-slate-300 overflow-x-auto custom-scrollbar leading-relaxed">enable
+configure terminal
+hostname R1-HQ
+no ip domain-lookup
+
+interface GigabitEthernet0/0/0
+ description LAN1-GATEWAY
+ ip address 192.168.10.1 255.255.255.0
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/1
+ description WAN1-TO-R2-1GBPS
+ bandwidth 1000000
+ ip address 10.1.12.1 255.255.255.252
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/2
+ description WAN3-TO-R3-10MBPS-SLOW
+ bandwidth 10000
+ delay 2000
+ ip address 10.1.13.1 255.255.255.252
+ no shutdown
+ exit
+end</pre>
+          </div>
+
+          <!-- R2-CORE Base -->
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-2 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-emerald font-bold">R2-CORE (Base IP)</span>
+              <button onclick="copyCode('base-r2')" class="px-2 py-0.5 bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="base-r2" class="p-3 text-[10.5px] text-slate-300 overflow-x-auto custom-scrollbar leading-relaxed">enable
+configure terminal
+hostname R2-CORE
+no ip domain-lookup
+
+interface GigabitEthernet0/0/0
+ description LAN2-GATEWAY
+ ip address 192.168.20.1 255.255.255.0
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/1
+ description WAN1-TO-R1-1GBPS
+ bandwidth 1000000
+ ip address 10.1.12.2 255.255.255.252
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/2
+ description WAN2-TO-R3-1GBPS
+ bandwidth 1000000
+ ip address 10.1.23.1 255.255.255.252
+ no shutdown
+ exit
+end</pre>
+          </div>
+
+          <!-- R3-BRANCH Base -->
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-2 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-purple-300 font-bold">R3-BRANCH (Base IP)</span>
+              <button onclick="copyCode('base-r3')" class="px-2 py-0.5 bg-purple-500/20 hover:bg-purple-500 hover:text-white text-purple-300 rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="base-r3" class="p-3 text-[10.5px] text-slate-300 overflow-x-auto custom-scrollbar leading-relaxed">enable
+configure terminal
+hostname R3-BRANCH
+no ip domain-lookup
+
+interface GigabitEthernet0/0/0
+ description LAN3-GATEWAY
+ ip address 192.168.30.1 255.255.255.0
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/1
+ description WAN3-TO-R1-10MBPS-SLOW
+ bandwidth 10000
+ delay 2000
+ ip address 10.1.13.2 255.255.255.252
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/2
+ description WAN2-TO-R2-1GBPS
+ bandwidth 1000000
+ ip address 10.1.23.2 255.255.255.252
+ no shutdown
+ exit
+end</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 2: RIPv2 CONFIGURATION -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-cyber-amber font-bold border border-amber-500/40">ҮЕ ШАТ 2</span>
+            <span class="font-bold text-white uppercase">RIPv2 Тохиргоо (AD = 120 | Hop Count Замын Сонголт)</span>
+          </div>
+          <span class="text-[11px] text-cyber-amber">Шалгах: show ip route (Code 'R')</span>
+        </div>
+        <div class="p-4 bg-cyber-bg grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-amber font-bold">R1-HQ (RIPv2)</span>
+              <button onclick="copyCode('rip-r1')" class="px-2 py-0.5 bg-amber-500/20 hover:bg-cyber-amber hover:text-black text-cyber-amber rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="rip-r1" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router rip
+ version 2
+ no auto-summary
+ network 192.168.10.0
+ network 10.0.0.0
+ passive-interface GigabitEthernet0/0/0
+end</pre>
+          </div>
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-amber font-bold">R2-CORE (RIPv2)</span>
+              <button onclick="copyCode('rip-r2')" class="px-2 py-0.5 bg-amber-500/20 hover:bg-cyber-amber hover:text-black text-cyber-amber rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="rip-r2" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router rip
+ version 2
+ no auto-summary
+ network 192.168.20.0
+ network 10.0.0.0
+ passive-interface GigabitEthernet0/0/0
+end</pre>
+          </div>
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-amber font-bold">R3-BRANCH (RIPv2)</span>
+              <button onclick="copyCode('rip-r3')" class="px-2 py-0.5 bg-amber-500/20 hover:bg-cyber-amber hover:text-black text-cyber-amber rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="rip-r3" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router rip
+ version 2
+ no auto-summary
+ network 192.168.30.0
+ network 10.0.0.0
+ passive-interface GigabitEthernet0/0/0
+end</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 3: OSPFv2 CONFIGURATION -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-cyber-emerald font-bold border border-emerald-500/40">ҮЕ ШАТ 3</span>
+            <span class="font-bold text-white uppercase">OSPFv2 Тохиргоо (AD = 110 | RIP-ийг Давж Routing Table-ийг Эзэлнэ)</span>
+          </div>
+          <span class="text-[11px] text-cyber-emerald">Шалгах: show ip route (Code 'O' [110/21])</span>
+        </div>
+        <div class="p-4 bg-cyber-bg grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-emerald font-bold">R1-HQ (OSPFv2)</span>
+              <button onclick="copyCode('ospf-r1')" class="px-2 py-0.5 bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="ospf-r1" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router ospf 1
+ router-id 1.1.1.1
+ auto-cost reference-bandwidth 10000
+ network 192.168.10.0 0.0.0.255 area 0
+ network 10.1.12.0 0.0.0.3 area 0
+ network 10.1.13.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/0/0
+end</pre>
+          </div>
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-emerald font-bold">R2-CORE (OSPFv2)</span>
+              <button onclick="copyCode('ospf-r2')" class="px-2 py-0.5 bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="ospf-r2" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router ospf 1
+ router-id 2.2.2.2
+ auto-cost reference-bandwidth 10000
+ network 192.168.20.0 0.0.0.255 area 0
+ network 10.1.12.0 0.0.0.3 area 0
+ network 10.1.23.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/0/0
+end</pre>
+          </div>
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-cyber-emerald font-bold">R3-BRANCH (OSPFv2)</span>
+              <button onclick="copyCode('ospf-r3')" class="px-2 py-0.5 bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="ospf-r3" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router ospf 1
+ router-id 3.3.3.3
+ auto-cost reference-bandwidth 10000
+ network 192.168.30.0 0.0.0.255 area 0
+ network 10.1.13.0 0.0.0.3 area 0
+ network 10.1.23.0 0.0.0.3 area 0
+ passive-interface GigabitEthernet0/0/0
+end</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE 4: EIGRP CONFIGURATION -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold border border-purple-500/40">ҮЕ ШАТ 4</span>
+            <span class="font-bold text-white uppercase">EIGRP Тохиргоо (AD = 90 | OSPF-ийг Давж Хамгийн Өндөр Итгэлцлээр Ажиллана)</span>
+          </div>
+          <span class="text-[11px] text-purple-300">Шалгах: show ip route (Code 'D' [90/3072])</span>
+        </div>
+        <div class="p-4 bg-cyber-bg grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-purple-300 font-bold">R1-HQ (EIGRP AS 100)</span>
+              <button onclick="copyCode('eigrp-r1')" class="px-2 py-0.5 bg-purple-500/20 hover:bg-purple-500 hover:text-white text-purple-300 rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="eigrp-r1" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router eigrp 100
+ eigrp router-id 1.1.1.1
+ no auto-summary
+ network 192.168.10.0 0.0.0.255
+ network 10.1.12.0 0.0.0.3
+ network 10.1.13.0 0.0.0.3
+ passive-interface GigabitEthernet0/0/0
+end
+write memory</pre>
+          </div>
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-purple-300 font-bold">R2-CORE (EIGRP AS 100)</span>
+              <button onclick="copyCode('eigrp-r2')" class="px-2 py-0.5 bg-purple-500/20 hover:bg-purple-500 hover:text-white text-purple-300 rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="eigrp-r2" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router eigrp 100
+ eigrp router-id 2.2.2.2
+ no auto-summary
+ network 192.168.20.0 0.0.0.255
+ network 10.1.12.0 0.0.0.3
+ network 10.1.23.0 0.0.0.3
+ passive-interface GigabitEthernet0/0/0
+end
+write memory</pre>
+          </div>
+          <div class="border border-cyber-border rounded-lg overflow-hidden">
+            <div class="bg-cyber-surface px-3 py-1.5 flex justify-between items-center border-b border-cyber-border">
+              <span class="text-purple-300 font-bold">R3-BRANCH (EIGRP AS 100)</span>
+              <button onclick="copyCode('eigrp-r3')" class="px-2 py-0.5 bg-purple-500/20 hover:bg-purple-500 hover:text-white text-purple-300 rounded text-[10px] font-bold">ХУУЛАХ</button>
+            </div>
+            <pre id="eigrp-r3" class="p-3 text-[10.5px] text-slate-300 leading-relaxed">configure terminal
+router eigrp 100
+ eigrp router-id 3.3.3.3
+ no auto-summary
+ network 192.168.30.0 0.0.0.255
+ network 10.1.13.0 0.0.0.3
+ network 10.1.23.0 0.0.0.3
+ passive-interface GigabitEthernet0/0/0
+end
+write memory</pre>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INTERACTIVE ROUTING TABLE, PATH & PING SIMULATOR   -->
+    <!-- ========================================================= -->
+    <section id="tab-simulator" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-cyber-border pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4"></i> Интерактив Зам Сонголт (Path Selection), Routing Table & Ping Симулятор
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Протоколыг сэлгэж PC1 (192.168.10.10) ➔ PC3 (192.168.30.10) хооронд ямар зам сонгогдохыг харна уу.</p>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Protocol Toggle Group -->
+            <div class="inline-flex rounded-lg bg-cyber-bg p-1 border border-cyber-border">
+              <button onclick="setActiveProtocol('RIP')" id="proto-btn-RIP" class="px-3 py-1 rounded font-bold bg-cyber-amber text-black transition">RIPv2 (AD 120)</button>
+              <button onclick="setActiveProtocol('OSPF')" id="proto-btn-OSPF" class="px-3 py-1 rounded font-bold text-slate-400 hover:text-white transition">OSPFv2 (AD 110)</button>
+              <button onclick="setActiveProtocol('EIGRP')" id="proto-btn-EIGRP" class="px-3 py-1 rounded font-bold text-slate-400 hover:text-white transition">EIGRP (AD 90)</button>
+              <button onclick="setActiveProtocol('ALL')" id="proto-btn-ALL" class="px-3 py-1 rounded font-bold text-slate-400 hover:text-white transition">ALL 3 ЗЭРЭГ</button>
+            </div>
+
+            <button onclick="toggleLinkCut()" id="btn-link-cut" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-cyber-rose hover:text-white text-cyber-rose border border-rose-500/50 font-bold transition flex items-center gap-1.5">
+              <i data-lucide="scissors" class="w-3.5 h-3.5"></i> R1–R3 Шууд Зам Таслах
+            </button>
+
+            <button onclick="runDynamicPing()" class="px-4 py-1.5 rounded-lg bg-cyber-cyan hover:bg-cyan-300 text-black font-bold transition flex items-center gap-1.5 glow-cyan">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i> PING PC1 ➔ PC3
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-[11px]">
+          <div class="bg-cyber-bg p-3 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block">ХҮСНЭГТ ЭЗЭМШИГЧ ПРОТОКОЛ:</span>
+            <strong id="sim-winner-proto" class="text-cyber-amber text-sm">RIPv2 (Code: R | AD: 120)</strong>
+          </div>
+          <div class="bg-cyber-bg p-3 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block">PC1 ➔ PC3 СОНГОСОН ЗАМ:</span>
+            <strong id="sim-chosen-path" class="text-white text-sm">R1 ➔ R3 (Шууд 1-Hop, 10Mbps)</strong>
+          </div>
+          <div class="bg-cyber-bg p-3 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block">МЕТРИК ҮНЭЛГЭЭ ([AD/Metric]):</span>
+            <strong id="sim-metric-val" class="text-cyber-cyan text-sm">[120/1] (1 Hop Count)</strong>
+          </div>
+          <div class="bg-cyber-bg p-3 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block">СЭРГЭЛТИЙН ХУРД (CONVERGENCE):</span>
+            <strong id="sim-conv-speed" class="text-slate-300 text-sm">Удаан (30s–180s Timers)</strong>
+          </div>
+        </div>
+
+        <!-- Dynamic Path SVG Visualization -->
+        <div class="bg-cyber-bg rounded-xl border border-cyber-border p-4 overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[840px] h-[270px]" viewBox="0 0 840 270" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- R1 to R2 (1 Gbps) -->
+            <line id="dyn-line-12" x1="360" y1="65" x2="210" y2="195" stroke="#334155" stroke-width="3"/>
+            <text x="210" y="122" fill="#94a3b8" font-size="9.5" font-family="monospace">10.1.12.0/30 (1 Gbps | Cost 10)</text>
+
+            <!-- R2 to R3 (1 Gbps) -->
+            <line id="dyn-line-23" x1="275" y1="215" x2="565" y2="215" stroke="#334155" stroke-width="3"/>
+            <text x="420" y="203" fill="#94a3b8" font-size="9.5" font-family="monospace" text-anchor="middle">10.1.23.0/30 (1 Gbps | Cost 10)</text>
+
+            <!-- R1 to R3 (10 Mbps Direct) -->
+            <line id="dyn-line-13" x1="480" y1="65" x2="630" y2="195" stroke="#ffb800" stroke-width="4" class="active-route-flow"/>
+            <text id="dyn-txt-13" x="565" y="122" fill="#ffb800" font-size="9.5" font-family="monospace" font-weight="bold">10.1.13.0/30 (10 Mbps | 1 Hop)</text>
+
+            <!-- R1-HQ -->
+            <rect x="320" y="18" width="200" height="52" rx="8" fill="#131c33" stroke="#00f0ff" stroke-width="2"/>
+            <text x="420" y="40" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R1-HQ (PC1: .10.10)</text>
+            <text x="420" y="56" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="middle">Эх үүсвэр (Source Router)</text>
+
+            <!-- R2-CORE -->
+            <rect x="75" y="190" width="200" height="52" rx="8" fill="#131c33" stroke="#00ff88" stroke-width="2"/>
+            <text x="175" y="212" fill="#00ff88" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R2-CORE (PC2: .20.10)</text>
+            <text x="175" y="228" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="middle">Өндөр хурдны транзит зангилаа</text>
+
+            <!-- R3-BRANCH -->
+            <rect x="565" y="190" width="200" height="52" rx="8" fill="#131c33" stroke="#a855f7" stroke-width="2"/>
+            <text x="665" y="212" fill="#d8b4fe" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R3-BRANCH (PC3: .30.10)</text>
+            <text x="665" y="228" fill="#94a3b8" font-size="8.5" font-family="monospace" text-anchor="middle">Хүрэх цэг (Destination)</text>
+          </svg>
+        </div>
+
+        <!-- Live R1-HQ Routing Table Preview -->
+        <div class="bg-black/90 rounded-xl border border-cyber-border p-4 space-y-2">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-1.5 text-[11px]">
+            <span class="text-cyber-cyan font-bold">R1-HQ# show ip route (Бодит цагийн чиглүүлэлтийн хүснэгт):</span>
+            <span id="sim-ping-status" class="text-slate-400">PING READY</span>
+          </div>
+          <pre id="live-routing-table" class="text-[11px] text-slate-300 overflow-x-auto custom-scrollbar leading-relaxed"></pre>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: MULTI-DEVICE VIRTUAL CLI CONSOLE                   -->
+    <!-- ========================================================= -->
+    <section id="tab-terminal" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">MULTI-ROUTER & HOST CLI</span>
+          <h2 class="text-base font-bold text-white mt-0.5">Интерактив Cisco IOS & PC Терминал (R1-HQ, R2-CORE, R3-BRANCH, PC1)</h2>
+          <p class="text-slate-400 mt-1">Төхөөрөмжийг сонгож <code>show ip route</code>, <code>show ip ospf neighbor</code>, <code>show ip eigrp neighbors</code> командуудыг туршина уу.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <select id="dyn-term-dev" onchange="changeDynTermDev()" class="bg-cyber-surface border border-cyan-500/50 text-cyber-cyan rounded-lg px-3 py-1.5 font-bold">
+            <option value="R1">R1-HQ# (Router 1)</option>
+            <option value="R2">R2-CORE# (Router 2)</option>
+            <option value="R3">R3-BRANCH# (Router 3)</option>
+            <option value="PC1">PC1&gt; (192.168.10.10)</option>
+          </select>
+
+          <button onclick="runDynCmd('show ip route')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition">
+            show ip route
+          </button>
+          <button onclick="runDynCmd('show ip ospf neighbor')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-emerald text-slate-300 hover:text-cyber-emerald transition">
+            sh ip ospf nei
+          </button>
+          <button onclick="runDynCmd('show ip eigrp neighbors')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-purple-400 text-slate-300 hover:text-purple-300 transition">
+            sh ip eigrp nei
+          </button>
+          <button onclick="runDynCmd('ping 192.168.30.10')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-amber text-slate-300 hover:text-cyber-amber transition">
+            ping 192.168.30.10
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Window -->
+      <div class="bg-black/95 rounded-xl border border-cyber-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-cyber-surface px-4 py-2 border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="dyn-term-title" class="text-slate-300 font-bold ml-2">R1-HQ# - Cisco IOS Software, ISR4300 Software</span>
+          </div>
+          <span class="text-[10px] text-cyber-emerald font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyber-emerald animate-pulse"></span> DYNAMIC ROUTING ENGINE
+          </span>
+        </div>
+
+        <div id="dyn-term-output" class="p-4 overflow-y-auto custom-scrollbar text-cyan-300 min-h-[320px] max-h-[440px] space-y-2 whitespace-pre-wrap">
+          <div class="text-slate-400">Cisco IOS Dynamic Routing Lab Console // <span class="text-white font-bold">R1-HQ</span>
+Ашиглах боломжит командууд:
+• <span class="text-cyber-cyan">show ip route</span> (Симулятор дээр сонгогдсон протоколын дагуу хүснэгтийг харуулна)
+• <span class="text-cyber-amber">show ip protocols</span> (Ажиллаж буй RIP, OSPF, EIGRP протоколуудын AD ба таймер)
+• <span class="text-cyber-emerald">show ip ospf neighbor</span> (OSPF FULL хөршүүд)
+• <span class="text-purple-300">show ip eigrp neighbors</span> / <span class="text-purple-300">show ip eigrp topology</span> (DUAL Successor & Feasible Successor)
+• <span class="text-slate-200">show ip interface brief</span> | <span class="text-cyber-cyan">ping 192.168.30.10</span> | <span class="text-cyber-cyan">traceroute 192.168.30.10</span>
+• <span class="text-slate-400">help</span> эсвэл <span class="text-slate-400">clear</span></div>
+        </div>
+
+        <div class="p-3 bg-cyber-surface/90 border-t border-cyber-border flex items-center space-x-2">
+          <span id="dyn-term-prompt" class="text-cyber-cyan font-bold select-none">R1-HQ# </span>
+          <input type="text" id="dyn-term-input" placeholder="Командоо бичнэ үү (Жишээ нь: show ip route) ..." 
+                 class="bg-transparent border-none outline-none text-cyan-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="submitDynTerm()" class="px-3.5 py-1 bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan border border-cyan-500/40 rounded-lg font-bold transition">
+            RUN
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: 4 REAL-WORLD TROUBLESHOOTING DRILLS                -->
+    <!-- ========================================================= -->
+    <section id="tab-drills" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-amber uppercase flex items-center gap-2">
+          <i data-lucide="wrench" class="w-5 h-5"></i> RIP, OSPF, EIGRP Алдаа Оношилгооны 4 Бодит Кэйс
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Динамик чиглүүлэлт тохируулах үед хамгийн их гардаг 4 алдаа ба засах аргачлал.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Drill 1 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-amber space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 1: RIPv2 Auto-Summary Blackhole</span>
+            <span class="text-[10px] text-cyber-amber bg-amber-950 px-2 py-0.5 rounded border border-amber-800">CLASSFUL BUG</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> R1 болон R3 дээр <code>10.1.12.0/30</code> ба <code>10.1.23.0/30</code> дэд сүлжээнүүд задарсан үед багцууд буруу роутер луу очиж унана.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> <code>no auto-summary</code> бичээгүйгээс RIP бүх 10.x.x.x сүлжээг <code>10.0.0.0/8</code> болгон хураангуйлж зарласан.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">R1-HQ(config)# router rip
+R1-HQ(config-router)# version 2
+R1-HQ(config-router)# no auto-summary</pre>
+        </div>
+
+        <!-- Drill 2 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-emerald space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 2: OSPF Gigabit ба FastEthernet Cost Тэнцэх</span>
+            <span class="text-[10px] text-cyber-emerald bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">REF BANDWIDTH</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> OSPF нь 1 Gbps өндөр хурдны шугамыг 100 Mbps шугамтай адилхан <code>Cost = 1</code> гэж тооцож байна.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> Анхдагч Reference Bandwidth нь <code>100 Mbps</code> байдаг тул 100M, 1G, 10G бүгд 1 болдог. Бүх роутер дээр ижил өсгөх ёстой.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">R1-HQ(config)# router ospf 1
+R1-HQ(config-router)# auto-cost reference-bandwidth 10000</pre>
+        </div>
+
+        <!-- Drill 3 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-purple-500 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 3: EIGRP Neighbor Холбогдохгүй Байх (AS Mismatch)</span>
+            <span class="text-[10px] text-purple-300 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">AS MISMATCH</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> <code>show ip eigrp neighbors</code> хоосон гарч, R3-ийн сүлжээнүүд R1-ийн хүснэгтэд орж ирэхгүй.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> R1 дээр <code>router eigrp 100</code>, харин R3 дээр санамсаргүй <code>router eigrp 200</code> гэж өөр Autonomous System дугаар өгсөн.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">R3-BRANCH(config)# no router eigrp 200
+R3-BRANCH(config)# router eigrp 100
+R3-BRANCH(config-router)# network 192.168.30.0 0.0.0.255</pre>
+        </div>
+
+        <!-- Drill 4 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-rose space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 4: Wildcard Mask Буруу Бодох (/30 дээр .255 Бичих)</span>
+            <span class="text-[10px] text-cyber-rose bg-rose-950 px-2 py-0.5 rounded border border-rose-800">WILDCARD ERROR</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> <code>network 10.1.12.0 0.0.0.255 area 0</code> гэж бичсэнээр <code>10.1.12.x</code> мужийн бусад бүх интерфэйс OSPF-д санамсаргүй орсон.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> <code>/30</code> (255.255.255.252) маскийн урвуу Wildcard Mask нь <code>255.255.255.255 - 255.255.255.252 = 0.0.0.3</code> байх ёстой.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">R1-HQ(config-router)# no network 10.1.12.0 0.0.0.255 area 0
+R1-HQ(config-router)# network 10.1.12.0 0.0.0.3 area 0</pre>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: 10 CCNA QUIZ QUESTIONS & LAB REPORT GENERATOR      -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">МЭДЛЭГИЙН ҮНЭЛГЭЭ // CCNA ASSESSMENT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">RIP, OSPF, EIGRP Динамик Чиглүүлэлтийн 10 Сорил</h2>
+          <p class="text-slate-300 mt-1">Асуулт бүрт зөв хариултыг сонгож тайлбарыг шалгана уу.</p>
+        </div>
+
+        <div class="bg-cyber-surface px-4 py-2 rounded-xl border border-cyber-border text-center shrink-0">
+          <span class="text-[10px] text-slate-400 block">НИЙТ ОНОО</span>
+          <span id="quiz-score" class="text-xl font-bold text-cyber-cyan">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div class="flex justify-end font-mono text-xs">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded-lg bg-cyber-surface hover:bg-cyber-border text-slate-300 flex items-center gap-2 border border-cyber-border transition font-bold">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+      <!-- Official Markdown Report Generator -->
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs mt-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-cyber-border pb-3">
+          <div>
+            <span class="text-[10px] text-cyber-emerald font-bold uppercase tracking-widest">ДАДЛАГЫН ТАЙЛАН // EXPORTABLE MARKDOWN</span>
+            <h3 class="text-base font-bold text-white mt-0.5">Багшид Хураалгах Албан Ёсны Лабораторийн Тайлан</h3>
+          </div>
+          <button onclick="copyReport()" class="px-4 py-2 rounded-lg bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald border border-emerald-500/40 text-xs font-bold transition flex items-center gap-2 shrink-0">
+            <i data-lucide="copy" class="w-4 h-4"></i> ТАЙЛАНГ ХУУЛАХ (MARKDOWN)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Тэмүүлэн" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-id" value="B220910308" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Анги / Бүлэг:</label>
+            <input type="text" id="rep-group" value="МТ-3А" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Автомат Үүсгэгдсэн Тайлангийн Эх:</label>
+          <pre id="report-preview" class="bg-black/90 p-4 rounded-xl border border-cyber-border text-cyan-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[340px]"></pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-cyber-border bg-cyber-panel/80 mt-12 py-4 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ // СЭДЭВ 6. ХИЧЭЭЛ 3: RIP, OSPF, EIGRP ДИНАМИК ЧИГЛҮҮЛЭЛТ</span>
+      <span class="text-cyber-cyan/80">CISCO PACKET TRACER 9.0.1 // 3 ROUTER + 3 SWITCH + 3 PC</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT ENGINE -->
+  <script>
+    // 1. Live Lab Timer
+    let elapsedSeconds = 0;
+    setInterval(() => {
+      elapsedSeconds++;
+      const hrs = String(Math.floor(elapsedSeconds / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2, '0');
+      const secs = String(elapsedSeconds % 60).padStart(2, '0');
+      const timerEl = document.getElementById('lab-timer');
+      if (timerEl) timerEl.innerText = `${hrs}:${mins}:${secs}`;
+    }, 1000);
+
+    // 2. Procedural Web Audio API Sound Synthesizer
+    let audioOn = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playTone(freq = 780, duration = 0.05, type = 'sine') {
+      if (!audioOn || !audioCtx) return;
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      const btn = document.getElementById('audio-toggle');
+      btn.innerHTML = audioOn
+        ? '<i data-lucide="volume-2" class="w-4 h-4"></i>'
+        : '<i data-lucide="volume-x" class="w-4 h-4"></i>';
+      showToast(audioOn ? "ДУУНЫ ДОХИО: ИДЭВХТЭЙ" : "ДУУНЫ ДОХИО: ХААЛТТАЙ");
+      lucide.createIcons();
+    }
+
+    // 3. Tab Switching
+    function switchTab(targetId) {
+      playTone(820, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById(targetId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === targetId) {
+          btn.classList.add('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 4. Toast & Clipboard
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').innerText = message;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2400);
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function copyCode(elId) {
+      playTone(960, 0.06);
+      const text = document.getElementById(elId).innerText;
+      fallbackCopyText(text);
+      showToast("CISCO CLI КОМАНДУУД ХУУЛАГДЛАА!");
+    }
+
+    // 5. Interactive Protocol & Routing Table Simulator
+    let activeProto = 'RIP';
+    let isR1R3Cut = false;
+
+    function updateSimulatorUI() {
+      const effectiveProto = (activeProto === 'ALL') ? 'EIGRP' : activeProto;
+
+      // Update button styles
+      ['RIP', 'OSPF', 'EIGRP', 'ALL'].forEach(p => {
+        const b = document.getElementById(`proto-btn-${p}`);
+        if (p === activeProto) {
+          const colors = {
+            RIP: 'bg-cyber-amber text-black',
+            OSPF: 'bg-cyber-emerald text-black',
+            EIGRP: 'bg-purple-500 text-white',
+            ALL: 'bg-cyber-cyan text-black'
+          };
+          b.className = `px-3 py-1 rounded font-bold transition ${colors[p]}`;
+        } else {
+          b.className = 'px-3 py-1 rounded font-bold text-slate-400 hover:text-white transition';
+        }
+      });
+
+      const line12 = document.getElementById('dyn-line-12');
+      const line23 = document.getElementById('dyn-line-23');
+      const line13 = document.getElementById('dyn-line-13');
+      const txt13 = document.getElementById('dyn-txt-13');
+
+      const winnerEl = document.getElementById('sim-winner-proto');
+      const pathEl = document.getElementById('sim-chosen-path');
+      const metricEl = document.getElementById('sim-metric-val');
+      const speedEl = document.getElementById('sim-conv-speed');
+      const rtPre = document.getElementById('live-routing-table');
+
+      // Reset lines
+      [line12, line23, line13].forEach(l => {
+        l.setAttribute('stroke', '#334155');
+        l.removeAttribute('class');
+        l.removeAttribute('stroke-dasharray');
+      });
+
+      if (isR1R3Cut) {
+        line13.setAttribute('stroke', '#ff3366');
+        line13.setAttribute('stroke-dasharray', '4,8');
+        txt13.textContent = '10.1.13.0/30 [LINK DOWN - ТАСАРСАН!]';
+        txt13.setAttribute('fill', '#ff3366');
+      } else {
+        txt13.textContent = '10.1.13.0/30 (10 Mbps | 1 Hop)';
+        txt13.setAttribute('fill', '#94a3b8');
+      }
+
+      if (effectiveProto === 'RIP') {
+        winnerEl.innerText = 'RIPv2 (Code: R | AD: 120)';
+        winnerEl.className = 'text-cyber-amber text-sm';
+        speedEl.innerText = 'Удаан (30s Update / 180s Invalid)';
+
+        if (!isR1R3Cut) {
+          line13.setAttribute('stroke', '#ffb800');
+          line13.setAttribute('class', 'active-route-flow');
+          txt13.setAttribute('fill', '#ffb800');
+          pathEl.innerText = 'R1 ➔ R3 (Шууд 1-Hop, 10Mbps)';
+          metricEl.innerText = '[120/1] (1 Hop Count)';
+          rtPre.innerText = `Codes: C - connected, L - local, R - RIP, O - OSPF, D - EIGRP
+
+C    192.168.10.0/24 is directly connected, GigabitEthernet0/0/0
+C    10.1.12.0/30 is directly connected, GigabitEthernet0/0/1
+C    10.1.13.0/30 is directly connected, GigabitEthernet0/0/2
+R    10.1.23.0/30 [120/1] via 10.1.12.2, 00:00:14, GigabitEthernet0/0/1
+R    192.168.20.0/24 [120/1] via 10.1.12.2, 00:00:14, GigabitEthernet0/0/1
+R    192.168.30.0/24 [120/1] via 10.1.13.2, 00:00:11, GigabitEthernet0/0/2   <-- (1-Hop удаан 10Mbps шугам сонгов!)`;
+        } else {
+          line12.setAttribute('stroke', '#ffb800');
+          line12.setAttribute('class', 'active-route-flow');
+          line23.setAttribute('stroke', '#ffb800');
+          line23.setAttribute('class', 'active-route-flow');
+          pathEl.innerText = 'R1 ➔ R2 ➔ R3 (Нөөц 2-Hop)';
+          metricEl.innerText = '[120/2] (2 Hop Count)';
+          rtPre.innerText = `Codes: C - connected, L - local, R - RIP, O - OSPF, D - EIGRP
+
+C    192.168.10.0/24 is directly connected, GigabitEthernet0/0/0
+C    10.1.12.0/30 is directly connected, GigabitEthernet0/0/1
+R    10.1.23.0/30 [120/1] via 10.1.12.2, 00:00:08, GigabitEthernet0/0/1
+R    192.168.20.0/24 [120/1] via 10.1.12.2, 00:00:08, GigabitEthernet0/0/1
+R    192.168.30.0/24 [120/2] via 10.1.12.2, 00:00:08, GigabitEthernet0/0/1   <-- (R2-оор дамжин 2-Hop болов)`;
+        }
+      } else if (effectiveProto === 'OSPF') {
+        winnerEl.innerText = 'OSPFv2 (Code: O | AD: 110)';
+        winnerEl.className = 'text-cyber-emerald text-sm';
+        speedEl.innerText = 'Хурдан (SPF Dijkstra, <1-2 сек)';
+        line12.setAttribute('stroke', '#00ff88');
+        line12.setAttribute('class', 'active-route-flow');
+        line23.setAttribute('stroke', '#00ff88');
+        line23.setAttribute('class', 'active-route-flow');
+        pathEl.innerText = 'R1 ➔ R2 ➔ R3 (2-Hop 1Gbps Өндөр Хурд!)';
+        metricEl.innerText = '[110/21] (Cost: 10 + 10 + 1)';
+        rtPre.innerText = `Codes: C - connected, L - local, R - RIP, O - OSPF, D - EIGRP
+
+C    192.168.10.0/24 is directly connected, GigabitEthernet0/0/0
+C    10.1.12.0/30 is directly connected, GigabitEthernet0/0/1
+${isR1R3Cut ? '' : 'C    10.1.13.0/30 is directly connected, GigabitEthernet0/0/2\n'}O    10.1.23.0/30 [110/20] via 10.1.12.2, 00:04:12, GigabitEthernet0/0/1
+O    192.168.20.0/24 [110/11] via 10.1.12.2, 00:04:12, GigabitEthernet0/0/1
+O    192.168.30.0/24 [110/21] via 10.1.12.2, 00:04:12, GigabitEthernet0/0/1   <-- (AD 110 < RIP 120 тул OSPF ялж 1Gbps зам сонгов!)`;
+      } else {
+        winnerEl.innerText = activeProto === 'ALL'
+          ? 'EIGRP ЯЛАГЧ (AD 90 < OSPF 110 < RIP 120)'
+          : 'EIGRP (Code: D | AD: 90)';
+        winnerEl.className = 'text-purple-300 text-sm';
+        speedEl.innerText = 'Маш хурдан (DUAL ~1 миллисекунд)';
+        line12.setAttribute('stroke', '#a855f7');
+        line12.setAttribute('class', 'active-route-flow');
+        line23.setAttribute('stroke', '#a855f7');
+        line23.setAttribute('class', 'active-route-flow');
+        pathEl.innerText = 'R1 ➔ R2 ➔ R3 (Successor 1Gbps | Feasible: R3)';
+        metricEl.innerText = '[90/3072] (Composite BW + Delay)';
+        rtPre.innerText = `Codes: C - connected, L - local, R - RIP, O - OSPF, D - EIGRP
+
+C    192.168.10.0/24 is directly connected, GigabitEthernet0/0/0
+C    10.1.12.0/30 is directly connected, GigabitEthernet0/0/1
+${isR1R3Cut ? '' : 'C    10.1.13.0/30 is directly connected, GigabitEthernet0/0/2\n'}D    10.1.23.0/30 [90/2816] via 10.1.12.2, 00:01:45, GigabitEthernet0/0/1
+D    192.168.20.0/24 [90/3072] via 10.1.12.2, 00:01:45, GigabitEthernet0/0/1
+D    192.168.30.0/24 [90/3328] via 10.1.12.2, 00:01:45, GigabitEthernet0/0/1   <-- (AD 90 хамгийн бага тул EIGRP хүснэгтийг эзэллээ!)`;
+      }
+    }
+
+    function setActiveProtocol(proto) {
+      playTone(840, 0.05);
+      activeProto = proto;
+      updateSimulatorUI();
+    }
+
+    function toggleLinkCut() {
+      isR1R3Cut = !isR1R3Cut;
+      playTone(isR1R3Cut ? 340 : 940, 0.08);
+      const btn = document.getElementById('btn-link-cut');
+      if (isR1R3Cut) {
+        btn.innerHTML = '<i data-lucide="plug" class="w-3.5 h-3.5"></i> R1–R3 Шууд Зам Сэргээх';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-cyber-emerald text-black font-bold transition flex items-center gap-1.5';
+        showToast("R1–R3 ШУУД КАБЕЛЬ ТАСАРЛАА! FAILOVER АЖИЛЛАЖ БАЙНА");
+      } else {
+        btn.innerHTML = '<i data-lucide="scissors" class="w-3.5 h-3.5"></i> R1–R3 Шууд Зам Таслах';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-cyber-rose hover:text-white text-cyber-rose border border-rose-500/50 font-bold transition flex items-center gap-1.5';
+        showToast("R1–R3 КАБЕЛЬ СЭРГЭЭГДЛЭЭ");
+      }
+      lucide.createIcons();
+      updateSimulatorUI();
+    }
+
+    function runDynamicPing() {
+      playTone(960, 0.06);
+      const statusEl = document.getElementById('sim-ping-status');
+      const effectiveProto = (activeProto === 'ALL') ? 'EIGRP' : activeProto;
+      const via = (effectiveProto === 'RIP' && !isR1R3Cut)
+        ? 'R1-HQ ➔ R3-BRANCH (10.1.13.2)'
+        : 'R1-HQ ➔ R2-CORE (10.1.12.2) ➔ R3-BRANCH (10.1.23.2)';
+      const rtt = (effectiveProto === 'RIP' && !isR1R3Cut) ? '14ms' : '2ms';
+
+      statusEl.innerHTML = `<span class="text-cyber-amber font-bold">PINGING 192.168.30.10...</span>`;
+      setTimeout(() => {
+        playTone(1120, 0.08);
+        statusEl.innerHTML = `<span class="text-cyber-emerald font-bold">✓ SUCCESS (4/4) | RTT: ${rtt} | ЗАМ: ${via}</span>`;
+        showToast(`PING АМЖИЛТТАЙ: ${via}`);
+      }, 850);
+    }
+
+    // 6. Multi-Device Virtual CLI Console
+    let activeDynDev = 'R1';
+    const dynOut = document.getElementById('dyn-term-output');
+    const dynIn = document.getElementById('dyn-term-input');
+    const dynPrompt = document.getElementById('dyn-term-prompt');
+    const dynTitle = document.getElementById('dyn-term-title');
+
+    function changeDynTermDev() {
+      playTone(760, 0.04);
+      activeDynDev = document.getElementById('dyn-term-dev').value;
+      const map = {
+        R1: ['R1-HQ# ', 'R1-HQ# - Cisco IOS Software, ISR4300 Software'],
+        R2: ['R2-CORE# ', 'R2-CORE# - Cisco IOS Software, ISR4300 Software'],
+        R3: ['R3-BRANCH# ', 'R3-BRANCH# - Cisco IOS Software, ISR4300 Software'],
+        PC1: ['C:\\Users\\PC1> ', 'PC1 - Command Prompt (192.168.10.10)']
+      };
+      dynPrompt.innerText = map[activeDynDev][0];
+      dynTitle.innerText = map[activeDynDev][1];
+      dynIn.focus();
+    }
+
+    dynIn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitDynTerm();
+    });
+
+    function submitDynTerm() {
+      const cmd = dynIn.value.trim();
+      if (!cmd) return;
+      runDynCmd(cmd);
+      dynIn.value = '';
+    }
+
+    function runDynCmd(cmd) {
+      playTone(860, 0.04);
+      const low = cmd.trim().toLowerCase();
+
+      if (low === 'clear' || low === 'cls') {
+        dynOut.innerHTML = '';
+        return;
+      }
+
+      const cmdDiv = document.createElement('div');
+      cmdDiv.className = 'text-white font-bold mt-2';
+      cmdDiv.innerHTML = `${dynPrompt.innerText}<span class="text-cyber-cyan">${cmd}</span>`;
+      dynOut.appendChild(cmdDiv);
+
+      const resDiv = document.createElement('div');
+      resDiv.className = 'text-slate-300 mt-1 leading-relaxed';
+
+      if (low === 'help') {
+        resDiv.innerText = `Боломжит командууд:
+- show ip route
+- show ip protocols
+- show ip ospf neighbor
+- show ip eigrp neighbors
+- show ip eigrp topology
+- show ip interface brief
+- ping 192.168.30.10
+- traceroute 192.168.30.10
+- clear`;
+      } else if (low.includes('show ip route') || low === 'sh ip ro') {
+        resDiv.innerText = document.getElementById('live-routing-table').innerText;
+      } else if (low.includes('ospf neighbor')) {
+        resDiv.innerText = `Neighbor ID     Pri   State           Dead Time   Address         Interface
+2.2.2.2           0   FULL/  -        00:00:34    10.1.12.2       GigabitEthernet0/0/1
+3.3.3.3           0   FULL/  -        00:00:37    10.1.13.2       GigabitEthernet0/0/2`;
+      } else if (low.includes('eigrp neighbor')) {
+        resDiv.innerText = `EIGRP-IPv4 Neighbors for AS(100)
+H   Address                 Interface              Hold Uptime   SRTT   RTO  Q  Seq
+                                                   (sec)         (ms)       Cnt Num
+0   10.1.12.2               Gi0/0/1                  13 00:05:18    4   100  0  14
+1   10.1.13.2               Gi0/0/2                  11 00:05:16   12   100  0  15`;
+      } else if (low.includes('eigrp topology')) {
+        resDiv.innerText = `EIGRP-IPv4 Topology Table for AS(100)/ID(1.1.1.1)
+P 192.168.30.0/24, 1 successors, FD is 3328
+        via 10.1.12.2 (3328/3072), GigabitEthernet0/0/1   [Successor - Primary]
+        via 10.1.13.2 (256256/2816), GigabitEthernet0/0/2 [Feasible Successor - AD 2816 < FD 3328]`;
+      } else if (low.includes('show ip protocols')) {
+        resDiv.innerText = `Routing Protocol is "rip" (AD: 120) — Version 2, Auto-summarization disabled
+Routing Protocol is "ospf 1" (AD: 110) — Router ID 1.1.1.1, Reference BW 10000 Mbps
+Routing Protocol is "eigrp 100" (AD: 90) — Router ID 1.1.1.1, K1=1, K2=0, K3=1, K4=0, K5=0`;
+      } else if (low.includes('show ip int') || low === 'sh ip int br') {
+        resDiv.innerText = `Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   192.168.10.1    YES manual up                    up
+GigabitEthernet0/0/1   10.1.12.1       YES manual up                    up
+GigabitEthernet0/0/2   10.1.13.1       YES manual ${isR1R3Cut ? 'administratively down down' : 'up                    up'}`;
+      } else if (low.startsWith('ping ')) {
+        const target = cmd.split(' ')[1] || '192.168.30.10';
+        resDiv.innerText = `Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to ${target}, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms`;
+      } else if (low.startsWith('traceroute ') || low.startsWith('tracert ')) {
+        const target = cmd.split(' ')[1] || '192.168.30.10';
+        const effectiveProto = (activeProto === 'ALL') ? 'EIGRP' : activeProto;
+        if (effectiveProto === 'RIP' && !isR1R3Cut) {
+          resDiv.innerText = `Tracing the route to ${target}
+  1 10.1.13.2 (R3-BRANCH) 12 msec 14 msec 12 msec
+  2 ${target} (PC3) 14 msec 15 msec 14 msec`;
+        } else {
+          resDiv.innerText = `Tracing the route to ${target}
+  1 10.1.12.2 (R2-CORE) 1 msec 1 msec 1 msec
+  2 10.1.23.2 (R3-BRANCH) 2 msec 2 msec 2 msec
+  3 ${target} (PC3) 2 msec 3 msec 2 msec`;
+        }
+      } else {
+        resDiv.innerHTML = `<span class="text-cyber-rose">% Танигдахгүй тушаал. 'help' гэж бичиж жагсаалтыг харна уу.</span>`;
+      }
+
+      dynOut.appendChild(resDiv);
+      dynOut.scrollTop = dynOut.scrollHeight;
+    }
+
+    // 7. 10 CCNA-Grade Assessment Questions
+    const quizQuestions = [
+      {
+        q: "1. Чиглүүлэгч дээр RIPv2, OSPFv2 болон EIGRP гурван протоколыг нэгэн зэрэг ажиллуулахад чиглүүлэлтийн хүснэгтэд (show ip route) аль протоколын зам сонгогдон орох вэ?",
+        options: [
+          "EIGRP (Code: D), учир нь түүний Administrative Distance (AD = 90) хамгийн бага буюу хамгийн өндөр итгэлцэлтэй",
+          "RIPv2 (Code: R), учир нь түүний AD = 120 хамгийн их тоотой",
+          "OSPFv2 (Code: O), учир нь хамгийн эхэнд ажилладаг",
+          "Гурвуулаа зэрэг хүснэгтэд бичигдэнэ"
+        ],
+        ans: 0,
+        exp: "Нэг сүлжээ рүү олон протокол зам заасан үед чиглүүлэгч хамгийн БАГА Administrative Distance (AD)-тэй эх үүсвэрийг сонгодог: EIGRP (90) < OSPF (110) < RIP (120)."
+      },
+      {
+        q: "2. Манай гурвалжин топологи дээр R1-HQ-оос R3-BRANCH руу хүрэх 1-Hop удаан (10 Mbps) шууд зам болон 2-Hop хурдан (1 Gbps) R2-CORE-оор дамжих зам байхад RIPv2 алийг нь сонгох вэ?",
+        options: [
+          "2-Hop 1 Gbps хурдтай замыг сонгоно",
+          "1-Hop удаан 10 Mbps шууд замыг сонгоно, учир нь RIP зурвасын өргөнийг бус зөвхөн Hop Count-ийг хардаг",
+          "Хоёр замаар ачааллыг тэнцүү хуваана",
+          "Аль ч замыг сонгохгүй"
+        ],
+        ans: 1,
+        exp: "RIPv2 нь Distance Vector протокол бөгөөд метрик нь зөвхөн Hop Count байдаг тул хурдыг үл харгалзан 1-hop замыг 2-hop замаас илүүд үздэг."
+      },
+      {
+        q: "3. RIPv2 протоколын дээд талын Hop Count хязгаар хэд байдаг ба хэдэн секунд тутамд хүснэгтээ шинэчилдэг вэ?",
+        options: [
+          "Дээд тал нь 15 hop (16 = хүршгүй), 30 секунд тутамд",
+          "Дээд тал нь 100 hop, 10 секунд тутамд",
+          "Хязгааргүй hop, 5 секунд тутамд",
+          "Дээд тал нь 255 hop, 60 секунд тутамд"
+        ],
+        ans: 0,
+        exp: "Count-to-Infinity гогцооноос сэргийлэхийн тулд RIP нь хамгийн ихдээ 15 hop дэмждэг (16 дахь hop нь Unreachable болно) бөгөөд 30 секунд тутамд шинэчлэлт илгээдэг."
+      },
+      {
+        q: "4. RIPv2 тохируулах үед 'no auto-summary' тушаал ямар үүрэг гүйцэтгэдэг вэ?",
+        options: [
+          "Сүлжээний дэд маскийг (VLSM/CIDR) автоматаар Classful болгон хураангуйлахаас сэргийлж бодит дэд сүлжээг дамжуулна",
+          "RIP-ийг бүрмөсөн унтраана",
+          "Нууц үгийг арилгана",
+          "Интерфэйсийг shutdown хийнэ"
+        ],
+        ans: 0,
+        exp: "'no auto-summary' өгөөгүй тохиолдолд RIPv2 нь 10.1.12.0/30 болон 10.1.23.0/30 сүлжээнүүдийг хил дээр 10.0.0.0/8 болгон хураангуйлж чиглүүлэлтийн алдаа (Blackhole) үүсгэдэг."
+      },
+      {
+        q: "5. Орчин үеийн 1 Gbps болон 10 Gbps интерфэйсүүдтэй сүлжээнд OSPF тохируулахдаа яагаад 'auto-cost reference-bandwidth 10000' бичих шаардлагатай вэ?",
+        options: [
+          "Анхдагч Reference Bandwidth нь 100 Mbps байдаг тул 100M, 1G, 10G портууд бүгд Cost=1 болж ялгарахаа больдог учраас",
+          "Router ID-ийг 10000 болгохын тулд",
+          "Hello таймерыг 10000 секунд болгохын тулд",
+          "Area 0-ийг үүсгэхийн тулд"
+        ],
+        ans: 0,
+        exp: "OSPF Cost = Reference_BW / Interface_BW томьёогоор бодогддог. Суурь хурдыг 10,000 Mbps (10G) болгосноор 10G=1, 1G=10, 100M=100 болж зөв ялгарна."
+      },
+      {
+        q: "6. OSPF чиглүүлэгчид хоорондоо бүрэн хөрш (Neighbor Adjacency) болж өгөгдлийн сан (LSDB) нь 100% тэнцсэн үед ямар төлөвт ордог вэ?",
+        options: [
+          "2-WAY",
+          "EXSTART",
+          "LOADING",
+          "FULL"
+        ],
+        ans: 3,
+        exp: "OSPF хөршийн 7 шатлалт (Down ➔ Init ➔ 2-Way ➔ ExStart ➔ Exchange ➔ Loading ➔ FULL) шилжилтийн эцсийн төгс төлөв нь FULL юм."
+      },
+      {
+        q: "7. EIGRP протокол дээр хоёр чиглүүлэгч хоорондоо хөрш болж маршрут солилцохын тулд ямар параметр заавал ЯГ ИЖИЛ байх ёстой вэ?",
+        options: [
+          "Autonomous System (AS) дугаар (Жишээ нь: router eigrp 100) болон K-утгууд",
+          "Router ID дугаар",
+          "Компьютеруудын MAC хаяг",
+          "Loopback IP хаяг"
+        ],
+        ans: 0,
+        exp: "EIGRP дээр чиглүүлэгчид хөрш болохын тулд AS дугаар (100 гэх мэт), K-утгууд болон нэг дэд сүлжээнд байх шаардлагатай."
+      },
+      {
+        q: "8. EIGRP DUAL алгоритмд үндсэн замыг 'Successor' гэдэг бол урьдчилан тооцоолсон бэлэн нөөц замыг юу гэж нэрлэдэг вэ?",
+        options: [
+          "Designated Router (DR)",
+          "Feasible Successor (FS)",
+          "Active Route",
+          "Holddown Route"
+        ],
+        ans: 1,
+        exp: "Feasibility Condition (Reported Distance < Feasible Distance) нөхцөлийг хангасан бэлэн нөөц замыг Feasible Successor гэх ба үндсэн зам унахад ~1 мс дотор шууд шилждэг."
+      },
+      {
+        q: "9. 'show ip route' тушаалын гаралтад 'D 192.168.30.0/24 [90/3328] via 10.1.12.2' гэсэн мөр дэх 'D' үсэг болон '90' тоо юуг илэрхийлж байна вэ?",
+        options: [
+          "D = EIGRP протокол (DUAL), 90 = Administrative Distance",
+          "D = Default route, 90 = Hop Count",
+          "D = DHCP, 90 = Bandwidth",
+          "D = OSPF, 90 = Cost"
+        ],
+        ans: 0,
+        exp: "Cisco IOS чиглүүлэлтийн хүснэгтэд 'D' нь DUAL буюу EIGRP протоколыг, хаалтан доторх эхний тоо [90/...] нь Administrative Distance-ийг заана."
+      },
+      {
+        q: "10. Чиглүүлэгчийн LAN талын интерфэйс (GigabitEthernet0/0/0) дээр 'passive-interface GigabitEthernet0/0/0' тохируулахын гол ач холбогдол юу вэ?",
+        options: [
+          "Уг сүлжээг хөрш роутерүүдэд зарлах боловч хэрэглэгчийн PC рүү илүүц Hello/Update багц цацахаа зогсоож аюулгүй байдал, зурвасын өргөнийг хамгаална",
+          "LAN интерфэйсийг бүрмөсөн унтраана",
+          "PC1-ийн IP хаягийг блоклоно",
+          "RIP-ийг OSPF болгон хувиргана"
+        ],
+        ans: 0,
+        exp: "Passive-interface нь тухайн дэд сүлжээг чиглүүлэлтийн протоколд багтаан зарлах боловч тэр портоос Hello/Update багц гадагш илгээхийг зогсоож, хуурамч чиглүүлэгч холбогдохоос сэргийлдэг."
+      }
+    ];
+
+    let answersState = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizQuestions.map((item, idx) => `
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border space-y-3">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${item.q}</p>
+          <div class="space-y-2 font-mono text-xs">
+            ${item.options.map((opt, oIdx) => `
+              <button onclick="selectAnswer(${idx}, ${oIdx})" id="opt-${idx}-${oIdx}"
+                      class="w-full text-left p-2.5 rounded-lg transition border border-cyber-border bg-cyber-bg hover:border-cyber-cyan text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + oIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="exp-${idx}" class="hidden p-3 rounded-lg text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function selectAnswer(qIdx, oIdx) {
+      if (answersState[qIdx] !== undefined) return;
+      answersState[qIdx] = oIdx;
+
+      const q = quizQuestions[qIdx];
+      const ok = (oIdx === q.ans);
+      playTone(ok ? 1020 : 340, 0.08);
+
+      const pickedBtn = document.getElementById(`opt-${qIdx}-${oIdx}`);
+      const rightBtn = document.getElementById(`opt-${qIdx}-${q.ans}`);
+      const expEl = document.getElementById(`exp-${qIdx}`);
+
+      if (ok) {
+        pickedBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-emerald-950/30 border-emerald-500/50 text-cyber-emerald block";
+        expEl.innerHTML = `<strong>✓ ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        pickedBtn.classList.add('bg-rose-950/80', 'border-cyber-rose', 'text-rose-300');
+        rightBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expEl.innerHTML = `<strong>✕ БУРУУ ХАРИУЛТ!</strong> (Зөв нь: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+      document.getElementById('quiz-score').innerText = `${score} / 10`;
+      generateReport();
+    }
+
+    function resetQuiz() {
+      playTone(660, 0.05);
+      answersState = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = '0 / 10';
+      generateReport();
+      showToast("СОРИЛ ДАХИН ЭХЭЛЛЭЭ");
+    }
+
+    // 8. Exportable Markdown Lab Report Generator
+    function generateReport() {
+      const name = document.getElementById('rep-name').value || "Б. Тэмүүлэн";
+      const id = document.getElementById('rep-id').value || "B220910308";
+      const group = document.getElementById('rep-group').value || "МТ-3А";
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+
+      const report = `# ЛАБОРАТОРИЙН ТАЙЛАН: RIP, OSPF, EIGRP ДИНАМИК ЧИГЛҮҮЛЭЛТ
+**Хичээл:** Сүлжээний Маршрутчлал ба Шилжүүлэгч
+**Сэдэв 6. Хичээл 3:** Cisco Router дээр RIP, OSPF, EIGRP чиглүүлэлтийг тохируулах, сүлжээний холболтыг холбох
+**Оюутны Нэр:** ${name} | **Код:** ${id} | **Анги:** ${group}
+**Сорилын Үнэлгээ:** ${score} / 10 (${score * 10}%)
+
+---
+
+### 1. СҮЛЖЭЭНИЙ БҮТЭЦ БА ХАЯГЛАЛТ (3 RTR + 3 SW + 3 PC)
+- **R1-HQ (RID 1.1.1.1):** LAN 1 \`192.168.10.1/24\` (PC1: \`.10.10\`), WAN1 \`10.1.12.1/30\` (1Gbps), WAN3 \`10.1.13.1/30\` (10Mbps)
+- **R2-CORE (RID 2.2.2.2):** LAN 2 \`192.168.20.1/24\` (PC2: \`.20.10\`), WAN1 \`10.1.12.2/30\` (1Gbps), WAN2 \`10.1.23.1/30\` (1Gbps)
+- **R3-BRANCH (RID 3.3.3.3):** LAN 3 \`192.168.30.1/24\` (PC3: \`.30.10\`), WAN3 \`10.1.13.2/30\` (10Mbps), WAN2 \`10.1.23.2/30\` (1Gbps)
+
+---
+
+### 2. ПРОТОКОЛ ТУС БҮРИЙН ROUTING TABLE ХАРЬЦУУЛАЛТ
+1. **Үе шат 1 — RIPv2 (AD = 120, Code 'R'):**
+   - R1-HQ нь PC3 (\`192.168.30.0/24\`) руу 1-Hop удаан (10 Mbps) шууд замыг \`[120/1]\` метрикээр сонгосон.
+2. **Үе шат 2 — OSPFv2 (AD = 110, Code 'O'):**
+   - OSPF нэмж тохируулахад AD (110 < 120) бага тул хүснэгтийг шинэчилж, R2-CORE-оор дамжих 1 Gbps өндөр хурдны замыг \`[110/21]\` зардлаар сонгосон.
+3. **Үе шат 3 — EIGRP AS 100 (AD = 90, Code 'D'):**
+   - EIGRP нь хамгийн бага AD (90) тул хүснэгтэд давамгайлж, DUAL алгоритмаар Successor (\`10.1.12.2\`) болон бэлэн нөөц Feasible Successor (\`10.1.13.2\`) тодорхойлсон.
+
+---
+
+### 3. БАТАЛГААЖУУЛАЛТ БА ДҮГНЭЛТ
+- \`show ip route\`, \`show ip ospf neighbor\`, \`show ip eigrp neighbors\` командуудаар хөршийн холбоо болон чиглүүлэлтийн хүснэгтийг шалгав.
+- **PC1 (192.168.10.10)** төхөөрөмжөөс **PC2 (192.168.20.10)** болон **PC3 (192.168.30.10)** руу \`ping\` 100% амжилттай (0% loss) хийгдсэн.`;
+
+      document.getElementById('report-preview').innerText = report;
+    }
+
+    function copyReport() {
+      playTone(960, 0.06);
+      const text = document.getElementById('report-preview').innerText;
+      fallbackCopyText(text);
+      showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+    }
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      updateSimulatorUI();
+      renderQuiz();
+      generateReport();
+      switchTab('tab-theory');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

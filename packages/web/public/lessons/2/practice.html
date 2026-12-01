@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OPERATION PROTOCOL PROBE // Сэдэв 2. Хичээл 3: Протоколын Шинжилгээ ба Сүлжээний Командууд</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="/lessons/vendor/lucide-0.577.0.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            tactical: {
+              bg: '#060a12',
+              card: '#0a1220',
+              surface: '#0f1b2e',
+              border: '#162844',
+              cyan: '#06b6d4',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              alert: '#f43f5e',
+              purple: '#8b5cf6',
+              blue: '#2563eb'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
+            sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 26px 26px;
+      background-image: 
+        linear-gradient(to right, rgba(6, 182, 212, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.035) 1px, transparent 1px);
+    }
+    .hud-glow-cyan {
+      box-shadow: 0 0 24px -2px rgba(6, 182, 212, 0.4);
+    }
+    .hud-glow-emerald {
+      box-shadow: 0 0 24px -2px rgba(16, 185, 129, 0.4);
+    }
+    .hud-glow-amber {
+      box-shadow: 0 0 24px -2px rgba(245, 158, 11, 0.4);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #060a12;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #162844;
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #06b6d4;
+    }
+    @keyframes link-pulse {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #10b981); }
+      50% { opacity: 0.35; filter: none; }
+    }
+    .link-led {
+      animation: link-pulse 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-tactical-bg text-slate-200 font-sans min-h-screen selection:bg-cyan-500 selection:text-black custom-scrollbar tactical-grid relative">
+
+  <!-- Tactical Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-tactical-surface border border-tactical-cyan text-cyan-300 px-4 py-3 rounded-lg shadow-2xl">
+    <i data-lucide="shield-check" class="w-5 h-5 text-tactical-cyan"></i>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND PROBE EXECUTED</span>
+  </div>
+
+  <!-- HUD Top Command Header -->
+  <header class="border-b border-tactical-border/80 bg-tactical-card/95 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Operation Banner -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded bg-cyan-950/80 border border-tactical-cyan flex items-center justify-center hud-glow-cyan text-tactical-cyan">
+          <i data-lucide="radar" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 rounded">
+              СЭДЭВ 2 // ХИЧЭЭЛ 3
+            </span>
+            <span class="text-xs font-mono text-emerald-400 flex items-center gap-1">
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 
+              ОПЕРАЦИ: PROTOCOL PROBE // ДАДЛАГА (4 ЦАГ)
+            </span>
+            <span class="px-2 py-0.5 text-[9px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-800 rounded">
+              DEFCON 4 // RECON ACTIVE
+            </span>
+          </div>
+          <h1 class="text-base md:text-lg font-bold font-mono text-slate-100 tracking-tight">
+            Сүлжээний Протоколууд & Шинжлэх Ухааны Командуудын Шинжилгээ (ipconfig, ping, tracert, nslookup)
+          </h1>
+        </div>
+      </div>
+
+      <!-- Quick Metrics & Audio Toggle -->
+      <div class="flex items-center space-x-3 text-xs font-mono">
+        <div class="hidden sm:flex bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border items-center space-x-2">
+          <span class="text-slate-400">LAN:</span>
+          <span class="text-tactical-cyan font-bold">192.168.1.0/24</span>
+        </div>
+        <div class="hidden md:flex bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border items-center space-x-2">
+          <span class="text-slate-400">DMZ (DNS/WEB):</span>
+          <span class="text-tactical-emerald font-bold">192.168.2.0/24</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded bg-tactical-surface border border-tactical-border hover:border-tactical-cyan text-slate-300 hover:text-cyan-400 transition" title="Дууны дохио сэлгэх">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Menu Bar -->
+    <div class="border-t border-tactical-border/40 bg-tactical-bg/85 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-theory">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>1. ОНОЛ & КОМАНДЫН АНАТОМИ</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-topology">
+          <i data-lucide="network" class="w-4 h-4"></i>
+          <span>2. ТОПОЛОГИ & МАТРИЦ</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-cli">
+          <i data-lucide="terminal" class="w-4 h-4"></i>
+          <span>3. CLI & СЕРВЕР ТОХИРГОО</span>
+        </button>
+        <button onclick="switchTab('tab-simulator')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-simulator">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+          <span>4. БАГЦЫН СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-terminal')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-terminal">
+          <i data-lucide="square-terminal" class="w-4 h-4"></i>
+          <span>5. ВИРТУАЛ ТЕРМИНАЛ</span>
+        </button>
+        <button onclick="switchTab('tab-drills')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-drills">
+          <i data-lucide="wrench" class="w-4 h-4"></i>
+          <span>6. АЛДАА ОНОШИЛГОО (4 КЭЙС)</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-quiz">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>7. 10 СОРИЛ & ТАЙЛАН</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: SCIENTIFIC COMMAND ANATOMY & PROTOCOL THEORY       -->
+    <!-- ========================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Briefing Banner -->
+      <div class="bg-tactical-card border-l-4 border-tactical-cyan p-5 rounded-r-lg border-y border-r border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-mono font-bold text-cyan-400 tracking-widest uppercase">ДАДЛАГЫН ЗОРИЛГО // MISSION OBJECTIVE</div>
+          <h2 class="text-xl font-bold text-white mt-1">Шинжлэх Ухааны Үндсэн Командууд ба Сүлжээний Протоколын Шинжилгээ</h2>
+          <p class="text-xs text-slate-300 mt-2 max-w-4xl leading-relaxed">
+            Энэхүү 4 цагийн дадлагаар <strong>1 Router (Cisco 2911/4321), 1 Switch (Catalyst 2960), 2 PC</strong> болон 
+            <strong>1 DNS/Web Server</strong> бүхий хоёр дэд сүлжээг (Staff LAN <code class="text-cyan-300">192.168.1.0/24</code> ба Server DMZ <code class="text-emerald-300">192.168.2.0/24</code>) угсарна. 
+            Сүлжээний инженерчлэлийн тулгуур командуудын (<code class="text-white">ipconfig</code>, <code class="text-white">ping</code>, <code class="text-white">tracert</code>, <code class="text-white">nslookup</code>) 
+            ажиллах нарийн механизмууд—<strong>ICMP Type 8/0, TTL Decrement, ICMP Type 11 Time Exceeded, DNS UDP 53 A/CNAME Resolution, HTTP GET 3-Way Handshake</strong>-ийг шинжлэх ухааны үндэслэлтэй задлан судална.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3 py-2 rounded bg-tactical-surface border border-tactical-border text-cyan-300">
+            Хугацаа: <strong>4 Цаг (3-р долоо хоног)</strong>
+          </div>
+          <div class="px-3 py-2 rounded bg-tactical-surface border border-tactical-border text-emerald-300">
+            Зорилтот Домэйн: <strong>srv.mil-cyber.hq</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Core Commands Deep Dive -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Command 1: IPCONFIG -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-cyan-400 text-sm flex items-center gap-2">
+              <i data-lucide="file-text" class="w-4 h-4"></i> 1. ipconfig /all (Интерфэйсийн Аудит)
+            </span>
+            <span class="text-[10px] text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">Layer 2 & 3 Configuration</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            Компьютерийн сүлжээний карт (NIC)-ийн одоогийн тохиргоог шалгах үндсэн хэрэгсэл:
+          </p>
+          <div class="bg-black/60 p-3 rounded space-y-1.5 text-[10.5px]">
+            <div>• <code class="text-cyan-300">Physical Address:</code> 48-бит техник хангамжийн MAC хаяг (L2).</div>
+            <div>• <code class="text-emerald-300">IPv4 Address & Subnet Mask:</code> 32-бит логик хаяглал (L3).</div>
+            <div>• <code class="text-amber-300">Default Gateway:</code> Өөр сүлжээ рүү багц дамжуулах чиглүүлэгчийн хаяг (192.168.1.1).</div>
+            <div>• <code class="text-purple-300">DNS Servers:</code> Домэйн нэрийг IP болгож хөрвүүлэх серверийн хаяг (192.168.2.10).</div>
+            <div>• <code class="text-rose-400">APIPA (169.254.x.x):</code> DHCP серверээс хариу ирэхгүй тасарсан үед үйлдлийн систем өөртөө автоматаар оноодог хаяг.</div>
+          </div>
+        </div>
+
+        <!-- Command 2: PING -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-emerald-400 text-sm flex items-center gap-2">
+              <i data-lucide="radio" class="w-4 h-4"></i> 2. ping (ICMP Echo & RTT Тооцоолол)
+            </span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">IP Protocol 1</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            Сүлжээний төхөөрөмж хоорондын хүрэх чадвар (reachability) болон саатлыг шалгадаг:
+          </p>
+          <div class="bg-black/60 p-3 rounded space-y-1.5 text-[10.5px]">
+            <div>• <strong class="text-cyan-300">ICMP Type 8 (Echo Request):</strong> Илгээгчээс зорилтот төхөөрөмж рүү илгээгдэх 32 байт өгөгдөл.</div>
+            <div>• <strong class="text-emerald-300">ICMP Type 0 (Echo Reply):</strong> Зорилтот төхөөрөмж хүлээн аваад буцаах хариу.</div>
+            <div>• <strong class="text-amber-300">RTT (Round Trip Time):</strong> Багц очиж, хариу ирэх хүртэлх хугацаа (миллисекунд).</div>
+            <div>• <strong class="text-purple-300">TTL (Time to Live):</strong> IP багцын амьдрах хугацаа (гогцоонд орж гацахаас хамгаалж чиглүүлэгч бүр 1-ээр хорогдуулдаг).</div>
+          </div>
+        </div>
+
+        <!-- Command 3: TRACERT -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-amber-400 text-sm flex items-center gap-2">
+              <i data-lucide="git-commit" class="w-4 h-4"></i> 3. tracert / traceroute (Hop-by-Hop Trace)
+            </span>
+            <span class="text-[10px] text-amber-300 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">TTL Manipulation</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            Багц очих зам дахь бүх чиглүүлэгч (hop)-ийг нэг бүрчлэн илрүүлдэг шинжлэх ухааны ухаалаг механизм:
+          </p>
+          <div class="bg-black/60 p-3 rounded space-y-1.5 text-[10.5px]">
+            <div>1. <code class="text-cyan-300">Probe 1 (TTL=1):</code> Эхний чиглүүлэгч (R1-HQ) TTL=0 болсон тул багцыг хаяж, <strong class="text-amber-300">ICMP Type 11 (Time Exceeded)</strong> хариу буцаана. Ингэснээр 1-р дамжлагын IP тодорхой болно.</div>
+            <div>2. <code class="text-cyan-300">Probe 2 (TTL=2):</code> Дараагийн hop руу хүрэх ба зорилтот серверт хүрвэл <strong class="text-emerald-300">ICMP Echo Reply</strong> буцааснаар зам илрүүлэлт амжилттай дуусна.</div>
+          </div>
+        </div>
+
+        <!-- Command 4: NSLOOKUP -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-purple-400 text-sm flex items-center gap-2">
+              <i data-lucide="globe" class="w-4 h-4"></i> 4. nslookup (DNS Resolution Query)
+            </span>
+            <span class="text-[10px] text-purple-300 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">UDP Port 53</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            Домэйн нэрийн систем (DNS)-ээс домэйны бичлэгийг шууд асууж шинжлэх комманд:
+          </p>
+          <div class="bg-black/60 p-3 rounded space-y-1.5 text-[10.5px]">
+            <div>• <strong class="text-cyan-300">A Record (Address):</strong> Домэйн нэрийг IPv4 хаяг руу буулгах (жишээ: <code class="text-white">srv.mil-cyber.hq ➔ 192.168.2.10</code>).</div>
+            <div>• <strong class="text-emerald-300">CNAME (Canonical Name):</strong> Домэйны нууц нэр/хоч (жишээ: <code class="text-white">www.mil-cyber.hq ➔ srv.mil-cyber.hq</code>).</div>
+            <div>• <strong class="text-amber-300">Interactive Mode:</strong> Зөвхөн <code class="text-white">nslookup</code> гэж бичиж тусгай горим руу орон серверийг <code class="text-white">server 192.168.2.10</code> гэж өөрчлөх боломж.</div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: BLUEPRINT TOPOLOGY & ADDRESSING MATRIX             -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card border-l-4 border-tactical-cyan p-4 rounded-r-lg border-y border-r border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyan-400 font-bold uppercase tracking-widest">ТОПОЛОГИЙН ЗУРАГ ТӨСӨЛ // BLUEPRINT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">1 Router, 1 Switch, 2 PC, 1 DNS/Web Server Топологи</h2>
+          <p class="text-xs text-slate-300 mt-1">L3 Routed Gateway бүхий Staff LAN (192.168.1.0/24) болон Server Farm DMZ (192.168.2.0/24) бүтэц.</p>
+        </div>
+        <div class="bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border text-xs font-mono text-cyan-300">
+          Packet Tracer 9.0.1 Тохиромжтой
+        </div>
+      </div>
+
+      <!-- Tactical SVG Topology -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-4 border-b border-tactical-border/60 pb-3 font-mono text-xs">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="network" class="w-4 h-4 text-cyan-400"></i>
+            <span class="font-bold text-slate-200 uppercase">Packet Tracer 9.0.1 Топологи (Dual-Subnet Routed Architecture)</span>
+          </div>
+          <span class="text-[11px] text-emerald-400 font-bold">Бүх кабель: Copper Straight-Through</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[860px] h-[400px]" viewBox="0 0 860 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="grid-proto-pt" width="24" height="24" patternUnits="userSpaceOnUse">
+              <rect width="24" height="24" fill="transparent" />
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#132746" stroke-width="0.8"/>
+            </pattern>
+            <rect width="860" height="400" fill="url(#grid-proto-pt)" rx="8" />
+
+            <!-- ZONE 1: STAFF LAN -->
+            <rect x="30" y="30" width="380" height="340" rx="10" fill="#071324" stroke="#06b6d4" stroke-dasharray="4,4" stroke-width="1.2"/>
+            <text x="50" y="55" fill="#06b6d4" font-size="11" font-family="monospace" font-weight="bold">ZONE 1: CLIENT STAFF LAN (192.168.1.0/24)</text>
+
+            <!-- ZONE 2: SERVER DMZ -->
+            <rect x="450" y="30" width="380" height="340" rx="10" fill="#061c18" stroke="#10b981" stroke-dasharray="4,4" stroke-width="1.2"/>
+            <text x="470" y="55" fill="#10b981" font-size="11" font-family="monospace" font-weight="bold">ZONE 2: SERVER DMZ (192.168.2.0/24)</text>
+
+            <!-- CABLE LINES -->
+            <!-- Router to Switch (LAN) -->
+            <line x1="380" y1="120" x2="220" y2="180" stroke="#06b6d4" stroke-width="2.5"/>
+            <text x="270" y="140" fill="#06b6d4" font-size="9" font-family="monospace">G0/0/0 ➔ Fa0/1</text>
+
+            <!-- Switch to PC-ALPHA -->
+            <line x1="190" y1="220" x2="120" y2="280" stroke="#06b6d4" stroke-width="2"/>
+            <text x="130" y="245" fill="#94a3b8" font-size="8.5" font-family="monospace">Fa0/2</text>
+
+            <!-- Switch to PC-BRAVO -->
+            <line x1="250" y1="220" x2="320" y2="280" stroke="#06b6d4" stroke-width="2"/>
+            <text x="290" y="245" fill="#94a3b8" font-size="8.5" font-family="monospace">Fa0/3</text>
+
+            <!-- Router to Server (DMZ Straight-through) -->
+            <line x1="480" y1="120" x2="640" y2="180" stroke="#10b981" stroke-width="2.5"/>
+            <text x="560" y="140" fill="#10b981" font-size="9" font-family="monospace">G0/0/1 ➔ Fa0</text>
+
+            <!-- ROUTER R1-HQ (CENTER TOP) -->
+            <g transform="translate(360, 70)">
+              <rect width="140" height="65" rx="8" fill="#0b2447" stroke="#06b6d4" stroke-width="2" class="hud-glow-cyan"/>
+              <circle cx="70" cy="22" r="10" fill="#06b6d4" fill-opacity="0.2" stroke="#06b6d4"/>
+              <text x="70" y="26" fill="#06b6d4" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">R1</text>
+              <text x="70" y="42" fill="#ffffff" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">R1-HQ (GATEWAY)</text>
+              <text x="70" y="55" fill="#f59e0b" font-size="8" font-family="monospace" text-anchor="middle">L3 Dual-Homed Router</text>
+              <!-- Link LEDs -->
+              <circle cx="20" cy="52" r="3.5" fill="#10b981" class="link-led"/>
+              <circle cx="120" cy="52" r="3.5" fill="#10b981" class="link-led"/>
+            </g>
+
+            <!-- SWITCH SW-LAN (ZONE 1) -->
+            <g transform="translate(150, 180)">
+              <rect width="140" height="48" rx="6" fill="#0a1d3b" stroke="#06b6d4" stroke-width="1.8"/>
+              <text x="70" y="20" fill="#06b6d4" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">SW-LAN</text>
+              <text x="70" y="34" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Catalyst 2960-24TT</text>
+              <circle cx="20" cy="40" r="3" fill="#10b981" class="link-led"/>
+              <circle cx="35" cy="40" r="3" fill="#10b981" class="link-led"/>
+              <circle cx="50" cy="40" r="3" fill="#10b981" class="link-led"/>
+            </g>
+
+            <!-- PC-ALPHA (192.168.1.10) -->
+            <g transform="translate(50, 280)">
+              <rect width="140" height="65" rx="5" fill="#0b203a" stroke="#06b6d4" stroke-width="1.6"/>
+              <text x="70" y="18" fill="#06b6d4" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-ALPHA</text>
+              <text x="70" y="32" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">IP: 192.168.1.10</text>
+              <text x="70" y="44" fill="#f59e0b" font-size="7.5" font-family="monospace" text-anchor="middle">GW: 192.168.1.1</text>
+              <text x="70" y="55" fill="#10b981" font-size="7.5" font-family="monospace" text-anchor="middle">DNS: 192.168.2.10</text>
+              <circle cx="128" cy="14" r="3" fill="#10b981" class="link-led"/>
+            </g>
+
+            <!-- PC-BRAVO (192.168.1.20) -->
+            <g transform="translate(250, 280)">
+              <rect width="140" height="65" rx="5" fill="#0b203a" stroke="#06b6d4" stroke-width="1.6"/>
+              <text x="70" y="18" fill="#06b6d4" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-BRAVO</text>
+              <text x="70" y="32" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">IP: 192.168.1.20</text>
+              <text x="70" y="44" fill="#f59e0b" font-size="7.5" font-family="monospace" text-anchor="middle">GW: 192.168.1.1</text>
+              <text x="70" y="55" fill="#10b981" font-size="7.5" font-family="monospace" text-anchor="middle">DNS: 192.168.2.10</text>
+              <circle cx="128" cy="14" r="3" fill="#10b981" class="link-led"/>
+            </g>
+
+            <!-- SERVER SRV-HQ (ZONE 2) -->
+            <g transform="translate(560, 180)">
+              <rect width="170" height="80" rx="7" fill="#092820" stroke="#10b981" stroke-width="2" class="hud-glow-emerald"/>
+              <text x="85" y="20" fill="#10b981" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SRV-HQ (DNS & HTTP)</text>
+              <text x="85" y="35" fill="#ffffff" font-size="8.5" font-family="monospace" text-anchor="middle">IP: 192.168.2.10 /24</text>
+              <text x="85" y="48" fill="#f59e0b" font-size="8" font-family="monospace" text-anchor="middle">GW: 192.168.2.1</text>
+              <text x="85" y="60" fill="#06b6d4" font-size="7.5" font-family="monospace" text-anchor="middle">DNS: srv.mil-cyber.hq</text>
+              <text x="85" y="71" fill="#8b5cf6" font-size="7.5" font-family="monospace" text-anchor="middle">CNAME: www.mil-cyber.hq</text>
+              <circle cx="155" cy="18" r="3.5" fill="#10b981" class="link-led"/>
+            </g>
+
+          </svg>
+        </div>
+      </div>
+
+      <!-- Matrix Table -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-tactical-surface border-b border-tactical-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="table" class="w-4 h-4 text-cyan-400"></i>
+            <span class="font-bold text-slate-200 uppercase">Хаяглалт & Порт Холболтын Нэгдсэн Матриц</span>
+          </div>
+          <span class="text-[11px] text-emerald-400 font-bold">2 Routed Subnets</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left">
+            <thead class="bg-tactical-bg text-slate-400 border-b border-tactical-border">
+              <tr>
+                <th class="p-3">Төхөөрөмж</th>
+                <th class="p-3">Интерфэйс</th>
+                <th class="p-3">IP Хаяг / CIDR</th>
+                <th class="p-3">Subnet Mask</th>
+                <th class="p-3">Default Gateway</th>
+                <th class="p-3">Үүрэг / Үйлчилгээ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-tactical-border/50 text-slate-300">
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-cyan-400" rowspan="2">R1-HQ (Router)</td>
+                <td class="p-3 font-mono text-white">GigabitEthernet0/0/0</td>
+                <td class="p-3 font-bold text-amber-300">192.168.1.1 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-cyan-300">LAN Default Gateway</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-mono text-white">GigabitEthernet0/0/1</td>
+                <td class="p-3 font-bold text-emerald-300">192.168.2.1 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-slate-500">N/A</td>
+                <td class="p-3 text-emerald-300">Server DMZ Gateway</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-cyan-300">SW-LAN (Switch)</td>
+                <td class="p-3 font-mono text-white">Vlan1 (SVI)</td>
+                <td class="p-3">192.168.1.2 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.1.1</td>
+                <td class="p-3 text-slate-400">Layer 2 LAN Switch</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-white">PC-ALPHA</td>
+                <td class="p-3 font-mono text-white">FastEthernet0</td>
+                <td class="p-3">192.168.1.10 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.1.1</td>
+                <td class="p-3 text-purple-300">Client (DNS: 192.168.2.10)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-white">PC-BRAVO</td>
+                <td class="p-3 font-mono text-white">FastEthernet0</td>
+                <td class="p-3">192.168.1.20 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.1.1</td>
+                <td class="p-3 text-purple-300">Client (DNS: 192.168.2.10)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-emerald-400">SRV-HQ (Server-PT)</td>
+                <td class="p-3 font-mono text-white">FastEthernet0</td>
+                <td class="p-3 font-bold text-emerald-300">192.168.2.10 /24</td>
+                <td class="p-3">255.255.255.0</td>
+                <td class="p-3 text-amber-300">192.168.2.1</td>
+                <td class="p-3 text-emerald-400">DNS (UDP 53) + HTTP (TCP 80)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: STEP-BY-STEP CLI & SERVER-PT CONFIGURATION         -->
+    <!-- ========================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border">
+        <h2 class="text-base font-mono font-bold text-cyan-400 uppercase flex items-center gap-2">
+          <i data-lucide="terminal" class="w-5 h-5"></i> Cisco Packet Tracer 9.0.1 Бүрэн Тохиргооны Скриптүүд
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          R1-HQ чиглүүлэгчийн Routed Dual-Interface тохиргоо, DHCP Pool, DNS заалт болон Server-PT тохиргоо.
+        </p>
+      </div>
+
+      <div class="space-y-4 font-mono text-xs">
+        
+        <!-- Step 1: Router R1-HQ CLI -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs border border-cyan-500/30">1</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 1: R1-HQ Чиглүүлэгчийн Тохиргоо (Dual Subnet Gateway)</span>
+            </div>
+            <button onclick="copyCode('cli-r1-hq')" class="px-2.5 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500 hover:text-black text-cyan-300 border border-cyan-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-r1-hq" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+
+hostname R1-HQ
+no ip domain-lookup
+
+! 1. LAN Gateway Интерфэйс (Zone 1)
+interface GigabitEthernet0/0/0
+ description LAN-STAFF-GATEWAY
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+ exit
+
+! 2. DMZ Server Gateway Интерфэйс (Zone 2)
+interface GigabitEthernet0/0/1
+ description SERVER-DMZ-GATEWAY
+ ip address 192.168.2.1 255.255.255.0
+ no shutdown
+ exit
+
+! 3. LAN компьютеруудад зориулсан DHCP Pool (Сонголттой)
+ip dhcp excluded-address 192.168.1.1 192.168.1.9
+ip dhcp pool POOL-STAFF-LAN
+ network 192.168.1.0 255.255.255.0
+ default-router 192.168.1.1
+ dns-server 192.168.2.10
+ domain-name mil-cyber.hq
+ exit
+
+! 4. Хадгалах
+end
+write memory</pre>
+          </div>
+        </div>
+
+        <!-- Step 2: Switch SW-LAN CLI -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs border border-emerald-500/30">2</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 2: SW-LAN Свичийн Удирдлагын IP Тохиргоо</span>
+            </div>
+            <button onclick="copyCode('cli-sw-lan')" class="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-sw-lan" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+
+hostname SW-LAN
+no ip domain-lookup
+
+interface Vlan1
+ ip address 192.168.1.2 255.255.255.0
+ no shutdown
+ exit
+
+ip default-gateway 192.168.1.1
+
+end
+write memory</pre>
+          </div>
+        </div>
+
+        <!-- Step 3: Server-PT GUI Configuration -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-xs border border-amber-500/30">3</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 3: Server-PT дээр DNS & HTTP Үйлчилгээ Тохируулах (GUI)</span>
+            </div>
+            <span class="text-[10px] text-amber-300 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">Services Setup</span>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300 space-y-3 text-[11px] leading-relaxed">
+            <div>
+              <strong class="text-white">A. Сүлжээний Тохиргоо (Desktop ➔ IP Configuration):</strong><br>
+              • IP Address: <code class="text-emerald-300">192.168.2.10</code> | Subnet Mask: <code class="text-emerald-300">255.255.255.0</code><br>
+              • Default Gateway: <code class="text-amber-300">192.168.2.1</code> | DNS Server: <code class="text-emerald-300">127.0.0.1</code> (эсвэл 192.168.2.10)
+            </div>
+            <div class="border-t border-tactical-border/50 pt-2">
+              <strong class="text-white">B. DNS Үйлчилгээ Идэвхжүүлэх (Services ➔ DNS):</strong><br>
+              1. DNS Service: <strong class="text-emerald-400">ON</strong> болгоно.<br>
+              2. <strong>A Record нэмэх:</strong> Name: <code class="text-cyan-300">srv.mil-cyber.hq</code>, Type: <code>A Record</code>, Address: <code class="text-emerald-300">192.168.2.10</code> ➔ [Add] товшино.<br>
+              3. <strong>CNAME Record нэмэх:</strong> Name: <code class="text-cyan-300">www.mil-cyber.hq</code>, Type: <code>CNAME</code>, Host Name: <code class="text-cyan-300">srv.mil-cyber.hq</code> ➔ [Add] товшино.
+            </div>
+            <div class="border-t border-tactical-border/50 pt-2">
+              <strong class="text-white">C. HTTP Web Үйлчилгээ (Services ➔ HTTP):</strong><br>
+              1. HTTP & HTTPS: <strong class="text-emerald-400">ON</strong> байгааг баталгаажуулна.<br>
+              2. <code>index.html</code> файлын хажууд байх [edit] товшиж дараах тактик веб текстийг оруулаад [Save] дарна:<br>
+              <code class="text-cyan-300 bg-black/60 p-2 rounded block mt-1">
+                &lt;h1&gt;MIL-CYBER HQ CENTRAL SERVER&lt;/h1&gt;&lt;p&gt;HTTP & DNS RESOLUTION SUCCESSFUL (PORT 80/53)&lt;/p&gt;
+              </code>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INTERACTIVE PROTOCOL & PACKET FLOW SIMULATOR       -->
+    <!-- ========================================================= -->
+    <section id="tab-simulator" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-4 font-mono text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-tactical-border/60 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-cyan-400 flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4"></i> Протокол & Багцын Урсгалын Интерактив Симулятор
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Шинжлэх ухааны командуудыг сонгон багц илгээж, OSI загварын толгой (Header) болон RTT, TTL-ийн бодит хувирлыг ажиглана уу.</p>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="sim-proto-mode" class="bg-tactical-surface border border-tactical-border text-cyan-300 rounded px-2.5 py-1 text-xs">
+              <option value="DNS">1. nslookup srv.mil-cyber.hq (DNS UDP 53)</option>
+              <option value="PING">2. ping 192.168.2.10 (ICMP Type 8 & 0)</option>
+              <option value="TRACERT">3. tracert 192.168.2.10 (TTL Exceeded Hop Probe)</option>
+              <option value="HTTP">4. Web Browser HTTP GET (TCP 3-Way Handshake)</option>
+            </select>
+            <button onclick="launchProtoSim()" class="px-4 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs flex items-center gap-1.5 transition hud-glow-cyan shrink-0">
+              <i data-lucide="play" class="w-4 h-4"></i> ШИНЖИЛГЭЭ ЭХЛҮҮЛЭХ
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-Step Visual Progress Tracker -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-center text-[10px]">
+          <div id="proto-step-1" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">1. Frame Formulation</span>
+            L2 Ethernet II + L3 IP + L4 Proto
+          </div>
+          <div id="proto-step-2" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">2. Gateway Hop (R1)</span>
+            TTL Decrement (TTL=TTL-1) & L2 Rewrite
+          </div>
+          <div id="proto-step-3" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">3. Server DMZ Receipt</span>
+            Destination Port 53 / 80 Processing
+          </div>
+          <div id="proto-step-4" class="p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400">
+            <span class="font-bold block text-white mb-1">4. Host Reception</span>
+            Resolution / Reply Complete
+          </div>
+        </div>
+
+        <!-- Real-Time Packet Header Inspector -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-2 font-mono text-[10.5px]">
+          <div class="bg-black/70 p-3 rounded border border-tactical-border">
+            <span class="text-slate-400 block text-[9.5px]">LAYER 2 (ETHERNET II):</span>
+            <div id="hdr-l2" class="text-cyan-300 font-bold mt-1">Src: PC-ALPHA MAC<br>Dst: R1-HQ G0/0/0 MAC</div>
+          </div>
+          <div class="bg-black/70 p-3 rounded border border-tactical-border">
+            <span class="text-slate-400 block text-[9.5px]">LAYER 3 (IPv4 PACKET):</span>
+            <div id="hdr-l3" class="text-emerald-300 font-bold mt-1">Src: 192.168.1.10<br>Dst: 192.168.2.10 | TTL: 128</div>
+          </div>
+          <div class="bg-black/70 p-3 rounded border border-tactical-border">
+            <span class="text-slate-400 block text-[9.5px]">LAYER 4 (TRANSPORT):</span>
+            <div id="hdr-l4" class="text-amber-300 font-bold mt-1">Proto: UDP<br>Sport: 53214 ➔ Dport: 53</div>
+          </div>
+          <div class="bg-black/70 p-3 rounded border border-tactical-border">
+            <span class="text-slate-400 block text-[9.5px]">LAYER 7 (PAYLOAD / MSG):</span>
+            <div id="hdr-l7" class="text-purple-300 font-bold mt-1">DNS Query: srv.mil-cyber.hq<br>Class: IN | Type: A</div>
+          </div>
+        </div>
+
+        <!-- Dynamic Output Console Log -->
+        <div class="p-4 bg-tactical-bg rounded-lg border border-tactical-border">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2 text-[11px] mb-2">
+            <span class="text-slate-400">PROTOCOL FLOW ANALYSIS:</span>
+            <span id="sim-proto-badge" class="px-2.5 py-0.5 rounded bg-tactical-surface text-slate-400 font-bold">
+              IDLE
+            </span>
+          </div>
+          <div id="sim-proto-log" class="space-y-1.5 text-[11px] text-slate-300 min-h-[90px]">
+            <div class="text-slate-500 italic">'Шинжилгээ эхлүүлэх' товчлуур дээр дарж сүлжээний багцын бодит хувирлыг харна уу.</div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: VIRTUAL COMMAND TERMINAL (PC-ALPHA)                -->
+    <!-- ========================================================= -->
+    <section id="tab-terminal" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">TACTICAL CLIENT RECON TERMINAL</span>
+          <h2 class="text-base font-bold text-white mt-0.5">PC-ALPHA Command Prompt (192.168.1.10)</h2>
+          <p class="text-slate-400 mt-1">
+            <code class="text-cyan-300">ipconfig</code>, <code class="text-cyan-300">ping</code>, <code class="text-cyan-300">tracert</code>, <code class="text-cyan-300">nslookup</code> командууд дэмжигдсэн.
+          </p>
+        </div>
+
+        <!-- Quick Command Buttons -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button onclick="runTermCmd('ipconfig /all')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition">
+            ipconfig /all
+          </button>
+          <button onclick="runTermCmd('ping srv.mil-cyber.hq')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition">
+            ping srv.mil-cyber.hq
+          </button>
+          <button onclick="runTermCmd('tracert 192.168.2.10')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition">
+            tracert 192.168.2.10
+          </button>
+          <button onclick="runTermCmd('nslookup srv.mil-cyber.hq')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition">
+            nslookup domain
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Window -->
+      <div class="bg-black/95 rounded-lg border border-tactical-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-tactical-surface px-4 py-2 border-b border-tactical-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span class="text-slate-300 font-bold ml-2">PC-ALPHA: Command Prompt (Microsoft Windows [Version 10.0.19045])</span>
+          </div>
+          <span class="text-[10px] text-cyan-400 font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span> CONSOLE ACTIVE
+          </span>
+        </div>
+
+        <div id="term-screen" class="p-4 overflow-y-auto custom-scrollbar text-cyan-300 min-h-[300px] max-h-[420px] space-y-2">
+          <div class="text-slate-400">
+            Cisco Packet Tracer 9.0.1 Protocol Diagnostic Console<br>
+            Host: PC-ALPHA | Local NIC: FastEthernet0 (192.168.1.10/24)<br><br>
+            <span class="text-cyan-400 font-bold">Зөвлөмж:</span> Дараах тушаалуудыг бичиж шинжилгээ хийнэ үү:<br>
+            • <code class="text-white">ipconfig</code> эсвэл <code class="text-white">ipconfig /all</code> (IP тохиргоо)<br>
+            • <code class="text-white">ping 192.168.1.1</code> (Gateway хүрэх шалгалт)<br>
+            • <code class="text-white">ping 192.168.2.10</code> (DMZ Server IP ping)<br>
+            • <code class="text-white">ping srv.mil-cyber.hq</code> (DNS-ээр нэр тайлж пинг хийх)<br>
+            • <code class="text-white">tracert 192.168.2.10</code> (Чиглүүлэгчээр дамжсан замыг шалгах)<br>
+            • <code class="text-white">nslookup srv.mil-cyber.hq</code> (A Record шалгах)<br>
+            • <code class="text-white">nslookup www.mil-cyber.hq</code> (CNAME Record шалгах)<br>
+            • <code class="text-white">clear</code> (дэлгэц цэвэрлэх)<br>
+          </div>
+        </div>
+
+        <!-- Terminal Input Bar -->
+        <div class="p-3 bg-tactical-surface/80 border-t border-tactical-border flex items-center space-x-2">
+          <span class="text-cyan-400 font-bold select-none">C:\Users\PC-ALPHA&gt; </span>
+          <input type="text" id="term-input" placeholder="Командоо бичнэ үү (Жишээ нь: ping srv.mil-cyber.hq) ..." 
+                 class="bg-transparent border-none outline-none text-cyan-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="handleTermInput()" class="px-3 py-1 bg-cyan-500/20 hover:bg-cyan-500 hover:text-black text-cyan-300 border border-cyan-500/40 rounded transition">
+            EXEC
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: 4 REAL-WORLD TROUBLESHOOTING DRILLS                -->
+    <!-- ========================================================= -->
+    <section id="tab-drills" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border">
+        <h2 class="text-base font-mono font-bold text-amber-400 uppercase flex items-center gap-2">
+          <i data-lucide="wrench" class="w-5 h-5"></i> Сүлжээний Шинжилгээний 4 Бодит Алдаа ба Оношилгоо (Troubleshooting Drills)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Packet Tracer лабораторид хамгийн түгээмэл үүсдэг сүлжээний доголдлуудыг шинжлэх ухааны аргаар илрүүлж засах аргачлал.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Drill 1: DNS Server IP Typo -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-cyan-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 1: "DNS IP Typo: IP руу пинг очих мөртлөө Домэйн ажиллахгүй байх"</span>
+            <span class="text-[10px] text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">DNS FAILURE</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> <code>ping 192.168.2.10</code> хийхэд 100% амжилттай байгаа боловч <code>ping srv.mil-cyber.hq</code> хийх үед <em>"Ping request could not find host srv.mil-cyber.hq. Please check the name and try again."</em> гэж алдаа заана.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> <code>nslookup srv.mil-cyber.hq</code> комманд өгөхөд <em>"DNS request timed out"</em> гэв. PC дээр <code>ipconfig /all</code> шалгахад DNS Server-ийг андуурч <strong>192.168.1.10</strong> гэж бичсэн байв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> PC-ийн IP Configuration цонхонд DNS Server-ийг Серверийн бодит хаяг болох <code class="text-emerald-300 font-bold">192.168.2.10</code> болгон засна.</p>
+          </div>
+        </div>
+
+        <!-- Drill 2: Missing Default Gateway on Server -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-amber-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 2: "Сервер дээр Default Gateway орхигдсоноос өөр дэд сүлжээнээс хандаж болохгүй байх"</span>
+            <span class="text-[10px] text-amber-400 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">NO GATEWAY</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> PC-ALPHA (192.168.1.10) нь Gateway 192.168.1.1 рүү хүрч байгаа мөртлөө 192.168.2.10 сервер рүү пинг хийхэд <em>"Request timed out"</em> болж тасарна.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> <code>tracert 192.168.2.10</code> хийхэд 1-р hop (192.168.1.1) гараад 2-р hop дээр тасарч байв. Сервер дээр багц очсон боловч хариу багцыг (Echo Reply) буцааж 192.168.1.0 сүлжээ рүү чиглүүлэх Gateway тохируулаагүй (хоосон) байв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Server-PT-ийн Default Gateway хэсэгт түүний холбогдсон роутерын порт болох <code class="text-amber-300 font-bold">192.168.2.1</code>-ийг оруулснаар сүлжээ хооронд багц эргэж ирнэ.</p>
+          </div>
+        </div>
+
+        <!-- Drill 3: DNS Service Disabled on Server-PT -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-rose-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 3: "Server-PT дээр DNS Service-ийг 'ON' болгохоо мартах"</span>
+            <span class="text-[10px] text-rose-400 bg-rose-950 px-2 py-0.5 rounded border border-rose-800">SERVICE OFF</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> IP хаяглалт болон кабель 100% зөв хэдий ч <code>nslookup srv.mil-cyber.hq</code> хийхэд <em>"*** Can't find server: No response from server"</em> гэж алдаа заана.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Оюутан A Record-оо нэмсэн боловч Packet Tracer-ийн үндсэн тохиргоогоор ирдэг DNS Service радио товчийг <strong>OFF</strong> төлөвт нь үлдээсэн байв (Порт 53 хаалттай).</p>
+            <p>🛠️ <strong>Засварлах:</strong> Server-PT ➔ <strong>Services ➔ DNS</strong> цэс рүү ороод радио товчийг <strong class="text-emerald-400 font-bold">ON</strong> болгоно.</p>
+          </div>
+        </div>
+
+        <!-- Drill 4: Router Interface Shutdown -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-purple-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 4: "Роутерын G0/0/1 интерфэйс унтраалттай (Shutdown) байх"</span>
+            <span class="text-[10px] text-purple-400 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">ADMIN DOWN</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5 leading-relaxed">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> PC-ALPHA-аас 192.168.2.10 руу пинг хийхэд <em>"Reply from 192.168.1.1: Destination Host Unreachable"</em> гэж чиглүүлэгчээс шууд буцаана.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Роутер дээр <code>show ip interface brief</code> тушаал өгөхөд G0/0/1 интерфейсийн статус нь <strong>administratively down</strong> байв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Чиглүүлэгчийн G0/0/1 порт руу орж <code class="text-emerald-300 font-bold">no shutdown</code> коммандаар портыг асаана.</p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: 10 CCNA ASSESSMENT QUIZ & REPORT GENERATOR         -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <!-- Quiz Header -->
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">МЭДЛЭГИЙН ҮНЭЛГЭЭ // ASSESSMENT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">Сүлжээний Протокол & Командуудын 10 Сорил Тест</h2>
+          <p class="text-slate-300 mt-1">CCNA түвшний 10 асуулт. Хариултаа сонгон зөв/бурууг шалгаж тайлбарыг уншина уу.</p>
+        </div>
+
+        <div class="bg-tactical-surface px-4 py-2 rounded-lg border border-tactical-border text-center shrink-0">
+          <span class="text-[10px] text-slate-400 block">ОНОО</span>
+          <span id="quiz-score" class="text-xl font-bold text-cyan-400">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Rendered via JS -->
+      </div>
+
+      <div class="flex justify-end pt-2 font-mono text-xs">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded bg-tactical-surface hover:bg-tactical-border text-slate-300 flex items-center gap-2 border border-tactical-border transition font-bold">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+      <!-- Official Report Generator -->
+      <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-4 font-mono text-xs mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-tactical-border/60 pb-3">
+          <div>
+            <span class="text-[10px] text-cyan-400 font-bold uppercase tracking-widest">ДАДЛАГЫН ТАЙЛАН // REPORT GENERATOR</span>
+            <h3 class="text-base font-bold text-white mt-0.5">Лабораторийн Албан Ёсны Тайлан Үүсгэгч</h3>
+          </div>
+          <button onclick="copyReport()" class="px-3.5 py-2 rounded bg-cyan-500/20 hover:bg-cyan-500 hover:text-black text-cyan-300 border border-cyan-500/40 text-xs font-bold transition flex items-center gap-2 shrink-0">
+            <i data-lucide="copy" class="w-4 h-4"></i> ТАЙЛАНГ БҮРЭН ХУУЛАХ (MARKDOWN)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Бат-Эрдэнэ" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-code" value="B220910045" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Огноо:</label>
+            <input type="text" id="rep-date" value="2026-10-28" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Үүсгэгдсэн Тайлан (Markdown Format):</label>
+          <pre id="report-output" class="bg-black/90 p-4 rounded-lg border border-tactical-border text-cyan-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[350px]">
+          </pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-tactical-border/70 bg-tactical-card/70 mt-12 py-5 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ // СЭДЭВ 2. ХИЧЭЭЛ 3: ШИНЖЛЭХ УХААНЫ СҮЛЖЭЭНИЙ КОМАНДУУД</span>
+      <span class="text-cyan-400/80">LAB ENVIRONMENT: CISCO PACKET TRACER 9.0.1 (1 ROUTER, 1 SWITCH, 2 PC, 1 SERVER)</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT ENGINE -->
+  <script>
+    // Procedural Audio Synthesizer (Web Audio API)
+    let audioEnabled = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playBeep(freq = 750, duration = 0.05, type = 'sine') {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('audio-toggle');
+      if (audioEnabled) {
+        btn.innerHTML = '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: АСЛАА");
+      } else {
+        btn.innerHTML = '<i data-lucide="volume-x" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: УНТРААЛАА");
+      }
+      lucide.createIcons();
+    }
+
+    // Tab Navigation
+    function switchTab(tabId) {
+      playBeep(800, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === tabId) {
+          btn.classList.add('bg-cyan-500/15', 'text-cyan-400', 'border-cyan-500/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-cyan-500/15', 'text-cyan-400', 'border-cyan-500/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.innerText = msg;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2500);
+    }
+
+    function copyCode(elementId) {
+      playBeep(950, 0.06);
+      const text = document.getElementById(elementId).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("СКРИПТ ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("СКРИПТ ХУУЛАГДЛАА!");
+      });
+    }
+
+    // =========================================================
+    // PROTOCOL & PACKET FLOW SIMULATOR LOGIC
+    // =========================================================
+    let protoSimBusy = false;
+
+    function launchProtoSim() {
+      if (protoSimBusy) return;
+      protoSimBusy = true;
+      playBeep(650, 0.05);
+
+      const mode = document.getElementById('sim-proto-mode').value;
+      const log = document.getElementById('sim-proto-log');
+      const badge = document.getElementById('sim-proto-badge');
+      const steps = [1, 2, 3, 4].map(i => document.getElementById(`proto-step-${i}`));
+      const hdrL2 = document.getElementById('hdr-l2');
+      const hdrL3 = document.getElementById('hdr-l3');
+      const hdrL4 = document.getElementById('hdr-l4');
+      const hdrL7 = document.getElementById('hdr-l7');
+
+      steps.forEach(s => s.className = "p-2.5 rounded bg-tactical-surface border border-tactical-border transition text-slate-400");
+      log.innerHTML = '';
+      badge.className = "px-2.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500 font-bold";
+      badge.innerText = `RUNNING [${mode}]...`;
+
+      if (mode === "DNS") {
+        hdrL2.innerHTML = "Src: 0001.63A1.1111 (PC)<br>Dst: 0001.9654.0001 (R1 G0/0/0)";
+        hdrL3.innerHTML = "Src: 192.168.1.10<br>Dst: 192.168.2.10 | TTL: 128";
+        hdrL4.innerHTML = "Proto: UDP (17)<br>Sport: 54120 ➔ Dport: 53";
+        hdrL7.innerHTML = "Query: srv.mil-cyber.hq<br>Type: A Record (IPv4)";
+
+        setTimeout(() => {
+          playBeep(700, 0.05);
+          steps[0].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-cyan-400 font-bold">[1. DNS FORMULATION]:</span> PC-ALPHA нь <code>srv.mil-cyber.hq</code> нэрийг тайлуулахын тулд UDP порт 53 руу DNS Query багц үүсгэв.</div>`;
+        }, 400);
+
+        setTimeout(() => {
+          playBeep(850, 0.05);
+          steps[1].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-amber-400 font-bold">[2. GATEWAY ROUTING]:</span> R1-HQ нь багцыг G0/0/0 дээр хүлээн авч, TTL-ийг 128 ➔ 127 болгон хорогдуулаад G0/0/1 (DMZ) интерфэйсээр дамжуулав.</div>`;
+        }, 1500);
+
+        setTimeout(() => {
+          playBeep(950, 0.06);
+          steps[2].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-purple-400 font-bold">[3. DNS RESOLUTION]:</span> Сервер SRV-HQ өөрийн бүртгэлээс <code>srv.mil-cyber.hq ➔ 192.168.2.10</code> гэсэн A Record-ийг олж DNS Response багц бэлдэв.</div>`;
+        }, 2600);
+
+        setTimeout(() => {
+          playBeep(1100, 0.08);
+          steps[3].className = "p-2.5 rounded bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold hud-glow-emerald";
+          log.innerHTML += `<div><span class="text-emerald-400 font-bold">[4. RESOLUTION COMPLETE]:</span> PC-ALPHA хариуг хүлээн авлаа. <strong>Name: srv.mil-cyber.hq | Address: 192.168.2.10</strong>. DNS амжилттай тайлагдлаа!</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500 font-bold";
+          badge.innerText = "DNS SUCCESS (200 OK)";
+          protoSimBusy = false;
+        }, 3700);
+
+      } else if (mode === "PING") {
+        hdrL2.innerHTML = "Src: 0001.63A1.1111 (PC)<br>Dst: 0001.9654.0001 (R1)";
+        hdrL3.innerHTML = "Src: 192.168.1.10<br>Dst: 192.168.2.10 | TTL: 128";
+        hdrL4.innerHTML = "Proto: ICMP (1)<br>Type: 8 (Echo Request)";
+        hdrL7.innerHTML = "Data: 32 bytes (abcdefghijkl...)<br>Checksum: 0x4a2c";
+
+        setTimeout(() => {
+          playBeep(700, 0.05);
+          steps[0].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-cyan-400 font-bold">[1. ICMP ECHO REQ]:</span> PC-ALPHA нь <code>192.168.2.10</code> рүү ICMP Type 8 (Echo Request) багцыг 32 байт ачаатайгаар илгээв.</div>`;
+        }, 400);
+
+        setTimeout(() => {
+          playBeep(850, 0.05);
+          steps[1].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-amber-400 font-bold">[2. ROUTER TRANSIT]:</span> R1-HQ нь чиглүүлэлтийн хүснэгтийн дагуу G0/0/0-оос G0/0/1 рүү дамжуулав (TTL: 128 ➔ 127).</div>`;
+        }, 1500);
+
+        setTimeout(() => {
+          playBeep(950, 0.06);
+          steps[2].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-emerald-400 font-bold">[3. ICMP ECHO REPLY]:</span> Сервер хүлээн авч, ICMP Type 0 (Echo Reply) болгон хувирган буцаав.</div>`;
+        }, 2600);
+
+        setTimeout(() => {
+          playBeep(1100, 0.08);
+          steps[3].className = "p-2.5 rounded bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold hud-glow-emerald";
+          log.innerHTML += `<div><span class="text-emerald-400 font-bold">[4. PING SUCCESS]:</span> Reply from 192.168.2.10: bytes=32 time&lt;1ms TTL=127. Холболт 100% найдвартай ажиллав.</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500 font-bold";
+          badge.innerText = "ICMP PING OK (0% LOSS)";
+          protoSimBusy = false;
+        }, 3700);
+
+      } else if (mode === "TRACERT") {
+        hdrL2.innerHTML = "Src: 0001.63A1.1111 (PC)<br>Dst: 0001.9654.0001 (R1)";
+        hdrL3.innerHTML = "Src: 192.168.1.10<br>Dst: 192.168.2.10 | TTL: 1 ➔ 2";
+        hdrL4.innerHTML = "Proto: ICMP (1)<br>Type: 11 (Time Exceeded)";
+        hdrL7.innerHTML = "Probe: TTL=1 (Hop 1) & TTL=2 (Hop 2)<br>Payload: Traceroute probe";
+
+        setTimeout(() => {
+          playBeep(700, 0.05);
+          steps[0].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-cyan-400 font-bold">[PROBE 1 - TTL=1]:</span> PC-ALPHA нь TTL=1 утгатай багцыг 192.168.2.10 чиглэлд илгээв.</div>`;
+        }, 400);
+
+        setTimeout(() => {
+          playBeep(850, 0.05);
+          steps[1].className = "p-2.5 rounded bg-amber-950 border border-amber-400 text-amber-300 font-bold hud-glow-amber";
+          log.innerHTML += `<div><span class="text-amber-400 font-bold">[HOP 1 EXPIRED]:</span> R1-HQ (192.168.1.1) нь TTL=0 болсон тул багцыг унагаж, <strong>ICMP Type 11 (Time Exceeded)</strong> буцаав. <strong class="text-white">Hop 1: 192.168.1.1 (1ms)</strong> тодорхой болов!</div>`;
+        }, 1500);
+
+        setTimeout(() => {
+          playBeep(950, 0.06);
+          steps[2].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-purple-400 font-bold">[PROBE 2 - TTL=2]:</span> PC-ALPHA нь TTL=2 утгатай багц илгээв. R1-HQ дээр TTL=1 болон өнгөрч серверт хүрэв.</div>`;
+        }, 2600);
+
+        setTimeout(() => {
+          playBeep(1100, 0.08);
+          steps[3].className = "p-2.5 rounded bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold hud-glow-emerald";
+          log.innerHTML += `<div><span class="text-emerald-400 font-bold">[HOP 2 REACHED]:</span> Сервер 192.168.2.10 хүлээн авч Echo Reply буцаав. <strong class="text-white">Hop 2: 192.168.2.10 (1ms)</strong>. Trace complete!</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500 font-bold";
+          badge.innerText = "TRACERT FINISHED (2 HOPS)";
+          protoSimBusy = false;
+        }, 3700);
+
+      } else { // HTTP
+        hdrL2.innerHTML = "Src: 0001.63A1.1111 (PC)<br>Dst: 0001.9654.0001 (R1)";
+        hdrL3.innerHTML = "Src: 192.168.1.10<br>Dst: 192.168.2.10 | TTL: 128";
+        hdrL4.innerHTML = "Proto: TCP (6)<br>Flags: [SYN] ➔ [SYN, ACK] ➔ [ACK]";
+        hdrL7.innerHTML = "GET /index.html HTTP/1.1<br>Host: srv.mil-cyber.hq";
+
+        setTimeout(() => {
+          playBeep(700, 0.05);
+          steps[0].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-cyan-400 font-bold">[TCP 3-WAY HANDSHAKE]:</span> PC-ALPHA нь TCP порт 80 руу [SYN] багц илгээж, Серверээс [SYN, ACK] хүлээн аваад [ACK] илгээн холболт тогтоов.</div>`;
+        }, 400);
+
+        setTimeout(() => {
+          playBeep(850, 0.05);
+          steps[1].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-amber-400 font-bold">[HTTP REQUEST]:</span> Холболт үүссэний дараа <code>GET / HTTP/1.1 (Host: srv.mil-cyber.hq)</code> багцыг илгээв.</div>`;
+        }, 1500);
+
+        setTimeout(() => {
+          playBeep(950, 0.06);
+          steps[2].className = "p-2.5 rounded bg-cyan-950 border border-cyan-400 text-cyan-300 font-bold hud-glow-cyan";
+          log.innerHTML += `<div><span class="text-purple-400 font-bold">[HTTP RESPONSE]:</span> Сервер SRV-HQ нь <strong>HTTP/1.1 200 OK</strong> хариу болон HTML веб хуудсыг буцаав.</div>`;
+        }, 2600);
+
+        setTimeout(() => {
+          playBeep(1100, 0.08);
+          steps[3].className = "p-2.5 rounded bg-emerald-950 border border-emerald-400 text-emerald-300 font-bold hud-glow-emerald";
+          log.innerHTML += `<div><span class="text-emerald-400 font-bold">[RENDER COMPLETE]:</span> PC-ALPHA-ийн вэб хөтөч дээр веб хуудас амжилттай дүрслэгдэв (Content-Length: 148 bytes).</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500 font-bold";
+          badge.innerText = "HTTP 200 OK";
+          protoSimBusy = false;
+        }, 3700);
+      }
+    }
+
+    // =========================================================
+    // VIRTUAL CLIENT COMMAND TERMINAL
+    // =========================================================
+    const termScreen = document.getElementById('term-screen');
+    const termInput = document.getElementById('term-input');
+
+    if (termInput) {
+      termInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') handleTermInput();
+      });
+    }
+
+    function handleTermInput() {
+      const val = termInput.value.trim();
+      if (!val) return;
+      runTermCmd(val);
+      termInput.value = '';
+    }
+
+    function runTermCmd(cmd) {
+      playBeep(850, 0.04);
+      const clean = cmd.trim();
+
+      if (clean.toLowerCase() === 'clear' || clean.toLowerCase() === 'cls') {
+        termScreen.innerHTML = '';
+        return;
+      }
+
+      const userLine = document.createElement('div');
+      userLine.className = 'text-white font-bold mt-2';
+      userLine.innerHTML = `C:\\Users\\PC-ALPHA&gt; <span class="text-cyan-300">${clean}</span>`;
+      termScreen.appendChild(userLine);
+
+      const respLine = document.createElement('div');
+      respLine.className = 'text-slate-300 mt-1 leading-relaxed';
+      const low = clean.toLowerCase();
+
+      if (low === 'help') {
+        respLine.innerHTML = `
+Боломжит тушаалууд:
+- ipconfig / ipconfig /all
+- ping 192.168.1.1 (Gateway)
+- ping 192.168.2.10 (DMZ Server)
+- ping srv.mil-cyber.hq (Domain Ping)
+- tracert 192.168.2.10
+- nslookup srv.mil-cyber.hq
+- nslookup www.mil-cyber.hq
+- arp -a
+- clear / cls (дэлгэц цэвэрлэх)`;
+      } else if (low === 'ipconfig') {
+        respLine.innerHTML = `
+Windows IP Configuration
+
+Ethernet adapter FastEthernet0:
+   Connection-specific DNS Suffix  . : mil-cyber.hq
+   Link-local IPv6 Address . . . . . : fe80::a111:63ff:fea1:1111%12
+   IPv4 Address. . . . . . . . . . . : 192.168.1.10
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.1.1`;
+      } else if (low.includes('ipconfig /all')) {
+        respLine.innerHTML = `
+Windows IP Configuration
+
+   Host Name . . . . . . . . . . . . : PC-ALPHA
+   Primary Dns Suffix  . . . . . . . : mil-cyber.hq
+   Node Type . . . . . . . . . . . . : Hybrid
+   IP Routing Enabled. . . . . . . . : No
+   WINS Proxy Enabled. . . . . . . . : No
+
+Ethernet adapter FastEthernet0:
+   Connection-specific DNS Suffix  . : mil-cyber.hq
+   Description . . . . . . . . . . . : Intel(R) 82574L Gigabit Network Connection
+   Physical Address. . . . . . . . . : 0001.63A1.1111
+   DHCP Enabled. . . . . . . . . . . : No (Static / DHCP Pool Active)
+   IPv4 Address. . . . . . . . . . . : 192.168.1.10(Preferred)
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.1.1
+   DNS Servers . . . . . . . . . . . : 192.168.2.10
+   NetBIOS over Tcpip. . . . . . . . : Enabled`;
+      } else if (low.includes('ping srv.mil-cyber.hq')) {
+        respLine.innerHTML = `
+Pinging srv.mil-cyber.hq [192.168.2.10] with 32 bytes of data:
+Reply from 192.168.2.10: bytes=32 time=1ms TTL=127
+Reply from 192.168.2.10: bytes=32 time<1ms TTL=127
+Reply from 192.168.2.10: bytes=32 time<1ms TTL=127
+Reply from 192.168.2.10: bytes=32 time<1ms TTL=127
+
+Ping statistics for 192.168.2.10:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 1ms, Average = 0ms`;
+      } else if (low.includes('ping 192.168.1.1')) {
+        respLine.innerHTML = `
+Pinging 192.168.1.1 with 32 bytes of data:
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+Reply from 192.168.1.1: bytes=32 time<1ms TTL=255
+
+Ping statistics for 192.168.1.1:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 0ms, Average = 0ms`;
+      } else if (low.includes('ping 192.168.2.10')) {
+        respLine.innerHTML = `
+Pinging 192.168.2.10 with 32 bytes of data:
+Reply from 192.168.2.10: bytes=32 time=1ms TTL=127
+Reply from 192.168.2.10: bytes=32 time<1ms TTL=127
+Reply from 192.168.2.10: bytes=32 time<1ms TTL=127
+Reply from 192.168.2.10: bytes=32 time<1ms TTL=127
+
+Ping statistics for 192.168.2.10:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+Approximate round trip times in milli-seconds:
+    Minimum = 0ms, Maximum = 1ms, Average = 0ms`;
+      } else if (low.includes('tracert')) {
+        respLine.innerHTML = `
+Tracing route to srv.mil-cyber.hq [192.168.2.10]
+over a maximum of 30 hops:
+
+  1    <1 ms    <1 ms    <1 ms  192.168.1.1 (R1-HQ G0/0/0)
+  2     1 ms    <1 ms    <1 ms  192.168.2.10 (SRV-HQ FastEthernet0)
+
+Trace complete.`;
+      } else if (low.includes('nslookup www.mil-cyber.hq')) {
+        respLine.innerHTML = `
+Server:  srv.mil-cyber.hq
+Address:  192.168.2.10
+
+Name:    srv.mil-cyber.hq
+Address:  192.168.2.10
+Aliases:  www.mil-cyber.hq`;
+      } else if (low.includes('nslookup srv.mil-cyber.hq') || low === 'nslookup') {
+        respLine.innerHTML = `
+Server:  srv.mil-cyber.hq
+Address:  192.168.2.10
+
+Name:    srv.mil-cyber.hq
+Address:  192.168.2.10`;
+      } else if (low.includes('arp -a')) {
+        respLine.innerHTML = `
+Interface: 192.168.1.10 --- 0x2
+  Internet Address      Physical Address      Type
+  192.168.1.1           0001.9654.0001        dynamic
+  192.168.1.20          0001.63b2.2222        dynamic`;
+      } else {
+        respLine.innerHTML = `<span class="text-rose-400">Команд олдсонгүй. Тусламж авахын тулд 'help' гэж бичнэ үү.</span>`;
+      }
+
+      termScreen.appendChild(respLine);
+      termScreen.scrollTop = termScreen.scrollHeight;
+    }
+
+    // =========================================================
+    // 10 CCNA ASSESSMENT QUIZ
+    // =========================================================
+    const quizData = [
+      {
+        q: "1. 'ping' комманд сүлжээний төхөөрөмж хооронд хүрэх чадвар шалгахдаа ICMP протоколын ямар төрлийн (Type) багцуудыг харгалзан ашигладаг вэ?",
+        options: [
+          "Type 3 (Destination Unreachable) & Type 11 (Time Exceeded)",
+          "Type 8 (Echo Request) & Type 0 (Echo Reply)",
+          "Type 5 (Redirect) & Type 13 (Timestamp)",
+          "Type 1 (Paging) & Type 2 (ACK)"
+        ],
+        ans: 1,
+        exp: "Ping нь эхлээд ICMP Type 8 (Echo Request) илгээж, хүлээн авсан төхөөрөмжөөс ICMP Type 0 (Echo Reply) хариуг аван RTT саатлыг хэмждэг."
+      },
+      {
+        q: "2. 'tracert' (traceroute) комманд очих зам дахь завсрын чиглүүлэгч (hop)-үүдийг ямар шинжлэх ухааны механизмын тусламжтайгаар илрүүлдэг вэ?",
+        options: [
+          "DNS серверийн кэшийг шалгах замаар",
+          "IP толгой дахь TTL (Time To Live) утгыг 1, 2, 3 гэж дэс дараалан өсгөж, чиглүүлэгч бүрээс ICMP Type 11 (Time Exceeded) хариу цуглуулах замаар",
+          "ARP broadcast цацаж бүх чиглүүлэгчийн MAC-ийг асуух замаар",
+          "TCP SYN багцыг бүх порт руу цацах замаар"
+        ],
+        ans: 1,
+        exp: "Tracert нь багцын TTL-ийг 1-ээс эхлүүлэн илгээдэг. Эхний роутер дээр TTL=0 болж багц хаягдах үед тухайн роутер ICMP Type 11 Time Exceeded буцааснаар өөрийн IP-г илчилдэг."
+      },
+      {
+        q: "3. 'nslookup' комманд домэйн нэрийг IP хаяг руу хөрвүүлэх (Resolution) хүсэлт илгээхдээ ямар протокол болон ямар портын дугаарыг үндсэн горимдоо ашигладаг вэ?",
+        options: [
+          "TCP Port 80",
+          "UDP Port 53",
+          "ICMP Protocol 1",
+          "UDP Port 67"
+        ],
+        ans: 1,
+        exp: "Стандарт DNS query хайлтын хүсэлтүүд нь маш бага хэмжээтэй тул хурдан ажиллагааг хангахын тулд UDP порт 53-аар дамждаг."
+      },
+      {
+        q: "4. Компьютер дээр 'ipconfig /all' тушаал өгөхөд IPv4 Address: 169.254.85.120 гэж гарсан бол энэ нь сүлжээний хувьд ямар асуудал үүссэнийг илтгэх вэ?",
+        options: [
+          "DNS сервер амжилттай тохируулагдсан",
+          "Сүлжээний карт бүрэн унтарсан",
+          "Компьютер DHCP серверээс хариу авч чадалгүй APIPA (Automatic Private IP Addressing) хаяг авсан байна",
+          "Компьютер Public IP хаяг авсан байна"
+        ],
+        ans: 2,
+        exp: "169.254.0.0/16 хаяг нь үйлдлийн систем DHCP серверээс хариу авахгүй тасарсан үед өөртөө автоматаар оноодог APIPA хаяг юм."
+      },
+      {
+        q: "5. Сервер дээр 'www.mil-cyber.hq' нэрийг 'srv.mil-cyber.hq' үндсэн нэрийн нууц нэр/хоч (alias) болгон бүртгэхийн тулд ямар төрлийн DNS бичлэг (Record) үүсгэх ёстой вэ?",
+        options: [
+          "A Record",
+          "MX Record",
+          "CNAME (Canonical Name) Record",
+          "PTR Record"
+        ],
+        ans: 2,
+        exp: "CNAME (Canonical Name) бичлэг нь домэйн нэрийг өөр нэг албан ёсны домэйн нэр (Canonical Name) рүү холбох, хоч нэр өгөхөд ашиглагддаг."
+      },
+      {
+        q: "6. Компьютер (PC-ALPHA) сервер рүү (192.168.2.10) шууд IP-ээр нь пинг хийж болоод байгаа боловч 'srv.mil-cyber.hq' нэрээр нь пинг хийж чадахгүй байвал хамгийн түрүүнд юуг шалгах вэ?",
+        options: [
+          "Кабелийн төрлийг",
+          "PC дээр тохируулсан DNS серверийн IP хаяг зөв эсэх, болон DNS үйлчилгээ ажиллаж байгаа эсэхийг",
+          "Свичийн Vlan1-ийг",
+          "Компьютерийн MAC хаягийг"
+        ],
+        ans: 1,
+        exp: "IP-ээр харилцаж байгаа нь L1-L3 холболт бүрэн ажиллаж байгааг батална. Харин нэрээр болохгүй байгаа нь DNS тохиргоо (DNS IP, DNS Service) буруу байгааг илтгэнэ."
+      },
+      {
+        q: "7. Компьютер вэб серверээс HTTP хуудсыг татахын өмнө TCP түвшинд ямар дарааллаар 3-Way Handshake холболт тогтоодог вэ?",
+        options: [
+          "ACK ➔ SYN ➔ FIN",
+          "SYN ➔ SYN-ACK ➔ ACK",
+          "GET ➔ POST ➔ 200 OK",
+          "HELLO ➔ DBD ➔ LSR"
+        ],
+        ans: 1,
+        exp: "Найвартай холболт чиглэсэн TCP протокол нь Client SYN ➔ Server SYN-ACK ➔ Client ACK гэсэн 3 үе шаттайгаар гар барьж сесс үүсгэдэг."
+      },
+      {
+        q: "8. PC-ээс Сервер рүү 'ping 192.168.2.10' хийхэд хариу багцын TTL утга анх 128 байснаас 127 болж ирсэн шалтгаан юу вэ?",
+        options: [
+          "Свич дээр багц удааширсан",
+          "Багц замдаа 1 ширхэг L3 чиглүүлэгч (R1-HQ)-ээр дамжин өнгөрөхөд TTL нь 1-ээр хорогдсон тул",
+          "DNS сервер багцыг өөрчилсөн",
+          "Кабель дээр алдагдал гарсан"
+        ],
+        ans: 1,
+        exp: "Чиглүүлэгч бүр багцыг дамжуулахдаа гогцоо үүсэхээс сэргийлж IP толгой дахь TTL утгыг 1-ээр хасдаг (128 - 1 hop = 127)."
+      },
+      {
+        q: "9. Сервер дээр Default Gateway тохируулаагүй үед өөр дэд сүлжээнээс ирсэн пинг яагаад 'Request Timed Out' болдог вэ?",
+        options: [
+          "Сервер рүү багц ерөөсөө очихгүй",
+          "Сервер хүсэлтийг хүлээн авсан боловч хариу багцыг (Echo Reply) буцааж өөр сүлжээ рүү чиглүүлэх гарцаа мэдэхгүй тул хаядаг",
+          "DNS сервер унтарсан",
+          "Свич портоо хаадаг"
+        ],
+        ans: 1,
+        exp: "Хүсэлтийн багц серверт хүрч очдог боловч буцах багцыг (Reply) илгээгч сүлжээ рүү явуулах чиглүүлэгч (Gateway)-ээ сервер мэдэхгүй тул унагадаг."
+      },
+      {
+        q: "10. 'nslookup' коммандыг параметр өгөхгүйгээр ганцааранг нь ажиллуулах үед ямар горимд шилждэг вэ?",
+        options: [
+          "Silent mode",
+          "Interactive mode (Интерактив горим, хэрэглэгч дараалан олон асуулга тавих боломжтой)",
+          "Background daemon mode",
+          "Debugging error mode"
+        ],
+        ans: 1,
+        exp: "Параметр өгөхгүй үед '>' тэмдэгт бүхий интерактив горимд ордог бөгөөд 'server [IP]' коммандаар хүссэн DNS серверээ сонгож хайлт хийж болдог."
+      }
+    ];
+
+    let userAnswers = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizData.map((q, idx) => `
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-3" id="q-box-${idx}">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${q.q}</p>
+          <div class="space-y-2 font-mono text-xs">
+            ${q.options.map((opt, optIdx) => `
+              <button onclick="handleQuizAns(${idx}, ${optIdx})" id="q-opt-${idx}-${optIdx}" 
+                      class="w-full text-left p-2.5 rounded transition border border-tactical-border/80 bg-tactical-bg hover:border-cyan-400 text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + optIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="q-exp-${idx}" class="hidden p-3 rounded text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function handleQuizAns(qIdx, optIdx) {
+      if (userAnswers[qIdx] !== undefined) return;
+      userAnswers[qIdx] = optIdx;
+
+      const q = quizData[qIdx];
+      const isCorrect = (optIdx === q.ans);
+      playBeep(isCorrect ? 1000 : 350, 0.08);
+
+      const selBtn = document.getElementById(`q-opt-${qIdx}-${optIdx}`);
+      const corBtn = document.getElementById(`q-opt-${qIdx}-${q.ans}`);
+      const expBox = document.getElementById(`q-exp-${qIdx}`);
+
+      if (isCorrect) {
+        selBtn.classList.add('bg-cyan-950/80', 'border-cyan-400', 'text-cyan-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-cyan-950/30 border-cyan-500/50 text-cyan-300 block";
+        expBox.innerHTML = `<strong>ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        selBtn.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-300');
+        corBtn.classList.add('bg-cyan-950/80', 'border-cyan-400', 'text-cyan-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expBox.innerHTML = `<strong>БУРУУ ХАРИУЛТ!</strong> (Зөв хариулт: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      updateQuizScore();
+      updateReportText();
+    }
+
+    function updateQuizScore() {
+      let correct = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizData[k].ans) correct++;
+      });
+      document.getElementById('quiz-score').innerText = `${correct} / 10`;
+    }
+
+    function resetQuiz() {
+      playBeep(650, 0.05);
+      userAnswers = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = `0 / 10`;
+      showToast("СОРИЛ ДАХИН ЭХЭЛЛЭЭ");
+      updateReportText();
+    }
+
+    // =========================================================
+    // OFFICIAL LAB REPORT GENERATOR
+    // =========================================================
+    function updateReportText() {
+      const name = document.getElementById('rep-name').value || "Б. Бат-Эрдэнэ";
+      const code = document.getElementById('rep-code').value || "B220910045";
+      const date = document.getElementById('rep-date').value || "2026-10-28";
+
+      let correct = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizData[k].ans) correct++;
+      });
+
+      const md = `# ЛАБОРАТОРИЙН ТАЙЛАН: СҮЛЖЭЭНИЙ ПРОТОКОЛЫН ШИНЖИЛГЭЭ БА КОМАНДУУД
+**Хичээл:** Сүлжээний Маршрутчлал ба Шилжүүлэгч
+**Сэдэв 2. Хичээл 3:** Сүлжээний протоколуудын холболтыг холбох, шинжлэх ухааны үндсэн сүлжээний командуудыг турших
+**Оюутны Нэр:** ${name}
+**Оюутны Код:** ${code}
+**Гүйцэтгэсэн Огноо:** ${date}
+**Сорилын Үнэлгээ:** ${correct} / 10 (${correct * 10}%)
+
+---
+
+### 1. СҮЛЖЭЭНИЙ ТОПОЛОГИ БА ХАЯГЛАЛТ
+- **Router R1-HQ (Cisco 2911/4321):**
+  * G0/0/0 (LAN Gateway): 192.168.1.1 /24
+  * G0/0/1 (DMZ Gateway): 192.168.2.1 /24
+- **Switch SW-LAN (Catalyst 2960):** Vlan1 SVI 192.168.1.2 /24 (GW: 192.168.1.1)
+- **Ажлын Станцууд:**
+  * PC-ALPHA: 192.168.1.10 /24 | GW: 192.168.1.1 | DNS: 192.168.2.10
+  * PC-BRAVO: 192.168.1.20 /24 | GW: 192.168.1.1 | DNS: 192.168.2.10
+- **Сервер (SRV-HQ):**
+  * IP: 192.168.2.10 /24 | GW: 192.168.2.1
+  * DNS A Record: srv.mil-cyber.hq ➔ 192.168.2.10
+  * DNS CNAME: www.mil-cyber.hq ➔ srv.mil-cyber.hq
+  * HTTP Web Service: Port 80 ON
+
+---
+
+### 2. ШИНЖЛЭХ УХААНЫ ТУШААЛУУДЫН ТУРШИЛТ БА ҮР ДҮН
+1. **ipconfig /all:**
+   * Бүх сүлжээний адаптерийн MAC хаяг, IP, Subnet Mask, Gateway, DNS хаяг бүрэн тохируулагдсаныг шалгав.
+2. **ping 192.168.2.10 & ping srv.mil-cyber.hq:**
+   * ICMP Type 8 (Echo Request) ба Type 0 (Echo Reply) амжилттай солилцов.
+   * RTT саатал < 1ms, 0% loss, TTL=127 (R1 чиглүүлэгчээр 1 hop дамжсан тул 128 - 1 = 127).
+3. **tracert 192.168.2.10:**
+   * Hop 1: 192.168.1.1 (R1-HQ) - ICMP Type 11 Time Exceeded
+   * Hop 2: 192.168.2.10 (SRV-HQ) - Trace complete.
+4. **nslookup srv.mil-cyber.hq:**
+   * Server: srv.mil-cyber.hq [192.168.2.10]
+   * Name: srv.mil-cyber.hq | Address: 192.168.2.10. UDP 53 порт дээрх хайлт 100% амжилттай.
+
+---
+
+### 3. ДҮГНЭЛТ
+Энэхүү лабораторийн ажлаар 1 Router, 1 Switch, 2 PC, 1 Server бүхий L3 Routed орчинд сүлжээний тулгуур 
+протоколууд (TCP/IP, ICMP, DNS UDP 53, HTTP TCP 80) болон ipconfig, ping, tracert, nslookup 
+командуудын ажиллах нарийн механизмуудыг амжилттай судалж, алдаа оношлох чадварыг эзэмшив.`;
+
+      document.getElementById('report-output').innerText = md;
+    }
+
+    function copyReport() {
+      playBeep(950, 0.06);
+      const text = document.getElementById('report-output').innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      });
+    }
+
+    // App Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuiz();
+      updateReportText();
+      switchTab('tab-theory');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

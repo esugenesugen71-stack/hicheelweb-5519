@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КИБЕР ТАКТИК СҮЛЖЭЭНИЙ ТӨВ // ACL, FIREWALL &amp; WI-FI ХАМГААЛАЛТ</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tactical: {
+                            bg: '#04090f',
+                            panel: '#08121d',
+                            card: '#0b1928',
+                            cardAlt: '#0e2236',
+                            border: '#14344d',
+                            borderBright: '#00e5ff',
+                            neonGreen: '#00ff66',
+                            radarGreen: '#2bf874',
+                            cyan: '#00e5ff',
+                            amber: '#ffb700',
+                            red: '#ff3344',
+                            purple: '#c084fc',
+                            dimText: '#5d85a6',
+                            darkNavy: '#0a1524'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                        tech: ['"Chakra Petch"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #04090f;
+            color: #d1e2ea;
+            font-family: 'Chakra Petch', sans-serif;
+            background-image: 
+                linear-gradient(rgba(4, 9, 15, 0.96), rgba(4, 9, 15, 0.98)),
+                radial-gradient(#0e2a42 1px, transparent 1px);
+            background-size: 100% 100%, 30px 30px;
+            overflow-x: hidden;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 20, 24, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            z-index: 50;
+            pointer-events: none;
+            opacity: 0.3;
+        }
+
+        .hud-panel {
+            position: relative;
+            border: 1px solid #14344d;
+            background: rgba(8, 18, 29, 0.95);
+            backdrop-filter: blur(6px);
+        }
+        .hud-panel::before, .hud-panel::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+        }
+        .hud-panel::before {
+            top: -1px; left: -1px;
+            border-top: 2px solid #00e5ff;
+            border-left: 2px solid #00e5ff;
+        }
+        .hud-panel::after {
+            bottom: -1px; right: -1px;
+            border-bottom: 2px solid #00e5ff;
+            border-right: 2px solid #00e5ff;
+        }
+
+        .glow-cyan { text-shadow: 0 0 10px rgba(0, 229, 255, 0.6); }
+        .glow-green { text-shadow: 0 0 10px rgba(0, 255, 102, 0.6); }
+        .glow-amber { text-shadow: 0 0 10px rgba(255, 183, 0, 0.6); }
+        .glow-red { text-shadow: 0 0 10px rgba(255, 51, 68, 0.6); }
+
+        @keyframes pulse-link {
+            0% { stroke-dashoffset: 24; }
+            100% { stroke-dashoffset: 0; }
+        }
+        .flow-link {
+            stroke-dasharray: 6 4;
+            animation: pulse-link 1.2s linear infinite;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #04090f; }
+        ::-webkit-scrollbar-thumb { background: #14344d; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00e5ff; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 antialiased selection:bg-tactical-cyan selection:text-black">
+    <div class="scanlines"></div>
+
+    <!-- TACTICAL C4ISR HEADER BAR -->
+    <header class="border-b border-tactical-border bg-tactical-panel sticky top-0 z-40 px-3 py-2 text-xs font-mono">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-2 py-0.5 rounded bg-tactical-card border border-tactical-borderBright text-tactical-borderBright font-bold">
+                    <span class="w-2 h-2 rounded-full bg-tactical-cyan mr-1.5 animate-ping"></span>
+                    C4ISR CYBER DEFENSE TOC // ACL • FIREWALL • WPA3 • 802.1X
+                </span>
+                <span class="hidden md:inline text-tactical-dimText">| COURSE: 3-RD IT SECURITY</span>
+                <span class="hidden lg:inline text-tactical-dimText">| ZERO TRUST ARCHITECTURE</span>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <span id="tactical-clock" class="text-tactical-amber font-bold tracking-wider">2026-10-21 00:00:00 ZULU</span>
+                <div class="flex items-center space-x-1">
+                    <span class="px-2 py-0.5 bg-tactical-card border border-tactical-border text-tactical-neonGreen font-bold">SHIELD: ARMED</span>
+                    <button onclick="toggleAudioFx()" id="audio-btn" class="px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-cyan transition">AUDIO: ON</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FAST NAVIGATION BAR -->
+        <nav class="max-w-7xl mx-auto mt-2 pt-2 border-t border-tactical-border/50 flex flex-wrap gap-1.5 text-[11px]">
+            <a href="#mod-acl-core" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">ACL СУУРЬ &amp; МАСК (01-07)</a>
+            <a href="#mod-firewall-core" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">STATEFUL &amp; NGFW (08-14)</a>
+            <a href="#mod-wireless-sec" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">WPA3 &amp; 802.1X (15-22)</a>
+            <a href="#mod-ops-lab" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">СТАНДАРТ &amp; ЛАБ (23-25)</a>
+            <a href="#acl-packet-sim" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-cyan hover:text-black border border-tactical-cyan text-tactical-cyan font-bold rounded transition">⚡ ACL ШҮҮЛТҮҮРИЙН СИМУЛЯТОР</a>
+            <a href="#firewall-zone-sim" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-neonGreen hover:text-black border border-tactical-neonGreen text-tactical-neonGreen font-bold rounded transition">🛡️ FIREWALL ZONE &amp; STATE TABLE</a>
+            <a href="#wifi-handshake-sim" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-amber hover:text-black border border-tactical-amber text-tactical-amber font-bold rounded transition">📡 802.1X / WPA3 ГАР БАРИЛТ</a>
+            <a href="#cli-terminal" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-purple hover:text-black border border-tactical-purple text-tactical-purple rounded transition">CISCO &amp; NGFW CLI</a>
+            <a href="#drills" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-red hover:text-white border border-tactical-red text-tactical-red rounded transition">БАЙЛДААНЫ СОРИЛ</a>
+        </nav>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8 space-y-12">
+
+        <!-- BRIEFING BANNER -->
+        <section class="hud-panel p-6 md:p-8 rounded-lg relative overflow-hidden">
+            <div class="absolute -right-16 -top-16 w-80 h-80 bg-tactical-cyan/10 rounded-full filter blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div>
+                    <div class="flex items-center space-x-2 text-xs font-mono text-tactical-amber mb-2">
+                        <span class="px-2 py-0.5 border border-tactical-amber/40 bg-tactical-amber/10 rounded">МЭДЭЭЛЛИЙН ТЕХНОЛОГИЙН 3-Р КУРС</span>
+                        <span>[СҮЛЖЭЭНИЙ АЮУЛГҮЙ БАЙДАЛ // 25 СЛАЙДЫН ЦОГЦ СУРГАЛТ]</span>
+                    </div>
+                    <h1 class="text-3xl md:text-5xl font-bold font-mono tracking-tight text-white mb-2">
+                        ACL, FIREWALL-ИЙН ҮНДЭС БА WI-FI ХАМГААЛАЛТ
+                    </h1>
+                    <p class="text-base md:text-xl text-tactical-cyan glow-cyan font-mono">
+                        &gt; PACKET FILTERING ACL • NEXT-GEN FIREWALL (NGFW) • WPA3 &amp; 802.1X ENTERPRISE
+                    </p>
+                    <p class="mt-3 text-sm text-slate-300 max-w-3xl leading-relaxed">
+                        Сүлжээний цагираг хамгаалалт (Defense-in-Depth), Cisco Standard (1-99) болон Extended (100-199) ACL, Top-Down First-Match ба Implicit Deny зарчим, Wildcard Mask-ийн битийн дүрэм, Inbound/Outbound шүүлтүүр, Time-based ба Established ACL, 1-4-р үеийн галт ханын хувьсал, Stateful Packet Inspection (SPI) ба State Table, Бүсэд суурилсан хамгаалалт (Inside, Outside, DMZ), Next-Generation Firewall (App-ID, User-ID, Content-ID, Single-Pass SP3 ба Fortinet SPU чипүүд), Inline IPS vs Out-of-band IDS, SSL/TLS Forward Proxy шифр тайлалт, Wi-Fi агаарын заналхийлэл, WPA2 4-Way Handshake ба KRACK халдлага, WPA3 SAE (Dragonfly) болон 802.1X EAP-TLS / PEAP байгууллагын нэвтрэлт шалгах систем.
+                    </p>
+                </div>
+
+                <div class="flex-shrink-0 flex items-center justify-center">
+                    <div class="border-2 border-dashed border-tactical-borderBright/60 p-4 rounded-lg bg-tactical-card text-center font-mono w-60 shadow-2xl">
+                        <div class="text-[10px] text-tactical-amber tracking-widest uppercase">CYBER DEFENSE MATRIX</div>
+                        <div class="text-3xl font-bold text-tactical-cyan tracking-wider my-1">25 SLIDES</div>
+                        <div class="text-[10px] text-tactical-dimText">ACL • SPI • NGFW • WPA3</div>
+                        <div class="mt-2 text-[9px] text-slate-300 bg-black/60 p-1.5 rounded border border-tactical-border">
+                            ZERO-TRUST ARCHITECTURE
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 1: ACL CORE, ARCHITECTURE, WILDCARD MASK & TYPES (SLIDES 01 - 07) -->
+        <section id="mod-acl-core" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 01: СҮЛЖЭЭНИЙ ХАМГААЛАЛТ БА ХАНДАЛТЫН ХЯНАЛТЫН ЖАГСААЛТ (ACL)</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 01 – 07]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 01-02: Cover & Defense-in-Depth -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 01-02: DEFENSE-IN-DEPTH</span>
+                        <span>01-02</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">Олон Шатлалт Цагираг Хамгаалалт</div>
+                    <p class="text-slate-300">
+                        Ганц периметрийн төхөөрөмжид найдалгүйгээр сүлжээний бүх түвшинд давхар саад тавих зарчим:
+                    </p>
+                    <div class="p-2 bg-black/60 border border-tactical-border rounded space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Периметр:</strong> Edge NGFW, Border Router ACL.</div>
+                        <div>• <strong>Дотоод сегмент:</strong> L3 Switch ACL, Private VLAN.</div>
+                        <div class="text-tactical-neonGreen">• <strong>Хэрэглэгчийн хандалт:</strong> WPA3 Enterprise, 802.1X Cisco ISE.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 03: ACL Basics & Processing -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 03: ACL ҮНДЭС &amp; ШҮҮЛТ</span>
+                        <span>03</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">Top-Down ба Implicit Deny</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong class="text-tactical-cyan">Top-Down First Match:</strong> Дүрмүүдийг дээрээс доош дэс дараалан шалгана. Эхний таарсан мөрөөр шийд гарч цааш шалгахгүй.</div>
+                        <div>• <strong class="text-tactical-amber">Hardware TCAM:</strong> L3 Switch ба чиглүүлэгчид дүрэм шалгалтыг 1 тактад хийнэ.</div>
+                        <div class="text-tactical-red font-bold">• Implicit Deny: Жагсаалтын төгсгөлд үргэлж далд 'deny any' байдаг тул таараагүй багц автоматаар хаягдана.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 04: Standard vs Extended ACL -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 04: STANDARD VS EXTENDED</span>
+                        <span>04</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">Шүүлтүүрийн Талбарууд &amp; Байршил</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <strong class="text-tactical-amber">Standard (1-99):</strong> Зөвхөн Source IP харна. <em>Дүрэм: Хүрэх газарт (Destination) хамгийн ойр тавина.</em>
+                        </div>
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <strong class="text-tactical-neonGreen">Extended (100-199):</strong> Source, Dest, Protocol, Port шалгана. <em>Дүрэм: Эх үүсвэрт (Source) хамгийн ойр тавина.</em>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 05-07: Wildcard, Directions & Special ACLs -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="flex justify-between items-center text-tactical-purple border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 05-07: WILDCARD &amp; ЧИГЛЭЛ</span>
+                        <span>05-07</span>
+                    </div>
+                    <div class="text-white font-bold text-sm">Битийн Логик ба Тусгай ACL</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Wildcard (255.255.255.255 - Mask):</strong> 0 = шалгах, 1 = үл харгалзах. Түлхүүр: <code class="text-tactical-cyan">host</code> ба <code class="text-tactical-amber">any</code>.</div>
+                        <div>• <strong>Inbound vs Outbound:</strong> Inbound нь Routing шийдвэрээс өмнө шалгаж CPU хэмнэнэ.</div>
+                        <div>• <strong>Special ACL:</strong> Time-based (NTP хуваариар ажлын цагт нээх), Established (TCP ACK шалгах).</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: FIREWALL ARCHITECTURES, SPI, DMZ & NEXT-GEN FIREWALLS (SLIDES 08 - 14) -->
+        <section id="mod-firewall-core" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 02: ГАЛТ ХАНА, STATEFUL INSPECTION БА NEXT-GENERATION FIREWALL (NGFW)</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 08 – 14]</span>
+            </div>
+
+            <!-- Slide 08, 09, 10 Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 08: Firewall Evolution -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 08: ГАЛТ ХАНЫН ХУВЬСАЛ</span>
+                        <span class="text-tactical-amber">1-Р ҮЕЭС 4-Р ҮЕ</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Галт Ханын 4 Үе Шат</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div>• <strong>1-р үе (Stateless):</strong> Багц бүрийг тусад нь шүүнэ, сесс санахгүй тул хоёр тийш тусдаа дүрэм бичдэг байв.</div>
+                        <div>• <strong>2-р үе (Stateful):</strong> Сессийн төлөвийг (State Table) санах ойд бүртгэж ухаалгаар шүүдэг болсон.</div>
+                        <div>• <strong>3-р үе (Application Proxy):</strong> L7 түвшинд хэрэглээг дамжуулан шинжилдэг удаан шийдэл.</div>
+                        <div class="text-tactical-neonGreen font-bold">• 4-р үе (NGFW): Аппликейшн, хэрэглэгч, агуулга, шифрлэгдсэн урсгалыг зэрэг таних нэгдсэн систем.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 09: Stateful Packet Inspection & State Table -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 09: STATEFUL INSPECTION</span>
+                        <span class="text-tactical-cyan">STATE TABLE DYNAMICS</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">State Table ба Холболтын Төлөв</h3>
+                    <p class="text-slate-300">
+                        Дотоод компьютерээс веб сервер рүү хандахад галт хана TCP 3-Way Handshake-ийг хянаж <strong>State Table</strong>-д бүртгэнэ:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-[11px]">
+                        <div>• <strong>Буцах урсгал:</strong> Серверээс ирэх хариуг нэмэлт дүрэмгүйгээр State Table-тай нь тулган автоматаар нэвтрүүлнэ.</div>
+                        <div class="text-tactical-red">• <strong>Rogue SYN Drop:</strong> Сесс үүсгээгүй байхад гаднаас шууд орж ирсэн сэжигтэй пакетийг шууд хаана.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 10: Zone-Based Architecture & DMZ -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 10: БҮСЭД СУУРИЛСАН ХАМГААЛАЛТ</span>
+                        <span class="text-tactical-neonGreen">INSIDE • OUTSIDE • DMZ</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">3 Бүсийн Итгэмжлэлийн Матриц</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div>• <strong class="text-tactical-neonGreen">Inside Zone (Trust: 100):</strong> Ажилтнуудын ажлын станцууд ба дотоод сан.</div>
+                        <div>• <strong class="text-tactical-amber">DMZ Zone (Trust: 50):</strong> Гаднаас хандах Web, Mail, DNS серверүүдийн тусгаарлагдсан бүс.</div>
+                        <div>• <strong class="text-tactical-red">Outside Zone (Trust: 0):</strong> Нийтийн интернэт буюу хамгийн их халдлага дагуулсан орчин.</div>
+                        <p class="text-tactical-cyan pt-1">DMZ дахь сервер хакердуулсан ч халдагч цааш Inside бүс рүү орж чадахгүй.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 11, 12, 13, 14 Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 11: NGFW Features -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 11: NEXT-GEN FIREWALL
+                    </div>
+                    <div class="text-white font-bold">App-ID, User-ID &amp; Content-ID</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>App-ID:</strong> Порт 80/443 харгалзахгүйгээр бодит програмыг (Facebook, BitTorrent) танина.</div>
+                        <div>• <strong>User-ID:</strong> Зөвхөн IP бус Active Directory хэрэглэгчээр эрх зохицуулна.</div>
+                        <div>• <strong>Content-ID:</strong> Файл доторх хортой код, дата гоожилтыг (DLP) хянана.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 12: Hardware Architecture (Palo Alto vs Fortinet) -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 12: ТЕХНИК ХАНГАМЖ
+                    </div>
+                    <div class="text-white font-bold">Palo Alto SP3 vs Fortinet SPU</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Palo Alto SP3:</strong> Багцыг ганц удаа санах ойд уншаад бүх шалгалтыг зэрэг гүйцэтгэнэ (Single-Pass).</div>
+                        <div>• <strong>Fortinet SPU:</strong> Тусгай зориулалтын <strong>NP7 (Network)</strong> ба <strong>CP9 (Content)</strong> чипүүдээр хурдасгана.</div>
+                        <div>• Төв CPU-ийг 90% чөлөөлж 100+ Gbps нэвтрүүлнэ.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 13: IPS vs IDS -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-red font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 13: ХАЛДЛАГА ИЛРҮҮЛЭХ
+                    </div>
+                    <div class="text-white font-bold">Inline IPS vs Out-of-band IDS</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>IDS (Сонсогч):</strong> Урсгалыг хуулж хажуунаас нь шалгаад зөвхөн лог бичнэ. Халдлагыг зогсоож чадахгүй.</div>
+                        <div>• <strong>IPS (Таслан зогсоогч):</strong> Шугам дунд шууд (Inline) сууж, хортой багцыг тэр дор нь Drop хийн хаана.</div>
+                        <div>• Signature (хэв маяг) ба Anomaly (зан төлөв) хослуулна.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 14: SSL/TLS Decryption -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-purple font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 14: КРИПТОГРАФ ХЯНАЛТ
+                    </div>
+                    <div class="text-white font-bold">SSL/TLS Forward Proxy</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• Интернэт урсгалын 95% нь HTTPS шифрлэгдсэн тул халдагчид хортой кодоо шифрээр нуудаг.</div>
+                        <div>• Галт хана дотоод Root CA ашиглан сессийг тайлж, шалгаад цааш шинээр шифрлэн илгээнэ.</div>
+                        <div>• Банк, эмнэлгийн сайтуудыг хуулиар чөлөөлнө.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: WIRELESS THREATS, WPA3 SAE, 802.1X & WIPS (SLIDES 15 - 22) -->
+        <section id="mod-wireless-sec" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 03: УТАСГҮЙ СҮЛЖЭЭНИЙ ХАМГААЛАЛТ, WPA3 SAE БА 802.1X ENTERPRISE</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 15 – 22]</span>
+            </div>
+
+            <!-- Slide 15, 16, 17, 18 Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 15: Wi-Fi Threats -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 15: АГААРЫН ЗАНАЛХИЙЛЭЛ
+                    </div>
+                    <div class="text-white font-bold">Нэвчилт &amp; Evil Twin</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• Радио долгион хана нэвтрэн тархдаг тул байшингийн гаднаас довтлох боломжтой.</div>
+                        <div>• <strong>Packet Sniffing:</strong> Агаараас фрэйм барих.</div>
+                        <div>• <strong>Rogue AP / Evil Twin:</strong> Албан ёсны сүлжээтэй яг адил нэртэй хуурамч AP үүсгэн нууц үг хулгайлах.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 16: Evolution WEP/WPA/WPA2 -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 16: WI-FI ШИФР ХУВЬСАЛ
+                    </div>
+                    <div class="text-white font-bold">WEP ➔ WPA ➔ WPA2</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>WEP (Сул):</strong> 24-bit IV бүхий RC4 ашигласан тул хэдхэн минутад тайлагддаг.</div>
+                        <div>• <strong>WPA (Түр зуурын):</strong> TKIP ашигласан ч төд удалгүй хакердагдсан.</div>
+                        <div>• <strong>WPA2 (Стандарт):</strong> 128-bit AES-CCMP бат бөх шифрлэлт нэвтрүүлсэн.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 17: WPA2 Handshake & KRACK -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-red font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 17: WPA2 ЦООРХОЙ
+                    </div>
+                    <div class="text-white font-bold">4-Way Handshake &amp; KRACK</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• 4 шатлалт гар барилтын багцыг агаараас барьж аваад компьютер дээрээ толь бичгээр (Offline Dictionary Attack) нууц үгийг нь тайлдаг.</div>
+                        <div>• <strong>KRACK:</strong> 3-р багцыг дахин илгээж шифрийн тоолуурыг тэглэх халдлага.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 18: WPA3 & SAE -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 18: WPA3 SAE ХУВЬСГАЛ
+                    </div>
+                    <div class="text-white font-bold">Dragonfly &amp; Forward Secrecy</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>SAE (Simultaneous Authentication of Equals):</strong> Нууц үг агаараар дамжихгүй тул Offline толь бичгийн халдлага 100% боломжгүй!</div>
+                        <div>• <strong>Forward Secrecy:</strong> Нууц үг хожим илэрсэн ч өнгөрсөн өгөгдлийг тайлах аргагүй.</div>
+                        <div>• Wi-Fi 6 ба Wi-Fi 7 дээр албан ёсны шаардлага болсон.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slide 19, 20, 21, 22 Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 19: 802.1X Architecture -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 19: 802.1X БҮТЭЦ
+                    </div>
+                    <div class="text-white font-bold">3 Түвшний Байгууллагын Систем</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>1. <strong>Supplicant:</strong> Хэрэглэгчийн утас/PC.</div>
+                        <div>2. <strong>Authenticator:</strong> AP эсвэл WLC бөгөөд эрхгүй багцыг түгжинэ.</div>
+                        <div>3. <strong>Auth Server:</strong> Төв RADIUS (Cisco ISE) бөгөөд Active Directory-тэй харьцан шийдвэр гаргана.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 20: EAP Protocols -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 20: EAP ПРОТОКОЛУУД
+                    </div>
+                    <div class="text-white font-bold">PEAP vs EAP-TLS</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>PEAP-MSCHAPv2:</strong> Зөвхөн сервер дээр гэрчилгээ суулгаж, дотор нь хэрэглэгчийн нэр, нууц үгийг шалгана.</div>
+                        <div class="text-tactical-neonGreen font-bold">• EAP-TLS (Алтан стандарт): Төхөөрөмж ба Сервер хоёулаа дижитал гэрчилгээтэй байж нууц үггүйгээр нэвтэрнэ.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 21: WLC Security (WIDS / WIPS) -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 21: WLC ТӨВЛӨРСӨН ХЯНАЛТ
+                    </div>
+                    <div class="text-white font-bold">WIDS, WIPS &amp; CleanAir</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>WIDS (Илрүүлэгч):</strong> Агаарын сувгийг скандаж хуурамч AP, DoS халдлагыг илрүүлнэ.</div>
+                        <div>• <strong>WIPS (Таслагч):</strong> Хуурамч сүлжээнд холбогдсон ажилтныг тусгай <strong>Deauth фрэймээр</strong> салгаж хамгаална.</div>
+                        <div>• <strong>CleanAir:</strong> Радио саадыг чипээр илрүүлж сувгаа автоматаар солино.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 22: Deauth DoS & 802.11w PMF -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-purple font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 22: PMF ХАМГААЛАЛТ
+                    </div>
+                    <div class="text-white font-bold">IEEE 802.11w (PMF)</div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div>• <strong>Deauth Attack:</strong> Халдагч AP-ийн нэрээр хуурамч "Сал" гэсэн удирдлагын багц цацаж сүлжээнээс хөөнө.</div>
+                        <div>• <strong>802.11w Шийдэл:</strong> Удирдлагын (Management) фрэймүүдийг криптограф аргаар баталгаажуулснаар DoS халдлагыг бүрэн хаасан.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: BEST PRACTICES, TROUBLESHOOTING & LABS (SLIDES 23 - 25) -->
+        <section id="mod-ops-lab" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-borderBright pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 04: ШИЛДЭГ ТУРШЛАГА, ОНОШИЛГОО БА ПРАКТИК ЛАБОРАТОРИ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 23 – 25]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 23: Best Practices -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 23: БАЙГУУЛЛАГЫН СТАНДАРТ</span>
+                        <span class="text-tactical-neonGreen">ZERO TRUST MATRIX</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Үйлдвэрлэлийн Түвшний Загвар</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div>1. <strong class="text-tactical-neonGreen">Zero Trust Architecture:</strong> Бүх хандалтыг тасралтгүй шалгах, хэнд ч сохроор үл итгэх.</div>
+                        <div>2. <strong class="text-tactical-cyan">Dynamic VLAN:</strong> Ажилтан нэвтрэхэд Санхүү, инженер нэвтрэхэд Серверийн сүлжээнд RADIUS-аар автоматаар хуваарилах.</div>
+                        <div>3. <strong class="text-tactical-amber">Client Isolation:</strong> Зочдын төхөөрөмжүүд бие биетэйгээ харилцахыг хатуу хориглох.</div>
+                        <div>4. <strong>WIPS &amp; SIEM:</strong> Агаарын бүх бүртгэлийг төв системд нэгтгэх.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 24: Troubleshooting CLI -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 24: АЛДАА ОНОШИЛГОО</span>
+                        <span class="text-tactical-cyan">CLI VERIFICATION</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Аюулгүй Байдлын Үндсэн Командууд</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <code class="text-tactical-neonGreen">show access-lists [name]</code>
+                            <div class="text-slate-400 text-[10px]">Дүрмээр хэдэн багц хаагдаж нэвтэрснийг (Matches) шалгана.</div>
+                        </div>
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <code class="text-tactical-amber">diagnose sys session list</code>
+                            <div class="text-slate-400 text-[10px]">FortiGate / ASA дээр State Table доторх сессийг хянана.</div>
+                        </div>
+                        <div class="p-1.5 bg-black/60 border border-tactical-border rounded">
+                            <code class="text-tactical-purple">debug client [MAC]</code>
+                            <div class="text-slate-400 text-[10px]">WLC дээр 802.1X гар барилтын аль шатанд унасныг харна.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 25: Practical Labs -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 25: ПРАКТИК ДААЛГАВАР</span>
+                        <span class="text-tactical-amber">LAB MISSIONS</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">3 Лабораторийн Зорилт</h3>
+                    <div class="space-y-1.5 text-slate-300 text-[11px]">
+                        <div>• <strong class="text-tactical-cyan">Лаб 1 (Extended ACL):</strong> Чиглүүлэгч дээр Санхүүгийн сүлжээнээс Веб сервер рүү HTTPS (443) зөвшөөрч, бусдыг хаах дүрэм бичих.</div>
+                        <div>• <strong class="text-tactical-neonGreen">Лаб 2 (Zone Firewall &amp; DMZ):</strong> Inside, Outside, DMZ бүс үүсгэн Stateful шүүлтүүрийг тестлэх.</div>
+                        <div>• <strong class="text-tactical-purple">Лаб 3 (802.1X Enterprise):</strong> Packet Tracer дээр RADIUS сервер үүсгэж хэрэглэгчийн эрхээр Wi-Fi-д нэвтрүүлэх.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 1: ACL PACKET FILTERING SIMULATOR -->
+        <section id="acl-packet-sim" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ ACL ШҮҮЛТҮҮРИЙН СИМУЛЯТОР (TOP-DOWN FIRST MATCH ENGINE)</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[CISCO HARDWARE TCAM SIMULATOR]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-3">
+                    <div>
+                        <span class="text-tactical-cyan font-bold">&gt; PACKET INJECTION &amp; ACCESS CONTROL LIST EVALUATION</span>
+                        <p class="text-[11px] text-slate-400">Багцын параметрийг сонгож "БАГЦ ИЛГЭЭХ" товч дарна уу. Чиглүүлэгчийн TCAM дүрэм тус бүрийг дээрээс доош хэрхэн шалгаж, эхний тохирсон мөрөөр шийд гарган, эсвэл Implicit Deny-д унахыг шууд үзнэ үү.</p>
+                    </div>
+                    <span class="px-2 py-0.5 bg-black border border-tactical-border text-tactical-neonGreen font-bold">TCAM: READY</span>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Packet Builder -->
+                    <div class="space-y-4">
+                        <div class="p-3.5 bg-tactical-cardAlt border border-tactical-border rounded space-y-3">
+                            <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                                БАГЦЫН ТОЛГОЙ БОЛОВСРУУЛАХ (INJECTOR)
+                            </div>
+
+                            <div>
+                                <label class="text-slate-400 block mb-1">Source IP (Эх үүсвэр):</label>
+                                <select id="acl-src-ip" class="w-full bg-black border border-tactical-border px-2 py-1.5 rounded text-tactical-neonGreen font-bold outline-none">
+                                    <option value="192.168.10.15">192.168.10.15 (Санхүүгийн PC 1)</option>
+                                    <option value="192.168.10.99">192.168.10.99 (Санхүүгийн PC 2)</option>
+                                    <option value="192.168.20.50">192.168.20.50 (Зочны төхөөрөмж)</option>
+                                    <option value="10.5.5.5">10.5.5.5 (Гадаад халдагч)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="text-slate-400 block mb-1">Destination IP (Хүрэх газар):</label>
+                                <select id="acl-dst-ip" class="w-full bg-black border border-tactical-border px-2 py-1.5 rounded text-tactical-cyan font-bold outline-none">
+                                    <option value="10.0.0.100">10.0.0.100 (Төв Сервер - DMZ)</option>
+                                    <option value="8.8.8.8">8.8.8.8 (Интернэт Google DNS)</option>
+                                    <option value="192.168.10.1">192.168.10.1 (Router Gateway)</option>
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="text-slate-400 block mb-1">Protocol:</label>
+                                    <select id="acl-proto" class="w-full bg-black border border-tactical-border px-2 py-1.5 rounded text-tactical-amber font-bold outline-none">
+                                        <option value="TCP">TCP</option>
+                                        <option value="UDP">UDP</option>
+                                        <option value="ICMP">ICMP (Ping)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-slate-400 block mb-1">Dest Port:</label>
+                                    <select id="acl-port" class="w-full bg-black border border-tactical-border px-2 py-1.5 rounded text-tactical-amber font-bold outline-none">
+                                        <option value="443">443 (HTTPS)</option>
+                                        <option value="80">80 (HTTP)</option>
+                                        <option value="22">22 (SSH)</option>
+                                        <option value="53">53 (DNS)</option>
+                                        <option value="any">any / None</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button onclick="injectAclPacket()" class="w-full py-2.5 bg-tactical-cyan text-black font-bold rounded hover:bg-cyan-400 transition shadow-lg mt-2">
+                                🚀 БАГЦ ИЛГЭЭХ (INJECT PACKET)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Rules & Live Evaluation Display -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="text-slate-400 font-bold flex justify-between items-center">
+                            <span>EXTENDED ACL: 101 // ROUTER LINE CARD ШҮҮЛТҮҮР:</span>
+                            <span id="acl-decision-badge" class="px-2 py-0.5 rounded bg-black border border-tactical-border text-tactical-dimText">STATUS: AWAITING PACKET</span>
+                        </div>
+
+                        <!-- Rule Items -->
+                        <div class="space-y-2">
+                            <!-- Rule 10 -->
+                            <div id="rule-line-10" class="p-3 bg-black/60 border border-tactical-border rounded transition flex items-center justify-between">
+                                <div>
+                                    <span class="text-slate-400">10</span>
+                                    <span class="text-tactical-neonGreen font-bold ml-2">permit tcp</span>
+                                    <span class="text-slate-200">192.168.10.0 0.0.0.255</span>
+                                    <span class="text-slate-200">host 10.0.0.100 eq 443</span>
+                                </div>
+                                <span class="text-[10px] text-slate-400" id="match-cnt-10">Matches: 0</span>
+                            </div>
+
+                            <!-- Rule 20 -->
+                            <div id="rule-line-20" class="p-3 bg-black/60 border border-tactical-border rounded transition flex items-center justify-between">
+                                <div>
+                                    <span class="text-slate-400">20</span>
+                                    <span class="text-tactical-neonGreen font-bold ml-2">permit udp</span>
+                                    <span class="text-slate-200">any any eq 53</span>
+                                </div>
+                                <span class="text-[10px] text-slate-400" id="match-cnt-20">Matches: 0</span>
+                            </div>
+
+                            <!-- Rule 30 -->
+                            <div id="rule-line-30" class="p-3 bg-black/60 border border-tactical-border rounded transition flex items-center justify-between">
+                                <div>
+                                    <span class="text-slate-400">30</span>
+                                    <span class="text-tactical-red font-bold ml-2">deny ip</span>
+                                    <span class="text-slate-200">192.168.20.0 0.0.0.255</span>
+                                    <span class="text-slate-200">host 10.0.0.100</span>
+                                </div>
+                                <span class="text-[10px] text-slate-400" id="match-cnt-30">Matches: 0</span>
+                            </div>
+
+                            <!-- Rule 40 (Implicit Deny) -->
+                            <div id="rule-line-implicit" class="p-3 bg-black/80 border border-tactical-red/40 rounded transition flex items-center justify-between text-tactical-red">
+                                <div>
+                                    <span class="text-slate-500">&gt;&gt;</span>
+                                    <span class="font-bold ml-2">[IMPLICIT DENY ALL]:</span>
+                                    <span class="text-slate-300">deny ip any any (ДАЛД ДҮРЭМ)</span>
+                                </div>
+                                <span class="text-[10px] text-tactical-red" id="match-cnt-implicit">Matches: 0</span>
+                            </div>
+                        </div>
+
+                        <!-- Log Result -->
+                        <div id="acl-sim-log" class="p-3 bg-black/95 border border-tactical-border rounded text-[11px] text-tactical-cyan leading-relaxed">
+                            &gt; [ACL ENGINE]: Шүүлтүүрийн модуль идэвхтэй. Зүүн талын цонхноос багцыг үүсгэж туршина уу.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 2: FIREWALL ZONE & STATEFUL INSPECTION SIMULATOR -->
+        <section id="firewall-zone-sim" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ STATEFUL FIREWALL &amp; БҮСИЙН ХАМГААЛАЛТ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[STATE TABLE &amp; DMZ ENGINE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-3">
+                    <div>
+                        <span class="text-tactical-neonGreen font-bold">&gt; ZONE-BASED POLICY &amp; DYNAMIC STATE TABLE</span>
+                        <p class="text-[11px] text-slate-400">Inside ➔ Outside урсгал сесс үүсгэн хариу багц автоматаар буцаж ирэхийг, мөн Outside-аас ирсэн зөвшөөрөлгүй шууд халдлагыг галт хана таслан зогсоох процессыг ажиглана уу.</p>
+                    </div>
+                    <button onclick="clearStateTable()" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-slate-300 rounded text-[11px]">
+                        Clear State Table
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Zone Traffic Triggers -->
+                    <div class="space-y-3">
+                        <div class="p-3 bg-tactical-cardAlt border border-tactical-border rounded space-y-2">
+                            <div class="text-tactical-neonGreen font-bold">1. ДОТООД АЖИЛТАН (INSIDE ➔ OUTSIDE)</div>
+                            <p class="text-[11px] text-slate-300">Ажилтан гадаад веб сервер рүү HTTPS сесс эхлүүлнэ.</p>
+                            <button onclick="triggerStatefulTraffic('legit')" class="w-full py-2 bg-tactical-neonGreen text-black font-bold rounded hover:bg-tactical-radarGreen transition">
+                                🌐 Веб рүү хандах (Inside ➔ Outside)
+                            </button>
+                        </div>
+
+                        <div class="p-3 bg-tactical-cardAlt border border-tactical-border rounded space-y-2">
+                            <div class="text-tactical-red font-bold">2. ГАДААД ХАЛДЛАГА (OUTSIDE ➔ INSIDE)</div>
+                            <p class="text-[11px] text-slate-300">Халдагч гаднаас дотоод сүлжээ рүү шууд хандахыг оролдоно.</p>
+                            <button onclick="triggerStatefulTraffic('attack')" class="w-full py-2 bg-tactical-red text-white font-bold rounded hover:bg-red-600 transition">
+                                💀 Халдлага эхлүүлэх (Rogue SYN Packet)
+                            </button>
+                        </div>
+
+                        <div class="p-3 bg-tactical-cardAlt border border-tactical-border rounded space-y-2">
+                            <div class="text-tactical-amber font-bold">3. DMZ ХАНДАЛТ (OUTSIDE ➔ DMZ)</div>
+                            <p class="text-[11px] text-slate-300">Интернэтээс нийтийн Web Сервер рүү хандах бодлого.</p>
+                            <button onclick="triggerStatefulTraffic('dmz')" class="w-full py-2 bg-tactical-amber text-black font-bold rounded hover:bg-amber-400 transition">
+                                🏢 Нийтийн Web Сервер рүү хандах
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Visual Live Topology & State Table -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <!-- SVG Animation Map -->
+                        <div class="h-48 bg-black/90 rounded border border-tactical-border relative flex items-center justify-between px-6 overflow-hidden">
+                            <!-- Inside Box -->
+                            <div class="text-center z-10">
+                                <div class="w-16 h-16 rounded-lg bg-tactical-neonGreen/10 border-2 border-tactical-neonGreen flex items-center justify-center text-tactical-neonGreen text-xl font-bold mx-auto mb-1">
+                                    🏢
+                                </div>
+                                <div class="text-white font-bold text-[11px]">INSIDE</div>
+                                <div class="text-tactical-dimText text-[9px]">Trust: 100</div>
+                            </div>
+
+                            <!-- Firewall Box -->
+                            <div class="text-center z-10">
+                                <div id="fw-core-box" class="w-20 h-20 rounded-lg bg-tactical-cyan/10 border-2 border-tactical-cyan flex flex-col items-center justify-center text-tactical-cyan mx-auto mb-1 shadow-lg transition">
+                                    <span class="text-2xl">🛡️</span>
+                                    <span class="text-[9px] font-bold">FIREWALL</span>
+                                </div>
+                                <div class="text-tactical-cyan font-bold text-[11px]">SPI / NGFW</div>
+                                <div class="text-tactical-dimText text-[9px]">Inspection Core</div>
+                            </div>
+
+                            <!-- Outside Box -->
+                            <div class="text-center z-10">
+                                <div class="w-16 h-16 rounded-lg bg-tactical-red/10 border-2 border-tactical-red flex items-center justify-center text-tactical-red text-xl font-bold mx-auto mb-1">
+                                    🌐
+                                </div>
+                                <div class="text-white font-bold text-[11px]">OUTSIDE</div>
+                                <div class="text-tactical-dimText text-[9px]">Trust: 0</div>
+                            </div>
+
+                            <!-- DMZ Box (Bottom/Center overlay) -->
+                            <div class="absolute bottom-2 left-1/2 transform -translate-x-1/2 text-center z-10">
+                                <div class="px-3 py-1 rounded bg-tactical-amber/10 border border-tactical-amber text-tactical-amber text-[10px] font-bold">
+                                    DMZ (Trust: 50) [Web/Mail]
+                                </div>
+                            </div>
+
+                            <!-- Animated Packet Dot -->
+                            <div id="fw-traffic-packet" class="absolute w-3 h-3 rounded-full bg-tactical-cyan hidden shadow-lg z-20"></div>
+                        </div>
+
+                        <!-- State Table Live Window -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center text-slate-400">
+                                <span class="font-bold text-tactical-neonGreen">&gt; STATE TABLE (ИДЭВХТЭЙ СЕССИЙН САНАХ ОЙ):</span>
+                                <span id="fw-session-count" class="text-tactical-amber">0 Active Sessions</span>
+                            </div>
+                            <div class="bg-black/90 border border-tactical-border rounded p-2.5 h-28 overflow-y-auto text-[11px]">
+                                <table class="w-full text-left">
+                                    <thead class="text-slate-400 border-b border-tactical-border/60">
+                                        <tr>
+                                            <th class="pb-1">Proto</th>
+                                            <th class="pb-1">Source</th>
+                                            <th class="pb-1">Destination</th>
+                                            <th class="pb-1">State</th>
+                                            <th class="pb-1">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="state-table-body" class="divide-y divide-tactical-border/40 text-slate-300">
+                                        <tr id="empty-state-row">
+                                            <td colspan="5" class="py-2 text-center text-slate-500">Идэвхтэй сесс бүртгэгдээгүй байна.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 3: 802.1X EAP-TLS / WPA3 SAE HANDSHAKE ANIMATOR -->
+        <section id="wifi-handshake-sim" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ 802.1X EAP-TLS БА WPA3 SAE ГАР БАРИЛТ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[EAPOL &amp; DRAGONFLY HANDSHAKE SEQUENCE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-3">
+                    <div>
+                        <span class="text-tactical-amber font-bold">&gt; AUTHENTICATION SEQUENCE CONTROLLER</span>
+                        <p class="text-[11px] text-slate-400">Хэрэглэгчийн төхөөрөмж (Supplicant), Access Point (Authenticator) ба Төв RADIUS / Cisco ISE хооронд дижитал гэрчилгээгээр EAP-TLS холболт баталгаажих үе шатыг алхам алхмаар удирдана уу.</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="stepEapSequence()" class="px-3 py-1.5 bg-tactical-amber text-black font-bold rounded hover:bg-amber-400 transition">
+                            ▶ ДАРААГИЙН АЛХАМ (NEXT STEP)
+                        </button>
+                        <button onclick="resetEapSequence()" class="px-2.5 py-1.5 bg-tactical-card border border-tactical-border text-slate-300 rounded text-[11px]">
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sequence Diagram Container -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="space-y-2">
+                        <div class="text-tactical-amber font-bold">ОДООГИЙН ШАТЛАЛ:</div>
+                        <div id="eap-step-title" class="text-base text-white font-bold">ШАТ 0: ХОЛБОЛТ ЭХЛЭХЭД БЭЛЭН</div>
+                        <p id="eap-step-desc" class="text-[11px] text-slate-300 leading-relaxed">
+                            Утас утасгүй сүлжээний SSID цацалтыг илрүүлээд байна. "ДАРААГИЙН АЛХАМ" товчийг дарж холболтыг эхлүүлнэ үү.
+                        </p>
+                        <div class="p-3 bg-black/60 border border-tactical-border rounded space-y-1 text-[11px]">
+                            <div class="text-tactical-neonGreen font-bold">• WPA3 SAE (Dragonfly):</div>
+                            <div class="text-slate-400">Нууц үгийг агаараар шилжүүлэхгүйгээр хоёр тал зэрэг санамсаргүй түлхүүр тооцоолдог тул хэзээ ч толь бичгээр хакердагдахгүй.</div>
+                        </div>
+                    </div>
+
+                    <!-- Flow Diagram -->
+                    <div class="lg:col-span-2 p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-3">
+                        <div class="flex justify-between items-center text-center text-[11px] border-b border-tactical-border pb-2">
+                            <div class="w-1/3 text-tactical-cyan font-bold">SUPPLICANT<br><span class="text-slate-400 text-[9px]">(Хэрэглэгчийн утас/PC)</span></div>
+                            <div class="w-1/3 text-tactical-amber font-bold">AUTHENTICATOR<br><span class="text-slate-400 text-[9px]">(Access Point / WLC)</span></div>
+                            <div class="w-1/3 text-tactical-neonGreen font-bold">AUTH SERVER<br><span class="text-slate-400 text-[9px]">(Cisco ISE RADIUS)</span></div>
+                        </div>
+
+                        <!-- Step visual rows -->
+                        <div class="space-y-2 text-[10px]" id="eap-steps-list">
+                            <div id="eap-vis-1" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>1. 802.1X EAPoL-Start / Identity</span>
+                                <span class="text-tactical-cyan">Supplicant ➔ AP</span>
+                            </div>
+                            <div id="eap-vis-2" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>2. RADIUS Access-Request (Identity)</span>
+                                <span class="text-tactical-amber">AP ➔ RADIUS</span>
+                            </div>
+                            <div id="eap-vis-3" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>3. EAP-TLS Start &amp; Server Certificate Hello</span>
+                                <span class="text-tactical-neonGreen">RADIUS ➔ Supplicant</span>
+                            </div>
+                            <div id="eap-vis-4" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>4. Client Certificate &amp; Mutual Key Verification</span>
+                                <span class="text-tactical-cyan">Supplicant ➔ RADIUS</span>
+                            </div>
+                            <div id="eap-vis-5" class="p-2 bg-black/40 border border-tactical-border/40 rounded flex justify-between items-center opacity-40 transition">
+                                <span>5. RADIUS Access-Accept &amp; 4-Way Handshake Key Install</span>
+                                <span class="text-tactical-neonGreen">Бүрэн шифрлэгдсэн урсгал зөвшөөрөгдөв!</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COMMAND TERMINAL / CISCO IOS & NGFW SECURITY CONSOLE -->
+        <section id="cli-terminal" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-purple pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ШУУРХАЙ CISCO &amp; FIREWALL ХАМГААЛАЛТЫН ТЕРМИНАЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SECURITY MANAGEMENT CONSOLE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-mono text-slate-400 gap-2">
+                    <div>TACTICAL BORDER FIREWALL &amp; WLC [GATEWAY-SEC-01] // IOS-XE 17.9 &amp; FortiOS 7.2</div>
+                    <div class="text-tactical-neonGreen">STATUS: PRIVILEGED EXEC MODE (#)</div>
+                </div>
+
+                <!-- Hotkeys -->
+                <div class="flex flex-wrap gap-2 text-xs font-mono">
+                    <button onclick="executeTerminal('show access-lists')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-cyan">show access-lists</button>
+                    <button onclick="executeTerminal('diagnose sys session list')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">diagnose sys session list</button>
+                    <button onclick="executeTerminal('debug client 40:b0:fa:11:22:33')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-amber">debug client [MAC]</button>
+                    <button onclick="executeTerminal('show running-config')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-purple">show running-config</button>
+                    <button onclick="executeTerminal('clear')" class="px-2.5 py-1 bg-tactical-red/20 text-tactical-red border border-tactical-red/50 hover:bg-tactical-red hover:text-white rounded ml-auto">Clear</button>
+                </div>
+
+                <!-- Screen -->
+                <div class="bg-black/95 border border-tactical-borderBright/40 rounded-lg p-4 font-mono text-xs md:text-sm text-tactical-cyan h-72 overflow-y-auto space-y-2" id="tactical-terminal-screen">
+                    <div class="text-slate-400">// TACTICAL SECURITY APPLIANCE [GATEWAY-SEC-01]</div>
+                    <div class="text-slate-400">// Тусламж авах бол дээрх товчнууд дээр дарах эсвэл 'help' гэж бичнэ үү.</div>
+                    <div class="text-tactical-amber">GATEWAY-SEC-01# _</div>
+                </div>
+
+                <!-- Input Form -->
+                <form id="terminal-cli-form" onsubmit="handleTerminalSubmit(event)" class="flex gap-2">
+                    <span class="self-center font-mono text-xs text-tactical-cyan hidden sm:inline">GATEWAY-SEC-01#</span>
+                    <input type="text" id="cli-user-input" placeholder="Команд бичнэ үү (ж: show access-lists, diagnose sys session list, debug client 40:b0:fa:11:22:33)..." class="flex-1 bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-xs md:text-sm font-mono text-tactical-cyan outline-none">
+                    <button type="submit" class="px-4 py-2 bg-tactical-cyan text-black font-mono font-bold text-xs rounded hover:bg-cyan-400 transition">RUN</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- SECTION: TACTICAL COMBAT EVALUATION & MISSION DRILLS -->
+        <section id="drills" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">БАЙЛДААНЫ ДААЛГАВАР: КИБЕР ХАМГААЛАЛТЫН 5 СОРИЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ОНОО &amp; ЦЭРГИЙН ЗЭРЭГЛЭЛ]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6">
+                <div class="flex justify-between items-center text-xs font-mono text-tactical-amber border-b border-tactical-border pb-2">
+                    <span>КИБЕР ХАМГААЛАЛТЫН ИНЖЕНЕРИЙН ШАЛГАЛТ</span>
+                    <span id="drill-score-status" class="text-tactical-cyan font-bold">ОНОО: 0 / 5 | ЗЭРЭГ: CADET</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="quiz-deck">
+                    <!-- Q1 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 01 (ACL ДҮРЭМ)</div>
+                        <p class="text-xs text-slate-200">Cisco Extended ACL-ийн хамгийн сүүлийн мөрөнд бичигдээгүй боловч далд байдаг дүрэм аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(1, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Implicit Deny: deny ip any any (Таараагүй бүх багц хаягдана)</button>
+                            <button onclick="answerDrill(1, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Permit any any</button>
+                            <button onclick="answerDrill(1, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Шууд чиглүүлэгчийн CPU рүү илгээх</button>
+                        </div>
+                        <div id="q1-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 02 (FIREWALL STATEFUL)</div>
+                        <p class="text-xs text-slate-200">Stateful Firewall нь дотоодоос эхэлсэн сессийн буцах хариуг хэрхэн нэвтрүүлдэг вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(2, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Санах ойн State Table дахь идэвхтэй сесстэй тулган автоматаар зөвшөөрнө</button>
+                            <button onclick="answerDrill(2, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Буцах зам бүрт админ гараар дүрэм бичсэн байх ёстой</button>
+                            <button onclick="answerDrill(2, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Бүх багцыг хориглоно</button>
+                        </div>
+                        <div id="q2-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 03 (NGFW АЛХАМ)</div>
+                        <p class="text-xs text-slate-200">Next-Generation Firewall (NGFW)-ийн уламжлалт галт хананаас ялгарах гол чадвар аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(3, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Зөвхөн IP ба Портын дугаараар шүүх</button>
+                            <button onclick="answerDrill(3, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) App-ID, User-ID (Active Directory) ба Single-Pass гүн шинжилгээ (DPI) хийх</button>
+                            <button onclick="answerDrill(3, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Зөвхөн шилэн кабель дээр ажиллах</button>
+                        </div>
+                        <div id="q3-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q4 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 04 (WPA3 ДАВУУ ТАЛ)</div>
+                        <p class="text-xs text-slate-200">WPA3 утасгүй сүлжээний хамгаалалт нь ямар алгоритм ашиглан Offline толь бичгийн халдлагыг бүрэн хаасан бэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(4, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) SAE (Simultaneous Authentication of Equals / Dragonfly handshake)</button>
+                            <button onclick="answerDrill(4, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) WEP 24-bit IV</button>
+                            <button onclick="answerDrill(4, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) TKIP алгоритм</button>
+                        </div>
+                        <div id="q4-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q5 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2 md:col-span-2 lg:col-span-1">
+                        <div class="text-xs font-mono text-tactical-cyan font-bold">ДААЛГАВАР 05 (802.1X АЛТАН СТАНДАРТ)</div>
+                        <p class="text-xs text-slate-200">Байгууллагын 802.1X утасгүй сүлжээнд төхөөрөмж ба серверийн аль аль нь дижитал гэрчилгээтэй байхыг шаарддаг хамгийн аюулгүй EAP протокол аль нь вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(5, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) EAP-TLS (Mutual PKI Certificate Authentication)</button>
+                            <button onclick="answerDrill(5, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) PEAP-MSCHAPv2</button>
+                            <button onclick="answerDrill(5, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) WPA2 PSK</button>
+                        </div>
+                        <div id="q5-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER HUD -->
+    <footer class="mt-16 border-t border-tactical-border bg-tactical-panel py-6 px-4 text-xs font-mono text-center text-slate-400">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-tactical-dimText">
+                // КИБЕР ТАКТИК СҮЛЖЭЭНИЙ СУРГАЛТЫН ТӨВ // ЛЕКЦ: ACL, FIREWALL-ИЙН ҮНДЭС БА WI-FI ХАМГААЛАЛТ (25 СЛАЙД)
+            </div>
+            <div class="flex items-center space-x-4">
+                <span>PACKET FILTERING • STATEFUL INSPECTION • NGFW • 802.1X ARMED</span>
+                <span class="text-tactical-cyan">● PERIMETER SHIELD ACTIVE</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- INTERACTIVE ENGINE JAVASCRIPT -->
+    <script>
+        // AUDIO SYNTHESIZER
+        let audioEnabled = true;
+        let audioCtx = null;
+
+        function playBeep(freq = 880, type = 'sine', duration = 0.08) {
+            if (!audioEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function toggleAudioFx() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audio-btn');
+            if (audioEnabled) {
+                btn.innerText = 'AUDIO: ON';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-cyan transition';
+                playBeep(920);
+            } else {
+                btn.innerText = 'AUDIO: OFF';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-red transition';
+            }
+        }
+
+        // TACTICAL REAL-TIME CLOCK
+        function updateMilitaryClock() {
+            const now = new Date();
+            const year = now.getUTCFullYear();
+            const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(now.getUTCDate()).padStart(2, '0');
+            const h = String(now.getUTCHours()).padStart(2, '0');
+            const m = String(now.getUTCMinutes()).padStart(2, '0');
+            const s = String(now.getUTCSeconds()).padStart(2, '0');
+            const el = document.getElementById('tactical-clock');
+            if (el) {
+                el.innerText = `${year}-${month}-${day} ${h}:${m}:${s} ZULU`;
+            }
+        }
+        setInterval(updateMilitaryClock, 1000);
+        updateMilitaryClock();
+
+        // 1. ACL PACKET FILTERING SIMULATION
+        let matchCounts = { 10: 0, 20: 0, 30: 0, implicit: 0 };
+
+        function injectAclPacket() {
+            playBeep(750, 'sine', 0.05);
+            const src = document.getElementById('acl-src-ip').value;
+            const dst = document.getElementById('acl-dst-ip').value;
+            const proto = document.getElementById('acl-proto').value;
+            const port = document.getElementById('acl-port').value;
+
+            const badge = document.getElementById('acl-decision-badge');
+            const log = document.getElementById('acl-sim-log');
+
+            // Reset highlights
+            ['10', '20', '30', 'implicit'].forEach(id => {
+                const el = document.getElementById(`rule-line-${id}`);
+                el.classList.remove('bg-tactical-neonGreen/20', 'bg-tactical-red/20', 'border-tactical-neonGreen', 'border-tactical-red');
+            });
+
+            // Evaluation Top-Down
+            // Rule 10: permit tcp 192.168.10.0 0.0.0.255 host 10.0.0.100 eq 443
+            if (src.startsWith('192.168.10.') && dst === '10.0.0.100' && proto === 'TCP' && port === '443') {
+                highlightRule('10', true);
+                matchCounts[10]++;
+                document.getElementById('match-cnt-10').innerText = `Matches: ${matchCounts[10]}`;
+                badge.innerText = 'DECISION: PERMIT (RULE 10)';
+                badge.className = 'px-2 py-0.5 rounded bg-tactical-neonGreen text-black font-bold';
+                log.textContent = `> [PACKET ACCEPTED]: Source ${src} -> Dest ${dst}:${port} [${proto}].
+> Тохирсон дүрэм: 10 permit tcp 192.168.10.0/24 host 10.0.0.100 eq 443.
+> Багц амжилттай нэвтэрлээ! (First Match зарчмаар дараагийн дүрмүүдийг шалгахгүй)`;
+                playBeep(1200, 'sine', 0.12);
+                return;
+            }
+
+            // Rule 20: permit udp any any eq 53
+            if (proto === 'UDP' && port === '53') {
+                highlightRule('20', true);
+                matchCounts[20]++;
+                document.getElementById('match-cnt-20').innerText = `Matches: ${matchCounts[20]}`;
+                badge.innerText = 'DECISION: PERMIT (RULE 20 - DNS)';
+                badge.className = 'px-2 py-0.5 rounded bg-tactical-neonGreen text-black font-bold';
+                log.textContent = `> [PACKET ACCEPTED]: Source ${src} -> Dest ${dst}:${port} [${proto}].
+> Тохирсон дүрэм: 20 permit udp any any eq 53.
+> DNS урсгал тул ямар ч сүлжээнээс нээлттэй нэвтэрлээ.`;
+                playBeep(1200, 'sine', 0.12);
+                return;
+            }
+
+            // Rule 30: deny ip 192.168.20.0 0.0.0.255 host 10.0.0.100
+            if (src.startsWith('192.168.20.') && dst === '10.0.0.100') {
+                highlightRule('30', false);
+                matchCounts[30]++;
+                document.getElementById('match-cnt-30').innerText = `Matches: ${matchCounts[30]}`;
+                badge.innerText = 'DECISION: DENY (RULE 30 - GUEST BLOCKED)';
+                badge.className = 'px-2 py-0.5 rounded bg-tactical-red text-white font-bold';
+                log.textContent = `> [PACKET BLOCKED]: Source ${src} -> Dest ${dst} [${proto}].
+> Тохирсон дүрэм: 30 deny ip 192.168.20.0/24 host 10.0.0.100.
+> Зочны дэд сүлжээ нь Төв Сервер рүү хандах эрхгүй тул чиглүүлэгч багцыг шууд хаялаа!`;
+                playBeep(300, 'sawtooth', 0.18);
+                return;
+            }
+
+            // Fallthrough: Implicit Deny
+            highlightRule('implicit', false);
+            matchCounts.implicit++;
+            document.getElementById('match-cnt-implicit').innerText = `Matches: ${matchCounts.implicit}`;
+            badge.innerText = 'DECISION: DENY (IMPLICIT DENY ALL)';
+            badge.className = 'px-2 py-0.5 rounded bg-tactical-red text-white font-bold';
+            log.textContent = `> [PACKET DROPPED]: Source ${src} -> Dest ${dst}:${port} [${proto}].
+> Дээрх дүрмүүдэд (10, 20, 30) тохироогүй тул жагсаалтын төгсгөлийн далд дүрэм (Implicit Deny: deny ip any any) дээр унаж багц хаягдлаа!`;
+            playBeep(240, 'sawtooth', 0.22);
+        }
+
+        function highlightRule(id, isPermit) {
+            const el = document.getElementById(`rule-line-${id}`);
+            if (isPermit) {
+                el.classList.add('bg-tactical-neonGreen/20', 'border-tactical-neonGreen');
+            } else {
+                el.classList.add('bg-tactical-red/20', 'border-tactical-red');
+            }
+        }
+
+        // 2. STATEFUL FIREWALL & ZONE SIMULATION
+        let stateSessions = [];
+
+        function triggerStatefulTraffic(type) {
+            const packet = document.getElementById('fw-traffic-packet');
+            const fwBox = document.getElementById('fw-core-box');
+
+            if (type === 'legit') {
+                playBeep(880, 'sine', 0.08);
+                fwBox.className = 'w-20 h-20 rounded-lg bg-tactical-neonGreen/20 border-2 border-tactical-neonGreen flex flex-col items-center justify-center text-tactical-neonGreen mx-auto mb-1 shadow-lg transition';
+                
+                // Add Session
+                const newSess = {
+                    proto: 'TCP',
+                    src: '192.168.10.15:52310',
+                    dst: '142.250.190.46:443',
+                    state: 'ESTABLISHED',
+                    action: 'PERMIT'
+                };
+                stateSessions.unshift(newSess);
+                renderStateTable();
+
+                setTimeout(() => {
+                    fwBox.className = 'w-20 h-20 rounded-lg bg-tactical-cyan/10 border-2 border-tactical-cyan flex flex-col items-center justify-center text-tactical-cyan mx-auto mb-1 shadow-lg transition';
+                }, 800);
+
+            } else if (type === 'attack') {
+                playBeep(220, 'sawtooth', 0.25);
+                fwBox.className = 'w-20 h-20 rounded-lg bg-tactical-red/30 border-2 border-tactical-red flex flex-col items-center justify-center text-tactical-red mx-auto mb-1 shadow-lg transition animate-pulse';
+
+                setTimeout(() => {
+                    fwBox.className = 'w-20 h-20 rounded-lg bg-tactical-cyan/10 border-2 border-tactical-cyan flex flex-col items-center justify-center text-tactical-cyan mx-auto mb-1 shadow-lg transition';
+                }, 1000);
+
+            } else if (type === 'dmz') {
+                playBeep(1000, 'sine', 0.08);
+                fwBox.className = 'w-20 h-20 rounded-lg bg-tactical-amber/20 border-2 border-tactical-amber flex flex-col items-center justify-center text-tactical-amber mx-auto mb-1 shadow-lg transition';
+
+                const newSess = {
+                    proto: 'TCP',
+                    src: '203.0.113.88:49210',
+                    dst: '10.0.0.100:80',
+                    state: 'DMZ_ALLOWED',
+                    action: 'PERMIT'
+                };
+                stateSessions.unshift(newSess);
+                renderStateTable();
+
+                setTimeout(() => {
+                    fwBox.className = 'w-20 h-20 rounded-lg bg-tactical-cyan/10 border-2 border-tactical-cyan flex flex-col items-center justify-center text-tactical-cyan mx-auto mb-1 shadow-lg transition';
+                }, 800);
+            }
+        }
+
+        function renderStateTable() {
+            const tbody = document.getElementById('state-table-body');
+            document.getElementById('fw-session-count').innerText = `${stateSessions.length} Active Sessions`;
+
+            if (stateSessions.length === 0) {
+                tbody.innerHTML = `<tr id="empty-state-row"><td colspan="5" class="py-2 text-center text-slate-500">Идэвхтэй сесс бүртгэгдээгүй байна.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = stateSessions.slice(0, 5).map(s => `
+                <tr class="hover:bg-tactical-card">
+                    <td class="py-1 text-tactical-amber">${s.proto}</td>
+                    <td class="py-1">${s.src}</td>
+                    <td class="py-1">${s.dst}</td>
+                    <td class="py-1 text-tactical-cyan">${s.state}</td>
+                    <td class="py-1 text-tactical-neonGreen font-bold">${s.action}</td>
+                </tr>
+            `).join('');
+        }
+
+        function clearStateTable() {
+            playBeep(500, 'sine', 0.05);
+            stateSessions = [];
+            renderStateTable();
+        }
+
+        // 3. 802.1X / WPA3 HANDSHAKE STEPPER
+        let currentEapStep = 0;
+        const eapStepData = [
+            {
+                title: "ШАТ 1: 802.1X ASSOCIATION & EAPoL-START",
+                desc: "Утас (Supplicant) нь Access Point-той холбогдон нэвтрэх хүсэлт болон өөрийн Identity (Нэр/Гэрчилгээний дугаар)-ийг агаараар илгээнэ.",
+                activeRow: 1
+            },
+            {
+                title: "ШАТ 2: RADIUS ACCESS-REQUEST (IDENTITY)",
+                desc: "Access Point нь хэрэглэгчийн мэдээллийг RADIUS UDP 1812 багцаар дамжуулан цааш Төв баталгаажуулах сервер (Cisco ISE) рүү зуучилна.",
+                activeRow: 2
+            },
+            {
+                title: "ШАТ 3: EAP-TLS START & SERVER CERTIFICATE",
+                desc: "RADIUS Сервер нь дижитал гэрчилгээгээ (Server Certificate) илгээж, хэрэглэгчийн төхөөрөмжид өөрийгөө хуурамч бус албан ёсны сүлжээ мөн болохоо батална.",
+                activeRow: 3
+            },
+            {
+                title: "ШАТ 4: CLIENT CERTIFICATE & MUTUAL VERIFICATION",
+                desc: "Хэрэглэгчийн утас серверийн гэрчилгээг баталгаажуулсны дараа өөрийн Client Certificate-ийг илгээж хоёр тал криптограф аргаар бие биеэ бүрэн танина (Mutual Authentication).",
+                activeRow: 4
+            },
+            {
+                title: "ШАТ 5: ACCESS-ACCEPT & 4-WAY KEY INSTALLATION",
+                desc: "Cisco ISE сервер баталгаажуулалт амжилттай болсныг мэдэгдэж (Access-Accept), AP дээр портыг нээн сессийн шифрлэлтийн түлхүүрүүд (PTK/GTK) суулгаснаар хэрэглэгч аюулгүй нэвтэрнэ!",
+                activeRow: 5
+            }
+        ];
+
+        function stepEapSequence() {
+            playBeep(920, 'sine', 0.06);
+            if (currentEapStep >= 5) {
+                currentEapStep = 0;
+            }
+            currentEapStep++;
+
+            const data = eapStepData[currentEapStep - 1];
+            document.getElementById('eap-step-title').innerText = data.title;
+            document.getElementById('eap-step-desc').innerText = data.desc;
+
+            // Update row highlights
+            for (let i = 1; i <= 5; i++) {
+                const row = document.getElementById(`eap-vis-${i}`);
+                if (i <= currentEapStep) {
+                    row.classList.remove('opacity-40');
+                    row.classList.add('bg-tactical-cyan/20', 'border-tactical-cyan', 'text-white');
+                } else {
+                    row.classList.add('opacity-40');
+                    row.classList.remove('bg-tactical-cyan/20', 'border-tactical-cyan', 'text-white');
+                }
+            }
+
+            if (currentEapStep === 5) {
+                playBeep(1400, 'sine', 0.15);
+            }
+        }
+
+        function resetEapSequence() {
+            currentEapStep = 0;
+            document.getElementById('eap-step-title').innerText = "ШАТ 0: ХОЛБОЛТ ЭХЛЭХЭД БЭЛЭН";
+            document.getElementById('eap-step-desc').innerText = "Утас утасгүй сүлжээний SSID цацалтыг илрүүлээд байна. 'ДАРААГИЙН АЛХАМ' товчийг дарж холболтыг эхлүүлнэ үү.";
+            for (let i = 1; i <= 5; i++) {
+                const row = document.getElementById(`eap-vis-${i}`);
+                row.classList.add('opacity-40');
+                row.classList.remove('bg-tactical-cyan/20', 'border-tactical-cyan', 'text-white');
+            }
+        }
+
+        // 4. CISCO & NGFW COMMAND TERMINAL EMULATOR
+        const terminalScreen = document.getElementById('tactical-terminal-screen');
+        const cliInput = document.getElementById('cli-user-input');
+
+        const cliCmdResponses = {
+            'show access-lists': `Standard IP access list 10
+    10 permit 192.168.10.0, wildcard bits 0.0.0.255 (1280 matches)
+    20 deny any (412 matches)
+
+Extended IP access list SECURE_IN
+    10 permit tcp 192.168.10.0 0.0.0.255 host 10.0.0.100 eq 443 (14280 matches)
+    20 permit udp any any eq domain (8940 matches)
+    30 deny ip 192.168.20.0 0.0.0.255 host 10.0.0.100 (1530 matches)
+    40 deny ip any any (5214 matches)`,
+
+            'diagnose sys session list': `session info: proto=6 proto_state=01 duration=14 expire=3586 timeout=3600
+  state=may_db trans
+  inside: 192.168.10.15:52310 outside: 142.250.190.46:443
+  policy_id=1 opt=00000000
+  app_id=15823 (Google.Services) user="finance_officer"
+  total sessions: 148 active, 0 dropped`,
+
+            'debug client 40:b0:fa:11:22:33': `*dot1x: Client 40:b0:fa:11:22:33 associated on AP-CORE-01 (WPA3-Enterprise)
+*dot1x: Sending EAP-Request/Identity to client
+*dot1x: Received EAP-Response/Identity (user: adm_bat)
+*radius: Sending RADIUS Access-Request to 10.0.0.50:1812
+*radius: Received RADIUS Access-Challenge (EAP-TLS Start)
+*dot1x: Mutual PKI certificates verified successfully!
+*radius: Received RADIUS Access-Accept with PMK & Dynamic VLAN 10
+*dot1x: 4-Way Handshake completed, PMF activated (IEEE 802.11w)`,
+
+            'show running-config': `!
+ip access-list extended SECURE_IN
+ permit tcp 192.168.10.0 0.0.0.255 host 10.0.0.100 eq 443
+ permit udp any any eq 53
+ deny ip 192.168.20.0 0.0.0.255 host 10.0.0.100
+!
+interface GigabitEthernet0/0/0
+ ip address 10.0.0.1 255.255.255.0
+ ip access-group SECURE_IN in
+!
+wlan Campus_Enterprise 1
+ security wpa3 enterprise
+ 802.1x authentication-list ISE_RADIUS
+ pmf mandatory
+!`,
+
+            'help': `Боломжит оношилгооны тушаалууд:
+  show access-lists
+  diagnose sys session list
+  debug client 40:b0:fa:11:22:33
+  show running-config
+  clear`
+        };
+
+        function executeTerminal(cmd) {
+            playBeep(920, 'sine', 0.05);
+            appendTerminal(`GATEWAY-SEC-01# ${cmd}`, 'text-tactical-amber');
+            const normalized = cmd.trim().toLowerCase();
+
+            setTimeout(() => {
+                if (cliCmdResponses[normalized]) {
+                    appendTerminal(cliCmdResponses[normalized], 'text-tactical-cyan');
+                } else if (normalized === 'clear') {
+                    clearTerminalScreen();
+                    return;
+                } else {
+                    appendTerminal(`% Тушаал олдсонгүй: "${cmd}". Боломжит тушаалуудыг харах бол 'help' бичнэ үү.`, 'text-tactical-red');
+                }
+                appendTerminal(`GATEWAY-SEC-01# _`, 'text-tactical-amber');
+            }, 70);
+        }
+
+        function appendTerminal(text, color) {
+            const pre = document.createElement('pre');
+            pre.className = `${color} whitespace-pre-wrap leading-relaxed font-mono`;
+            pre.textContent = text;
+            terminalScreen.appendChild(pre);
+            terminalScreen.scrollTop = terminalScreen.scrollHeight;
+        }
+
+        function handleTerminalSubmit(e) {
+            e.preventDefault();
+            const val = cliInput.value.trim();
+            if (!val) return;
+            executeTerminal(val);
+            cliInput.value = '';
+        }
+
+        function clearTerminalScreen() {
+            terminalScreen.innerHTML = `
+                <div class="text-slate-400">// TACTICAL SECURITY APPLIANCE [GATEWAY-SEC-01]</div>
+                <div class="text-tactical-amber">GATEWAY-SEC-01# _</div>
+            `;
+        }
+
+        // 5. TACTICAL COMBAT DRILLS (5 QUESTIONS)
+        let userScore = 0;
+        const answeredQuestions = {};
+
+        const drillAnswers = {
+            1: 'correct',
+            2: 'correct',
+            3: 'correct',
+            4: 'correct',
+            5: 'correct'
+        };
+
+        const ranks = ['CADET', 'DEFENSE SENTRY', 'SECURITY LIEUTENANT', 'CAPTAIN', 'MAJOR', 'CYBER DEFENSE GENERAL'];
+
+        function answerDrill(qNum, selected, btn) {
+            if (answeredQuestions[qNum]) return;
+            answeredQuestions[qNum] = true;
+
+            const resDiv = document.getElementById(`q${qNum}-result`);
+            resDiv.classList.remove('hidden');
+
+            const parent = btn.parentElement;
+            parent.querySelectorAll('button').forEach(b => {
+                b.disabled = true;
+                b.classList.add('opacity-60');
+            });
+
+            if (selected === drillAnswers[qNum]) {
+                playBeep(1200, 'sine', 0.15);
+                userScore++;
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-cyan', 'text-black', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-cyan pt-1';
+                resDiv.textContent = '✔ ЗӨВ! Аюулгүй байдлын тактикийн шалгуурыг амжилттай хангалаа.';
+            } else {
+                playBeep(240, 'sawtooth', 0.2);
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-red', 'text-white', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-red pt-1';
+                resDiv.textContent = '✖ АЛДАА! Хичээлийн онол болон дүрмийн матрицтай дахин танилцана уу.';
+            }
+
+            const currentRank = ranks[userScore];
+            document.getElementById('drill-score-status').innerText = `ОНОО: ${userScore} / 5 | ЗЭРЭГ: ${currentRank}`;
+        }
+    </script>
+</body>
+</html>

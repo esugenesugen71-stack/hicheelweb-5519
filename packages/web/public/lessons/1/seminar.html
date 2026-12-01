@@ -1,0 +1,1517 @@
+
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CYBER-OPS // Төхөөрөмжүүдийн Удирдлага, Зарчим ба LAN Бүтэц (PT 9.0.1)</title>
+  <!-- Tailwind CSS -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Lucide Icons -->
+  <script src="/lessons/vendor/lucide-0.577.0.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            tactical: {
+              bg: '#040810',
+              card: '#0a1220',
+              surface: '#0f1c32',
+              border: '#1a3258',
+              cyan: '#00f0ff',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              red: '#ef4444',
+              purple: '#8b5cf6',
+              hud: 'rgba(0, 240, 255, 0.06)'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
+            sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .hud-grid {
+      background-size: 28px 28px;
+      background-image: 
+        linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 240, 255, 0.035) 1px, transparent 1px);
+    }
+    .hud-glow-cyan {
+      box-shadow: 0 0 20px -3px rgba(0, 240, 255, 0.3);
+    }
+    .hud-glow-amber {
+      box-shadow: 0 0 15px -3px rgba(245, 158, 11, 0.35);
+    }
+    .hud-glow-emerald {
+      box-shadow: 0 0 15px -3px rgba(16, 185, 129, 0.35);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #060c18;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #193153;
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #00f0ff;
+    }
+    @keyframes pulseLink {
+      0%, 100% { stroke-opacity: 0.9; stroke-width: 2.5; }
+      50% { stroke-opacity: 0.3; stroke-width: 1.5; }
+    }
+    .ping-line-active {
+      animation: pulseLink 1s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-tactical-bg text-slate-200 font-sans min-h-screen selection:bg-cyan-500 selection:text-black custom-scrollbar hud-grid relative">
+
+  <!-- Tactical Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform translate-y-[-150%] opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-tactical-surface border border-tactical-cyan text-tactical-cyan px-4 py-3 rounded-lg shadow-2xl">
+    <i data-lucide="shield-check" class="w-5 h-5 text-tactical-cyan"></i>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND COPIED TO CLIPBOARD</span>
+  </div>
+
+  <!-- Header / Command Bar -->
+  <header class="border-b border-tactical-border/80 bg-tactical-card/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Brand & Mission Info -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded bg-cyan-950/70 border border-tactical-cyan flex items-center justify-center hud-glow-cyan text-tactical-cyan">
+          <i data-lucide="radio-tower" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="px-1.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-tactical-cyan/10 text-tactical-cyan border border-tactical-cyan/30 rounded">
+              MIL-SPEC // СЭДЭВ 1. ХИЧЭЭЛ 2
+            </span>
+            <span class="text-xs font-mono text-emerald-400 flex items-center gap-1">
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> PT 9.0.1 COMPLIANT
+            </span>
+          </div>
+          <h1 class="text-base md:text-lg font-bold font-mono text-slate-100 tracking-tight">
+            СҮЛЖЭЭНИЙ ТӨХӨӨРӨМЖҮҮДИЙН УДИРДЛАГА, ЗАРЧИМ БА <span class="text-tactical-cyan">LAN БҮТЭЦ</span>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Quick Status Badges -->
+      <div class="flex items-center space-x-3 text-xs font-mono">
+        <div class="bg-tactical-surface/90 px-3 py-1.5 rounded border border-tactical-border flex items-center space-x-2">
+          <span class="text-slate-400">СЕМИНАР:</span>
+          <span class="text-amber-400 font-bold">4 ЦАГ // 1-2 ДОЛОО ХОНОГ</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded bg-tactical-surface border border-tactical-border hover:border-tactical-cyan text-slate-300 hover:text-tactical-cyan transition" title="Дууны дохио сэлгэх">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Menu Bar -->
+    <div class="border-t border-tactical-border/50 bg-tactical-bg/80 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-theory">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+          <span>1. ТӨХӨӨРӨМЖИЙН АРХИТЕКТУР</span>
+        </button>
+        <button onclick="switchTab('tab-domains')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-domains">
+          <i data-lucide="split" class="w-4 h-4"></i>
+          <span>2. DOMAIN ТООЦООЛУУР</span>
+        </button>
+        <button onclick="switchTab('tab-packettracer')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-packettracer">
+          <i data-lucide="network" class="w-4 h-4"></i>
+          <span>3. PACKET TRACER УГСРАЛТ</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-cli">
+          <i data-lucide="terminal" class="w-4 h-4"></i>
+          <span>4. CISCO CLI ТОХИРГОО</span>
+        </button>
+        <button onclick="switchTab('tab-sim')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-sim">
+          <i data-lucide="cpu" class="w-4 h-4"></i>
+          <span>5. ИНТЕРАКТИВ ТЕРМИНАЛ & PING</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-quiz">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>6. ҮНЭЛГЭЭНИЙ 10 СОРИЛ</span>
+        </button>
+        <button onclick="switchTab('tab-report')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-report">
+          <i data-lucide="file-text" class="w-4 h-4"></i>
+          <span>7. ТАЙЛАНГИЙН ЗАГВАР</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ======================================================= -->
+    <!-- SECTION 1: MISSION BRIEFING & HARDWARE ARCHITECTURE     -->
+    <!-- ======================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Briefing Banner -->
+      <div class="bg-tactical-card border-l-4 border-tactical-cyan p-4 rounded-r-lg border-y border-r border-tactical-border/70 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-mono font-bold text-tactical-cyan tracking-widest uppercase">ХИЧЭЭЛИЙН СУУРЬ ЗОРИЛГО</div>
+          <h2 class="text-lg font-bold text-white mt-0.5">СҮЛЖЭЭНИЙ 5 ГОЛ ТӨХӨӨРӨМЖИЙН ҮҮРЭГ БА ХАМТЫН АЖИЛЛАГАА</h2>
+          <p class="text-xs text-slate-300 mt-1 max-w-4xl leading-relaxed">
+            Орчин үеийн компьютер сүлжээ нь зөвхөн кабель залгах төдий биш юм. Төхөөрөмж бүр OSI загварын тодорхой түвшинд (Layer 1–7) ажиллаж, мэдээллийн урсгалыг шүүх, багц чиглүүлэх, мөргөлдөөн (Collision) болон цацалтыг (Broadcast) хязгаарлах, кибер халдлагаас хамгаалах өөр өөрийн үүрэгтэй.
+          </p>
+        </div>
+        <div class="flex items-center space-x-2 shrink-0">
+          <span class="px-3 py-1 rounded bg-tactical-surface text-cyan-400 font-mono text-xs border border-tactical-border">
+            OSI: LAYER 1 ➔ LAYER 7
+          </span>
+        </div>
+      </div>
+
+      <!-- 5 Hardware Deep-Dive Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+
+        <!-- 1. ROUTER -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 flex flex-col justify-between hover:border-tactical-cyan/60 transition group">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded bg-cyan-950/60 border border-tactical-cyan/40 flex items-center justify-center text-tactical-cyan">
+                <i data-lucide="network" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-500/10 text-tactical-cyan border border-cyan-500/30 font-bold">
+                LAYER 3 // NETWORK
+              </span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-tactical-cyan transition">ROUTER (ЧИГЛҮҮЛЭГЧ)</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Өөр өөр логик дэд сүлжээнүүдийг (Subnet) хооронд нь холбож, IP хаяг дээр тулгуурлан хамгийн оновчтой замаар пакетуудыг дамжуулдаг ухаалаг төхөөрөмж.
+            </p>
+            <div class="space-y-1.5 text-[11px] font-mono text-slate-300 pt-2 border-t border-tactical-border/60">
+              <div class="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i> Broadcast Domain-ийг таслан тусгаарлана
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> Хэрэглэгчдийн Default Gateway болдог
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> Чиглүүлэлтийн хүснэгт (Routing Table, RIB) үүсгэнэ
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-tactical-border/40 text-[10px] font-mono text-slate-400">
+            Жишээ төхөөрөмж: <span class="text-white">Cisco ISR 4321 / 2911</span>
+          </div>
+        </div>
+
+        <!-- 2. SWITCH -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 flex flex-col justify-between hover:border-amber-500/60 transition group">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded bg-amber-950/60 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                <i data-lucide="git-commit" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30 font-bold">
+                LAYER 2 // DATA LINK
+              </span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-amber-400 transition">SWITCH (ХОЛБОГЧ СВИЧ)</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Нэг дотоод LAN сүлжээ доторх компьютер, сервер, принтерүүдийг өндөр хурдны кабелиар холбож, MAC хаягаар нь фреймийг (Frame) сааталгүй шилжүүлэгч.
+            </p>
+            <div class="space-y-1.5 text-[11px] font-mono text-slate-300 pt-2 border-t border-tactical-border/60">
+              <div class="flex items-center gap-1.5 text-amber-400 font-semibold">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i> Порт бүр бие даасан Collision Domain үүсгэнэ
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> CAM Table (MAC хаягийн сан) байгуулна
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> Hub-ийн дутагдлыг (мөргөлдөөн, цацалт) арилгасан
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-tactical-border/40 text-[10px] font-mono text-slate-400">
+            Жишээ төхөөрөмж: <span class="text-white">Cisco Catalyst 2960 / 3650</span>
+          </div>
+        </div>
+
+        <!-- 3. FIREWALL -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 flex flex-col justify-between hover:border-red-500/60 transition group">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded bg-red-950/60 border border-red-500/40 flex items-center justify-center text-red-400">
+                <i data-lucide="shield" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/30 font-bold">
+                LAYER 3-7 // SECURITY
+              </span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-red-400 transition">FIREWALL (ГАН БАНЗ ХАНА)</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Сүлжээний дотоод (Inside), гадаад (Outside) болон DMZ бүсүүдийн хоорондох өгөгдлийг шалгаж, зөвшөөрөлгүй хандалт, халдлагыг шууд таслан зогсооно.
+            </p>
+            <div class="space-y-1.5 text-[11px] font-mono text-slate-300 pt-2 border-t border-tactical-border/60">
+              <div class="flex items-center gap-1.5 text-red-400 font-semibold">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i> Stateful Packet Inspection (Төлөвт шинжилгээ)
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> Хандалтын хяналтын дүрэм (Access Control Lists)
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> NAT (Network Address Translation) & VPN гарц
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-tactical-border/40 text-[10px] font-mono text-slate-400">
+            Жишээ төхөөрөмж: <span class="text-white">Cisco ASA 5506-X / FortiGate</span>
+          </div>
+        </div>
+
+        <!-- 4. ACCESS POINT -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 flex flex-col justify-between hover:border-emerald-500/60 transition group">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded bg-emerald-950/60 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                <i data-lucide="wifi" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-bold">
+                LAYER 1-2 // WIRELESS
+              </span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-emerald-400 transition">WIRELESS AP (УТАСГҮЙ ЦЭГ)</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Агаарын радио долгионоор ирсэн 802.11 Wi-Fi дохиог 802.3 кабелийн Ethernet өгөгдөл болгон хоёр талдаа саадгүй гүүр (Bridge) болгон хувиргадаг.
+            </p>
+            <div class="space-y-1.5 text-[11px] font-mono text-slate-300 pt-2 border-t border-tactical-border/60">
+              <div class="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i> SSID (Сүлжээний нэр) & BSSID цацна
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> WPA2 / WPA3-Personal нууцлал олгоно
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> Зөөврийн төхөөрөмжүүдийг LAN сүлжээнд холбоно
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-tactical-border/40 text-[10px] font-mono text-slate-400">
+            Жишээ төхөөрөмж: <span class="text-white">Cisco Aironet / AP-PT</span>
+          </div>
+        </div>
+
+        <!-- 5. MODEM / ONT -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 flex flex-col justify-between hover:border-purple-500/60 transition group">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded bg-purple-950/60 border border-purple-500/40 flex items-center justify-center text-purple-400">
+                <i data-lucide="zap" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/30 font-bold">
+                LAYER 1 // PHYSICAL
+              </span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-purple-400 transition">MODEM / ONT (ХУВИРГАГЧ)</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              <strong>MO</strong>dulator-<strong>DEM</strong>odulator. ISP үйлчилгээ үзүүлэгчээс ирж буй аналог (DSL, коаксиаль) эсвэл гэрлийн долгионыг (шилэн кабель ONT) дижитал бит (0 ба 1) болгон хөрвүүлнэ.
+            </p>
+            <div class="space-y-1.5 text-[11px] font-mono text-slate-300 pt-2 border-t border-tactical-border/60">
+              <div class="flex items-center gap-1.5 text-purple-400 font-semibold">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i> Дохионы хувиргалт (Signal conversion)
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> WAN кабель (Fiber, Phone line) ➔ RJ-45 LAN
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> ISP-ийн сүлжээнд нэвтрэх анхны цэг
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-tactical-border/40 text-[10px] font-mono text-slate-400">
+            Жишээ төхөөрөмж: <span class="text-white">GPON ONT / DSL Modem</span>
+          </div>
+        </div>
+
+        <!-- 6. END DEVICES & SERVER -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 flex flex-col justify-between hover:border-slate-400/60 transition group">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="w-10 h-10 rounded bg-slate-800/80 border border-slate-600 flex items-center justify-center text-slate-300">
+                <i data-lucide="server" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-700/50 text-slate-300 border border-slate-600 font-bold">
+                END HOSTS // SERVER
+              </span>
+            </div>
+            <h3 class="text-base font-bold text-white group-hover:text-cyan-300 transition">ТӨГСГӨЛИЙН ТӨХӨӨРӨМЖ БА СЕРВЕР</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Хэрэглэгчийн компьютер (PC, Laptop), ухаалаг утас болон сүлжээний суурь үйлчилгээ үзүүлэх төв серверүүд (DHCP, DNS, Web HTTP).
+            </p>
+            <div class="space-y-1.5 text-[11px] font-mono text-slate-300 pt-2 border-t border-tactical-border/60">
+              <div class="flex items-center gap-1.5 text-cyan-400 font-semibold">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i> DHCP: IP, Mask, Gateway автоматаар авна
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> DNS: Нэрийг IP хаяг руу хөрвүүлнэ
+              </div>
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="check" class="w-3.5 h-3.5 text-cyan-400"></i> NIC (Сүлжээний карт) бүр давтагдашгүй MAC-тай
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-tactical-border/40 text-[10px] font-mono text-slate-400">
+            Жишээ төхөөрөмж: <span class="text-white">Enterprise Server / Client Workstation</span>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- SECTION 2: INTERACTIVE COLLISION & BROADCAST DOMAINS    -->
+    <!-- ======================================================= -->
+    <section id="tab-domains" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border">
+        <div class="flex items-center space-x-2 text-amber-400 font-mono text-xs font-bold uppercase">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span>СҮЛЖЭЭНИЙ СУУРЬ ХЭЛЖҮҮР // COLLISION VS BROADCAST DOMAIN</span>
+        </div>
+        <h2 class="text-lg font-bold text-white mt-1">Төхөөрөмжүүдийн Мөргөлдөөн ба Цацалтын Бүс Тооцоолуур</h2>
+        <p class="text-xs text-slate-300 mt-1 max-w-4xl leading-relaxed">
+          <strong>Collision Domain (Мөргөлдөөний бүс):</strong> Хоёр төхөөрөмж нэгэн зэрэг мэдээлэл цацахад дохио нь хоорондоо мөргөлдөж гэмтэх магадлалтай орчин. Switch-ийн порт бүр өөрийн тусдаа мөргөлдөөний бүсийг үүсгэдэг.<br>
+          <strong>Broadcast Domain (Цацалтын бүс):</strong> Нэг төхөөрөмжөөс цацсан Broadcast багц хүрч чадах сүлжээний нийт хүрээ. Зөвхөн Router (Layer 3) л уг цацалтыг зогсоож, өөр дэд сүлжээ рүү нэвтрүүлэхгүй тасалдаг.
+        </p>
+      </div>
+
+      <!-- Domain Calculator Interactive Component -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          
+          <div class="bg-tactical-surface p-4 rounded border border-tactical-border space-y-3">
+            <label class="text-xs font-mono font-bold text-cyan-400 block">ЧИГЛҮҮЛЭГЧ (ROUTER) ТОО:</label>
+            <div class="flex items-center space-x-3">
+              <input type="range" id="calc-routers" min="1" max="5" value="2" class="w-full accent-cyan-400" oninput="updateDomainCalc()">
+              <span id="calc-routers-val" class="font-mono font-bold text-base text-cyan-400 w-8 text-right">2</span>
+            </div>
+            <p class="text-[11px] font-mono text-slate-400 leading-tight">Чиглүүлэгчийн идэвхтэй интерфэйс бүр шинэ Broadcast Domain үүсгэнэ.</p>
+          </div>
+
+          <div class="bg-tactical-surface p-4 rounded border border-tactical-border space-y-3">
+            <label class="text-xs font-mono font-bold text-amber-400 block">СВИЧ (SWITCH) ТОО:</label>
+            <div class="flex items-center space-x-3">
+              <input type="range" id="calc-switches" min="1" max="6" value="3" class="w-full accent-amber-400" oninput="updateDomainCalc()">
+              <span id="calc-switches-val" class="font-mono font-bold text-base text-amber-400 w-8 text-right">3</span>
+            </div>
+            <p class="text-[11px] font-mono text-slate-400 leading-tight">Свичийн порт бүр тусдаа Collision Domain болдог боловч бүгд нэг Broadcast Domain-д хамаарна.</p>
+          </div>
+
+          <div class="bg-tactical-surface p-4 rounded border border-tactical-border space-y-3">
+            <label class="text-xs font-mono font-bold text-emerald-400 block">НИЙТ КОМПЬЮТЕР (PC):</label>
+            <div class="flex items-center space-x-3">
+              <input type="range" id="calc-pcs" min="2" max="24" value="12" class="w-full accent-emerald-400" oninput="updateDomainCalc()">
+              <span id="calc-pcs-val" class="font-mono font-bold text-base text-emerald-400 w-8 text-right">12</span>
+            </div>
+            <p class="text-[11px] font-mono text-slate-400 leading-tight">Төгсгөлийн хэрэглэгчид свич дээр тус бүр 1 порт эзэлнэ.</p>
+          </div>
+
+        </div>
+
+        <!-- Calculated HUD Output -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          
+          <div class="bg-tactical-bg p-4 rounded border border-amber-500/50 flex items-center justify-between hud-glow-amber">
+            <div>
+              <span class="text-[11px] font-mono text-slate-400 block">НИЙТ COLLISION DOMAINS (МӨРГӨЛДӨӨНИЙ БҮС):</span>
+              <span class="text-xs font-mono text-slate-300">Свичийн портууд + Чиглүүлэгчийн холболтууд</span>
+            </div>
+            <div class="text-3xl font-mono font-bold text-amber-400" id="res-collision-domains">17</div>
+          </div>
+
+          <div class="bg-tactical-bg p-4 rounded border border-tactical-cyan/50 flex items-center justify-between hud-glow-cyan">
+            <div>
+              <span class="text-[11px] font-mono text-slate-400 block">НИЙТ BROADCAST DOMAINS (ЦАЦАЛТЫН БҮС):</span>
+              <span class="text-xs font-mono text-slate-300">Зөвхөн Router-ийн интерфэйсээр тусгаарлагдсан дэд сүлжээ</span>
+            </div>
+            <div class="text-3xl font-mono font-bold text-tactical-cyan" id="res-broadcast-domains">3</div>
+          </div>
+
+        </div>
+
+        <!-- Rules Summary Matrix -->
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-tactical-surface text-slate-400 border-b border-tactical-border">
+              <tr>
+                <th class="p-3">Төхөөрөмж</th>
+                <th class="p-3">Collision Domain нөлөө</th>
+                <th class="p-3">Broadcast Domain нөлөө</th>
+                <th class="p-3">Ажиллах түвшин</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-tactical-border/50 text-slate-300">
+              <tr>
+                <td class="p-3 font-bold text-slate-400">HUB (Хуучны)</td>
+                <td class="p-3 text-red-400">Хувааж чадахгүй (Бүх порт 1 бүс)</td>
+                <td class="p-3 text-red-400">Хувааж чадахгүй (Бүх порт 1 бүс)</td>
+                <td class="p-3">Layer 1 (Physical)</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-amber-400">SWITCH (Catalyst)</td>
+                <td class="p-3 text-emerald-400">Порт бүр тусдаа хуваана</td>
+                <td class="p-3 text-red-400">Хуваахгүй (VLAN тохируулаагүй үед 1 бүс)</td>
+                <td class="p-3">Layer 2 (Data Link)</td>
+              </tr>
+              <tr>
+                <td class="p-3 font-bold text-cyan-400">ROUTER (ISR)</td>
+                <td class="p-3 text-emerald-400">Интерфэйс бүр тусдаа хуваана</td>
+                <td class="p-3 text-emerald-400 font-bold">Интерфэйс бүр тусдаа бүрэн тусгаарлана</td>
+                <td class="p-3">Layer 3 (Network)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- SECTION 3: PACKET TRACER 9.0.1 LAB BLUEPRINT            -->
+    <!-- ======================================================= -->
+    <section id="tab-packettracer" class="tab-pane hidden space-y-6">
+      
+      <!-- Top Alert -->
+      <div class="bg-tactical-card border-l-4 border-emerald-500 p-4 rounded-r-lg border-y border-r border-tactical-border/70">
+        <div class="flex items-center space-x-2 text-emerald-400 font-mono text-xs font-bold uppercase">
+          <i data-lucide="box" class="w-4 h-4"></i>
+          <span>БОДИТ ДААЛГАВАР // CISCO PACKET TRACER 9.0.1 УГСРАЛТ</span>
+        </div>
+        <h2 class="text-lg font-bold text-white mt-1">Оффисын LAN Сүлжээний Топологи Угсрах Заавар</h2>
+        <p class="text-xs text-slate-300 mt-1 max-w-4xl leading-relaxed">
+          Cisco Packet Tracer програмаа нээгээд доорх хүснэгтэд заасан төхөөрөмжүүдийг ажлын талбар дээр байрлуулж, тохирох кабелиар холбоно. Кабель сонгох дүрмийг чанд баримтална уу!
+        </p>
+      </div>
+
+      <!-- Cabling Rules -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-2">
+          <div class="flex items-center space-x-2 text-cyan-400 font-bold">
+            <i data-lucide="cable" class="w-4 h-4"></i>
+            <span>COPPER STRAIGHT-THROUGH КАБЕЛЬ (Шулуун)</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed">
+            <strong>Өөр түвшний</strong> төхөөрөмжүүдийг холбоход хэрэглэнэ:
+          </p>
+          <ul class="list-disc list-inside text-slate-400 space-y-1">
+            <li>Router ⟷ Switch</li>
+            <li>Switch ⟷ PC / Server / Access Point</li>
+          </ul>
+        </div>
+
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-2">
+          <div class="flex items-center space-x-2 text-amber-400 font-bold">
+            <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+            <span>COPPER CROSSOVER КАБЕЛЬ (Огтлолцсон)</span>
+          </div>
+          <p class="text-slate-300 leading-relaxed">
+            <strong>Ижил түвшний</strong> эсвэл шууд холбогдох төхөөрөмжүүдэд хэрэглэнэ:
+          </p>
+          <ul class="list-disc list-inside text-slate-400 space-y-1">
+            <li>Switch ⟷ Switch</li>
+            <li>Router ⟷ Router</li>
+            <li>PC ⟷ Router (хоёулаа L3 төхөөрөмжийн логиктой тул)</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Port Connection & Addressing Blueprint Table -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+        <div class="p-3 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+          <span class="font-mono text-xs font-bold text-slate-200 uppercase flex items-center gap-2">
+            <i data-lucide="list-checks" class="w-4 h-4 text-tactical-cyan"></i>
+            Packet Tracer 9.0.1 Порт Холболтын Матриц (Cabling Blueprint)
+          </span>
+          <span class="text-[11px] font-mono text-emerald-400">192.168.1.0/24 Subnet</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-tactical-bg text-slate-400 border-b border-tactical-border">
+              <tr>
+                <th class="p-3">Эхлэх Төхөөрөмж</th>
+                <th class="p-3">Гаралтын Порт</th>
+                <th class="p-3">Кабелийн Төрөл</th>
+                <th class="p-3">Хүрэх Төхөөрөмж</th>
+                <th class="p-3">Оролтын Порт</th>
+                <th class="p-3">Төлөвлөсөн IP / Үүрэг</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-tactical-border/50 text-slate-300">
+              <tr class="hover:bg-tactical-surface/30">
+                <td class="p-3 font-bold text-cyan-400">HQ-R1 (Router 4321/2911)</td>
+                <td class="p-3 text-white">GigabitEthernet 0/0/0</td>
+                <td class="p-3 text-emerald-400">Straight-Through</td>
+                <td class="p-3 font-bold text-amber-400">SW-CORP (Catalyst 2960)</td>
+                <td class="p-3 text-white">FastEthernet 0/1</td>
+                <td class="p-3 text-cyan-300">192.168.1.1 (Default Gateway)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/30">
+                <td class="p-3 font-bold text-amber-400">SW-CORP (Catalyst 2960)</td>
+                <td class="p-3 text-white">FastEthernet 0/2</td>
+                <td class="p-3 text-emerald-400">Straight-Through</td>
+                <td class="p-3 font-bold text-slate-200">SRV-ENTERPRISE</td>
+                <td class="p-3 text-white">FastEthernet 0</td>
+                <td class="p-3 text-slate-200">192.168.1.10 (DHCP / DNS / Web)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/30">
+                <td class="p-3 font-bold text-amber-400">SW-CORP (Catalyst 2960)</td>
+                <td class="p-3 text-white">FastEthernet 0/3</td>
+                <td class="p-3 text-emerald-400">Straight-Through</td>
+                <td class="p-3 font-bold text-emerald-400">AP-OFFICE (Access Point)</td>
+                <td class="p-3 text-white">Port 0 (LAN)</td>
+                <td class="p-3 text-emerald-300">Layer 1/2 Wireless Bridge</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/30">
+                <td class="p-3 font-bold text-amber-400">SW-CORP (Catalyst 2960)</td>
+                <td class="p-3 text-white">FastEthernet 0/4</td>
+                <td class="p-3 text-emerald-400">Straight-Through</td>
+                <td class="p-3 font-bold text-slate-300">PC-01 (HR Dep.)</td>
+                <td class="p-3 text-white">FastEthernet 0</td>
+                <td class="p-3 text-slate-400">DHCP-ээр (192.168.1.100+)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/30">
+                <td class="p-3 font-bold text-amber-400">SW-CORP (Catalyst 2960)</td>
+                <td class="p-3 text-white">FastEthernet 0/5</td>
+                <td class="p-3 text-emerald-400">Straight-Through</td>
+                <td class="p-3 font-bold text-slate-300">PC-02 (IT Support)</td>
+                <td class="p-3 text-white">FastEthernet 0</td>
+                <td class="p-3 text-slate-400">DHCP-ээр (192.168.1.100+)</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/30">
+                <td class="p-3 font-bold text-emerald-400">AP-OFFICE (Wireless)</td>
+                <td class="p-3 text-emerald-300">Port 1 (802.11)</td>
+                <td class="p-3 text-cyan-400">Wireless Wave</td>
+                <td class="p-3 font-bold text-slate-300">Laptop-01 (Wi-Fi)</td>
+                <td class="p-3 text-white">Wireless0 (WPA2)</td>
+                <td class="p-3 text-slate-400">SSID: ARMY-NET-SECURE</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- SECTION 4: STEP-BY-STEP CISCO CLI SCRIPTS               -->
+    <!-- ======================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card border-l-4 border-tactical-cyan p-4 rounded-r-lg border-y border-r border-tactical-border/70 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-mono font-bold text-tactical-cyan uppercase">STANDARDIZED CISCO IOS COMMANDS</span>
+          <h2 class="text-base font-bold text-white mt-0.5">ТӨХӨӨРӨМЖ БҮРИЙН АЛХАМЧИЛСАН ТАЙЛБАРТАЙ ТОХИРГОО</h2>
+          <p class="text-xs text-slate-400 mt-1">Packet Tracer консол дээр хуулан тавьж туршихад бүрэн бэлтгэсэн, CCNA түвшний стандартын тушаалууд.</p>
+        </div>
+      </div>
+
+      <!-- 3 Main Configuration Blocks -->
+      <div class="space-y-6">
+        
+        <!-- BLOCK 1: ROUTER CONFIGURATION -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3 bg-tactical-surface/80 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="terminal" class="w-4 h-4 text-tactical-cyan"></i>
+              <span class="text-xs font-mono font-bold text-white uppercase">АЛХАМ 1: HQ-R1 ЧИГЛҮҮЛЭГЧИЙН ҮНДСЭН ТОХИРГОО (ROUTER CLI)</span>
+            </div>
+            <button onclick="copyCode('cli-router-script')" class="text-xs font-mono bg-cyan-500/10 hover:bg-tactical-cyan hover:text-black text-cyan-300 px-3 py-1 rounded border border-cyan-500/40 transition flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> КОДЫГ ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-xs font-mono text-slate-300">
+            <pre id="cli-router-script" class="overflow-x-auto custom-scrollbar leading-relaxed">! ============================================================
+! CISCO ROUTER 4321 / 2911 CONFIGURATION
+! ============================================================
+enable
+configure terminal
+
+! 1. Төхөөрөмжийн нэр болон аюулгүй байдлын нууц үг
+hostname HQ-R1
+enable secret class
+service password-encryption
+
+! 2. Консол ба алсын удирдлагын (VTY) хамгаалалт
+line console 0
+ password cisco
+ login
+ logging synchronous
+exit
+
+line vty 0 4
+ password cisco
+ login
+ transport input ssh telnet
+exit
+
+! 3. LAN Интерфэйст Default Gateway IP оноож нээх
+interface GigabitEthernet0/0/0
+ description LAN_GATEWAY_HQ
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+exit
+
+! 4. Компьютерүүдэд автоматаар хаяг өгөх DHCP Pool тохируулах
+ip dhcp excluded-address 192.168.1.1 192.168.1.20
+ip dhcp pool HQ_LAN_POOL
+ network 192.168.1.0 255.255.255.0
+ default-router 192.168.1.1
+ dns-server 192.168.1.10
+ domain-name army-net.local
+exit
+
+! 5. Аюулгүй байдлын суурь ACL (Зөвхөн LAN-аас чиглүүлэгчид хандах)
+access-list 10 permit 192.168.1.0 0.0.0.255
+
+end
+write memory</pre>
+          </div>
+          <div class="p-3 bg-tactical-surface/30 border-t border-tactical-border/40 text-[11px] font-mono text-slate-400 flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+            <span><strong class="text-slate-200">Тайлбар:</strong> `ip dhcp excluded-address 192.168.1.1 192.168.1.20` нь гарц (Gateway) болон серверийн тогтмол (Static) хаягуудыг хэрэглэгчдэд давхардаж тараахаас сэргийлж хамгаална.</span>
+          </div>
+        </div>
+
+        <!-- BLOCK 2: SWITCH CONFIGURATION -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3 bg-tactical-surface/80 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="terminal" class="w-4 h-4 text-amber-400"></i>
+              <span class="text-xs font-mono font-bold text-white uppercase">АЛХАМ 2: SW-CORP СВИЧИЙН УДИРДЛАГА БА PORT SECURITY (SWITCH CLI)</span>
+            </div>
+            <button onclick="copyCode('cli-switch-script')" class="text-xs font-mono bg-amber-500/10 hover:bg-tactical-amber hover:text-black text-amber-300 px-3 py-1 rounded border border-amber-500/40 transition flex items-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> КОДЫГ ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-xs font-mono text-slate-300">
+            <pre id="cli-switch-script" class="overflow-x-auto custom-scrollbar leading-relaxed">! ============================================================
+! CISCO CATALYST 2960 SWITCH CONFIGURATION
+! ============================================================
+enable
+configure terminal
+
+! 1. Төхөөрөмжийн нэр
+hostname SW-CORP
+
+! 2. Свичийн удирдлагын IP хаяг (SVI Management VLAN 1)
+interface vlan 1
+ ip address 192.168.1.2 255.255.255.0
+ no shutdown
+exit
+ip default-gateway 192.168.1.1
+
+! 3. Хэрэглэгчийн портуудад (Fa0/4 болон Fa0/5) Port-Security тохируулах
+interface range FastEthernet0/4 - 5
+ switchport mode access
+ switchport port-security
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation shutdown
+exit
+
+! 4. Ашиглаагүй бүх портуудыг аюулгүй байдлын үүднээс унтраах
+interface range FastEthernet0/6 - 24, GigabitEthernet0/1 - 2
+ shutdown
+exit
+
+end
+write memory</pre>
+          </div>
+          <div class="p-3 bg-tactical-surface/30 border-t border-tactical-border/40 text-[11px] font-mono text-slate-400 flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0"></i>
+            <span><strong class="text-slate-200">Port-Security Тайлбар:</strong> `mac-address sticky` нь портод анх залгагдсан компьютерийн MAC хаягийг өөр дээрээ автоматаар хадгална. Хэрэв өөр зөвшөөрөлгүй компьютер залгавал портыг шууд унтрааж (`violation shutdown`) халдагчийг сүлжээнээс тасална.</span>
+          </div>
+        </div>
+
+        <!-- BLOCK 3: WIRELESS AP & CLIENT SETUP -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3 bg-tactical-surface/80 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <i data-lucide="wifi" class="w-4 h-4 text-emerald-400"></i>
+              <span class="text-xs font-mono font-bold text-white uppercase">АЛХАМ 3: AP-OFFICE БА ЗӨӨВРИЙН ТӨХӨӨРӨМЖИЙН ТОХИРГОО</span>
+            </div>
+            <span class="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">GUI Config</span>
+          </div>
+          <div class="p-4 bg-tactical-bg text-xs font-mono text-slate-300 space-y-3">
+            <div class="space-y-1">
+              <span class="text-emerald-400 font-bold">1. Access Point (AP-PT) дээр тохируулах:</span>
+              <p class="text-slate-400 pl-4">• AP дээр дараад <strong>Config ➔ Port 1</strong> руу орно.</p>
+              <p class="text-slate-400 pl-4">• <strong>SSID:</strong> <code class="text-white bg-slate-900 px-1 py-0.5 rounded">ARMY-NET-SECURE</code> гэж бичнэ.</p>
+              <p class="text-slate-400 pl-4">• <strong>Authentication:</strong> <code class="text-white bg-slate-900 px-1 py-0.5 rounded">WPA2-PSK</code> сонгоод нууц үгэнд <code class="text-cyan-300 bg-slate-900 px-1 py-0.5 rounded">TacticalPass2026!</code> өгнө.</p>
+              <p class="text-slate-400 pl-4">• <strong>Encryption:</strong> AES сонгож, сувгийг (Channel) 6 болгоно.</p>
+            </div>
+            <div class="space-y-1 pt-2 border-t border-tactical-border/50">
+              <span class="text-cyan-400 font-bold">2. Laptop компьютерт Wi-Fi модуль суулгах:</span>
+              <p class="text-slate-400 pl-4">• Laptop дээр дарж <strong>Physical</strong> цонхонд эхлээд цахилгаан товчоор унтраана.</p>
+              <p class="text-slate-400 pl-4">• Зүүн доор байрлах RJ-45 зэс портыг сугалж аваад баруун талын жагсаалтаас <strong>WPC300N</strong> утасгүй модулийг чирч суулгана.</p>
+              <p class="text-slate-400 pl-4">• Laptop-оо асааж, <strong>Desktop ➔ PC Wireless ➔ Connect</strong> цэс рүү орон <code class="text-white">ARMY-NET-SECURE</code> сүлжээнд холбогдоно.</p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- SECTION 5: INTERACTIVE CLI TERMINAL & PING ENGINE       -->
+    <!-- ======================================================= -->
+    <section id="tab-sim" class="tab-pane hidden space-y-6">
+      
+      <!-- Interactive Topology Map with Clickable Nodes -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-4 border-b border-tactical-border/60 pb-3">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="network" class="w-4 h-4 text-tactical-cyan"></i>
+            <span class="font-mono text-xs font-bold text-slate-200 uppercase tracking-wider">Интерактив Топологи Диаграмм (Төхөөрөмж дээр дарж төлөв харах)</span>
+          </div>
+          <span class="text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> ALL INTERFACES: UP/UP
+          </span>
+        </div>
+
+        <!-- SVG Topology Visualization -->
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[720px] h-[300px]" viewBox="0 0 800 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Background Grid Pattern -->
+            <pattern id="diag-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+              <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#102038" stroke-width="0.7"/>
+            </pattern>
+            <rect width="800" height="300" fill="url(#diag-grid)" rx="6"/>
+
+            <!-- Cables / Links -->
+            <!-- Router to Switch -->
+            <line id="link-r-sw" x1="400" y1="55" x2="400" y2="150" stroke="#00f0ff" stroke-width="2.5"/>
+            <circle cx="400" cy="80" r="4" fill="#10b981"/>
+            <circle cx="400" cy="125" r="4" fill="#10b981"/>
+
+            <!-- Switch to Server -->
+            <line id="link-sw-srv" x1="400" y1="150" x2="160" y2="150" stroke="#10b981" stroke-width="2"/>
+            <circle cx="210" cy="150" r="4" fill="#10b981"/>
+            <circle cx="350" cy="150" r="4" fill="#10b981"/>
+
+            <!-- Switch to AP -->
+            <line id="link-sw-ap" x1="400" y1="150" x2="640" y2="150" stroke="#10b981" stroke-width="2"/>
+            <circle cx="450" cy="150" r="4" fill="#10b981"/>
+            <circle cx="590" cy="150" r="4" fill="#10b981"/>
+
+            <!-- Switch to PC-01 -->
+            <line id="link-sw-pc1" x1="400" y1="150" x2="300" y2="245" stroke="#10b981" stroke-width="2"/>
+            <circle cx="320" cy="225" r="4" fill="#10b981"/>
+
+            <!-- Switch to PC-02 -->
+            <line id="link-sw-pc2" x1="400" y1="150" x2="500" y2="245" stroke="#10b981" stroke-width="2"/>
+            <circle cx="480" cy="225" r="4" fill="#10b981"/>
+
+            <!-- AP to Wireless Laptop (Radio Wave) -->
+            <line x1="640" y1="150" x2="640" y2="245" stroke="#00f0ff" stroke-width="2" stroke-dasharray="4,4"/>
+
+            <!-- NODE: ROUTER HQ-R1 -->
+            <g class="cursor-pointer" onclick="inspectNode('router')">
+              <circle cx="400" cy="55" r="28" fill="#0b1b33" stroke="#00f0ff" stroke-width="2"/>
+              <text x="400" y="52" fill="#00f0ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">HQ-R1</text>
+              <text x="400" y="66" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">G0/0/0 (.1)</text>
+            </g>
+
+            <!-- NODE: SWITCH SW-CORP -->
+            <g class="cursor-pointer" onclick="inspectNode('switch')">
+              <rect x="360" y="132" width="80" height="36" rx="4" fill="#0b1b33" stroke="#f59e0b" stroke-width="2"/>
+              <text x="400" y="148" fill="#f59e0b" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW-CORP</text>
+              <text x="400" y="160" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Catalyst 2960</text>
+            </g>
+
+            <!-- NODE: SERVER -->
+            <g class="cursor-pointer" onclick="inspectNode('server')">
+              <rect x="120" y="132" width="80" height="36" rx="4" fill="#0b1b33" stroke="#10b981" stroke-width="1.5"/>
+              <text x="160" y="148" fill="#10b981" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">SRV-ENTERPRISE</text>
+              <text x="160" y="160" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">192.168.1.10</text>
+            </g>
+
+            <!-- NODE: ACCESS POINT -->
+            <g class="cursor-pointer" onclick="inspectNode('ap')">
+              <circle cx="640" cy="150" r="22" fill="#0b1b33" stroke="#10b981" stroke-width="1.5"/>
+              <text x="640" y="148" fill="#10b981" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">AP-OFFICE</text>
+              <text x="640" y="159" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">WPA2-PSK</text>
+            </g>
+
+            <!-- NODE: PC-01 -->
+            <g class="cursor-pointer" onclick="inspectNode('pc1')">
+              <rect x="260" y="235" width="80" height="32" rx="4" fill="#0b1b33" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="300" y="249" fill="#38bdf8" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-01 (HR)</text>
+              <text x="300" y="260" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">DHCP Client</text>
+            </g>
+
+            <!-- NODE: PC-02 -->
+            <g class="cursor-pointer" onclick="inspectNode('pc2')">
+              <rect x="460" y="235" width="80" height="32" rx="4" fill="#0b1b33" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="500" y="249" fill="#38bdf8" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-02 (IT)</text>
+              <text x="500" y="260" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">DHCP Client</text>
+            </g>
+
+            <!-- NODE: LAPTOP -->
+            <g class="cursor-pointer" onclick="inspectNode('laptop')">
+              <rect x="600" y="235" width="80" height="32" rx="4" fill="#0b1b33" stroke="#a78bfa" stroke-width="1.5"/>
+              <text x="640" y="249" fill="#a78bfa" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">Laptop (Wi-Fi)</text>
+              <text x="640" y="260" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">192.168.1.103</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Node Status Banner (Updates dynamically) -->
+        <div id="node-inspector-box" class="mt-3 p-3 bg-tactical-surface/60 rounded border border-tactical-border text-xs font-mono flex items-center justify-between">
+          <span class="text-slate-300">💡 Топологи дээрх аль нэг төхөөрөмж дээр дарж нарийвчилсан IP/MAC болон портын мэдээллийг харна уу.</span>
+          <span class="text-tactical-cyan font-bold">READY</span>
+        </div>
+      </div>
+
+      <!-- Split Engine: Terminal Simulator & Ping Tool -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        
+        <!-- Interactive Terminal Simulator -->
+        <div class="bg-black/95 rounded-lg border border-tactical-border shadow-2xl flex flex-col justify-between overflow-hidden">
+          <div class="bg-tactical-surface px-4 py-2 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+              <span class="text-slate-300 font-mono text-xs font-bold ml-2">Cisco IOS CLI Emulator</span>
+            </div>
+            <span class="text-[10px] font-mono text-tactical-cyan">INTERACTIVE MODE</span>
+          </div>
+
+          <!-- Console Output Box -->
+          <div id="sim-terminal-screen" class="p-4 text-xs font-mono text-slate-300 h-64 overflow-y-auto custom-scrollbar space-y-1">
+            <p class="text-slate-500">Cisco IOS Software, C2960 / ISR4300 Series Engine</p>
+            <p class="text-slate-500">Доорх бэлэн товчнуудаас комманд сонгох эсвэл гараар бичиж туршина уу.</p>
+            <p class="text-emerald-400">HQ-R1#</p>
+          </div>
+
+          <!-- Command Shortcuts & Manual Input -->
+          <div class="p-3 bg-tactical-surface/50 border-t border-tactical-border space-y-2">
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="runCliCmd('show ip interface brief')" class="text-[10px] font-mono px-2 py-1 bg-tactical-bg hover:bg-tactical-cyan hover:text-black text-cyan-300 rounded border border-tactical-border transition">
+                show ip interface brief
+              </button>
+              <button onclick="runCliCmd('show mac address-table')" class="text-[10px] font-mono px-2 py-1 bg-tactical-bg hover:bg-amber-400 hover:text-black text-amber-300 rounded border border-tactical-border transition">
+                show mac address-table
+              </button>
+              <button onclick="runCliCmd('show ip dhcp binding')" class="text-[10px] font-mono px-2 py-1 bg-tactical-bg hover:bg-emerald-400 hover:text-black text-emerald-300 rounded border border-tactical-border transition">
+                show ip dhcp binding
+              </button>
+              <button onclick="runCliCmd('show port-security')" class="text-[10px] font-mono px-2 py-1 bg-tactical-bg hover:bg-tactical-cyan hover:text-black text-cyan-300 rounded border border-tactical-border transition">
+                show port-security
+              </button>
+            </div>
+            <div class="flex space-x-2">
+              <input type="text" id="terminal-custom-input" placeholder="Жишээ: show ip route, ping 192.168.1.1 ..." class="w-full bg-tactical-bg border border-tactical-border rounded px-3 py-1.5 text-xs font-mono text-white focus:outline-none focus:border-tactical-cyan">
+              <button onclick="handleTerminalSubmit()" class="px-3 py-1.5 rounded bg-tactical-cyan/20 hover:bg-tactical-cyan hover:text-black text-tactical-cyan border border-tactical-cyan text-xs font-mono font-bold transition">
+                RUN
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ping & Connectivity Verification Panel -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col justify-between space-y-4">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between border-b border-tactical-border pb-2">
+              <div class="flex items-center space-x-2">
+                <i data-lucide="radio" class="w-4 h-4 text-emerald-400"></i>
+                <span class="text-xs font-mono font-bold text-white uppercase">ICMP PING & PACKET SIMULATOR</span>
+              </div>
+              <span id="ping-status-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">IDLE</span>
+            </div>
+            
+            <p class="text-xs font-mono text-slate-400">
+              PC-01 ажлын байрнаас Default Gateway (HQ-R1) болон SRV-ENTERPRISE сервер рүү ICMP Echo Request илгээж 0% багц алдагдалтай амжилтыг шалгах:
+            </p>
+
+            <div class="space-y-2 pt-2">
+              <div class="flex items-center justify-between text-xs font-mono p-2 rounded bg-tactical-surface border border-tactical-border">
+                <span class="text-slate-400">Эхлэх цэг (Source):</span>
+                <span class="text-white font-bold">PC-01 (192.168.1.101)</span>
+              </div>
+              <div class="flex items-center justify-between text-xs font-mono p-2 rounded bg-tactical-surface border border-tactical-border">
+                <span class="text-slate-400">Зорилтот хаяг (Destination):</span>
+                <select id="ping-target-select" class="bg-tactical-bg border border-tactical-border rounded px-2 py-1 text-cyan-400 font-bold focus:outline-none">
+                  <option value="gateway">192.168.1.1 (HQ-R1 Default Gateway)</option>
+                  <option value="server">192.168.1.10 (SRV-ENTERPRISE Server)</option>
+                  <option value="switch">192.168.1.2 (SW-CORP Management)</option>
+                  <option value="laptop">192.168.1.103 (Laptop Wireless Client)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ping Execution Box -->
+          <div class="space-y-3">
+            <div id="ping-result-box" class="bg-black/90 p-3 rounded text-xs font-mono text-slate-400 h-28 overflow-y-auto custom-scrollbar border border-tactical-border">
+              PC-01 Command Prompt&gt; Бэлэн. Доорх "PING ИЛГЭЭХ" товчийг дарна уу...
+            </div>
+            <button onclick="triggerPingTest()" id="btn-run-ping" class="w-full py-2 rounded bg-tactical-cyan/20 hover:bg-tactical-cyan hover:text-black text-tactical-cyan border border-tactical-cyan font-mono text-xs font-bold transition flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>PING ИЛГЭЭХ (TRANSMIT PACKET)</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- SECTION 6: TACTICAL KNOWLEDGE ASSESSMENT (10 QUIZ)      -->
+    <!-- ======================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-tactical-cyan font-bold tracking-widest uppercase">CCNA / СҮЛЖЭЭНИЙ МЭДЛЭГИЙН СОРИЛ</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">Сүлжээний Төхөөрөмжүүдийн 10 Асуулттай Сорил</h2>
+          <p class="text-xs text-slate-300 mt-1">Зөв хариулт тус бүрт 1 оноо өгөгдөнө. Сонголт бүрийн ард дэлгэрэнгүй тайлбар шууд харагдана.</p>
+        </div>
+
+        <div class="bg-tactical-surface px-4 py-2 rounded-lg border border-tactical-border text-center shrink-0">
+          <span class="text-[10px] font-mono text-slate-400 block">НИЙТ ОНОО</span>
+          <span id="quiz-score-badge" class="text-xl font-mono font-bold text-tactical-cyan">0 / 10</span>
+        </div>
+      </div>
+
+      <!-- Quiz Questions Container -->
+      <div id="quiz-box" class="space-y-4">
+        <!-- Injected via JavaScript -->
+      </div>
+
+      <!-- Reset Quiz -->
+      <div class="flex justify-end pt-2">
+        <button onclick="resetLabQuiz()" class="px-4 py-2 rounded bg-tactical-surface hover:bg-tactical-border text-xs font-mono font-bold text-slate-300 flex items-center gap-2 border border-tactical-border transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- SECTION 7: EXPORTABLE LAB REPORT TEMPLATE               -->
+    <!-- ======================================================= -->
+    <section id="tab-report" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-mono text-tactical-cyan font-bold tracking-widest uppercase">ОЮУТНЫ ТАЙЛАНГИЙН ЗАГВАР</span>
+          <h2 class="text-base font-bold text-white mt-0.5">СЭМИНАР, ЛАБОРАТОРИЙН АЖЛЫН ТАЙЛАН ХУУЛАХ</h2>
+          <p class="text-xs text-slate-400 mt-1">Даалгавраа гүйцэтгэсний дараа энэхүү стандартын тайланг хуулан авч дүгнэлтээ нэмэн багшид хураалгана уу.</p>
+        </div>
+        <button onclick="copyCode('lab-report-text')" class="px-3 py-1.5 rounded bg-emerald-500/20 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500 text-xs font-mono font-bold transition flex items-center gap-1.5">
+          <i data-lucide="clipboard" class="w-4 h-4"></i> ТАЙЛАНГ БҮХЭЛД НЬ ХУУЛАХ
+        </button>
+      </div>
+
+      <!-- Markdown Report Preview Card -->
+      <div class="bg-black/90 p-5 rounded-lg border border-tactical-border font-mono text-xs text-slate-300 leading-relaxed overflow-x-auto custom-scrollbar">
+        <pre id="lab-report-text" class="whitespace-pre">================================================================================
+ЛАБОРАТОРИЙН АЖЛЫН ТАЙЛАН // СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ БА ТӨХӨӨРӨМЖҮҮД
+Хичээл: Сүлжээний Зохион Байгуулалт (Сэдэв 1. Хичээл 2)
+Оюутны нэр: [Овог Нэр]
+Оюутны код: [Код]
+Огноо: 2026-10-27
+================================================================================
+
+1. ЛАБОРАТОРИЙН ЗОРИЛГО:
+   - Cisco Packet Tracer 9.0.1 дээр Router, Switch, Server, Access Point, PC төхөөрөмжүүдийг холбон 192.168.1.0/24 LAN угсрах
+   - Collision болон Broadcast Domain-ийн ялгааг бодитоор туршин шалгах
+   - Cisco Router дээр DHCP Pool, Default Gateway үүсгэх
+   - Cisco Switch дээр Port-Security (sticky MAC) тохируулан сүлжээний аюулгүй байдлыг хангах
+
+2. АШИГЛАСАН ТӨХӨӨРӨМЖҮҮДИЙН ЖАГСААЛТ:
+   - 1x Cisco 4321/2911 Router (Нэр: HQ-R1 | IP: 192.168.1.1)
+   - 1x Cisco Catalyst 2960 Switch (Нэр: SW-CORP | Удирдлагын IP: 192.168.1.2)
+   - 1x Cisco Access Point (AP-PT | SSID: ARMY-NET-SECURE | WPA2-PSK)
+   - 1x Enterprise Server (IP: 192.168.1.10)
+   - 3x End Devices (PC-01, PC-02, Laptop-Wireless)
+
+3. ХИЙСЭН ГОЛ ТОХИРГООНЫ БАТАЛГААЖУУЛАЛТ:
+   - Router DHCP Binding шалгалт:
+     HQ-R1# show ip dhcp binding
+     (PC-01 болон Laptop нь 192.168.1.100+ хаягийг динамикаар амжилттай авсан)
+   
+   - Switch Port-Security шалгалт:
+     SW-CORP# show port-security interface fa0/4
+     (Port Status: Secure-up | Violation Mode: Shutdown | Sticky MAC registered)
+
+4. PING & ТӨГСГӨЛИЙН ШАЛГАЛТ:
+   - PC-01 ➔ 192.168.1.1 (Gateway): Success (0% loss, avg=1ms)
+   - PC-01 ➔ 192.168.1.10 (Server): Success (0% loss, avg=1ms)
+   - Laptop ➔ 192.168.1.1 (Gateway): Success (0% loss via 802.11 Wi-Fi)
+
+5. ДҮГНЭЛТ:
+   - Switch нь порт бүртээ collision domain үүсгэдэг тул сүлжээний мөргөлдөөнийг 100% арилгасан.
+   - Router нь broadcast domain-ийг хязгаарлаж өөр дэд сүлжээний гарц болдгийг баталгаажуулсан.
+   - Port-security тохируулснаар зөвшөөрөлгүй халдагч порт руу кабель залгахад шууд тусгаарлагдах хамгаалалт бүрдлээ.
+================================================================================</pre>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- TACTICAL FOOTER -->
+  <footer class="border-t border-tactical-border/70 bg-tactical-card/80 mt-12 py-5 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>МЭДЭЭЛЛИЙН ТЕХНОЛОГИЙН ТЭНХИМ // СҮЛЖЭЭНИЙ ТӨХӨӨРӨМЖҮҮДИЙН ЛАБОРАТОРИ</span>
+      <span class="text-tactical-cyan/70">PACKET TRACER 9.0.1 COMPLIANT LAB WORKBOOK</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT SIMULATION LOGIC -->
+  <script>
+    // Audio engine using Web Audio API
+    let audioEnabled = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playBeep(freq = 600, duration = 0.05, type = 'sine') {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('audio-toggle');
+      if (audioEnabled) {
+        btn.innerHTML = '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: ИДЭВХЖЛЭЭ");
+      } else {
+        btn.innerHTML = '<i data-lucide="volume-x" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: ХААГДЛАА");
+      }
+      lucide.createIcons();
+    }
+
+    // Tab Navigation
+    function switchTab(tabId) {
+      playBeep(700, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === tabId) {
+          btn.classList.add('bg-tactical-cyan/15', 'text-tactical-cyan', 'border-tactical-cyan/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-tactical-cyan/15', 'text-tactical-cyan', 'border-tactical-cyan/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Clipboard Copy
+    function copyCode(elementId) {
+      playBeep(900, 0.06);
+      const text = document.getElementById(elementId).innerText;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast("ХУУЛАГДЛАА (CLIPBOARD COPIED)!");
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast("ХУУЛАГДЛАА (CLIPBOARD COPIED)!");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.innerText = msg;
+      toast.classList.remove('translate-y-[-150%]', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-[-150%]', 'opacity-0');
+      }, 2200);
+    }
+
+    // ==========================================
+    // DOMAIN CALCULATOR LOGIC
+    // ==========================================
+    function updateDomainCalc() {
+      const routers = parseInt(document.getElementById('calc-routers').value);
+      const switches = parseInt(document.getElementById('calc-switches').value);
+      const pcs = parseInt(document.getElementById('calc-pcs').value);
+
+      document.getElementById('calc-routers-val').innerText = routers;
+      document.getElementById('calc-switches-val').innerText = switches;
+      document.getElementById('calc-pcs-val').innerText = pcs;
+
+      // Broadcast domains = active router subnets
+      const broadcastDomains = routers + 1;
+      // Collision domains = Each PC port on switches + links between switches & routers
+      const collisionDomains = pcs + switches + routers;
+
+      document.getElementById('res-broadcast-domains').innerText = broadcastDomains;
+      document.getElementById('res-collision-domains').innerText = collisionDomains;
+    }
+
+    // ==========================================
+    // TOPOLOGY INSPECTOR
+    // ==========================================
+    const nodeDetails = {
+      router: "⚡ [HQ-R1 Router 4321] IP: 192.168.1.1/24 (G0/0/0) | Үүрэг: Default Gateway, DHCP Server Pool 'HQ_LAN_POOL', Broadcast Domain Boundary.",
+      switch: "⚡ [SW-CORP Catalyst 2960] SVI Vlan 1: 192.168.1.2/24 | Default Gateway: 192.168.1.1 | Port-Security: Fa0/4, Fa0/5 (Sticky MAC).",
+      server: "⚡ [SRV-ENTERPRISE Server] Static IP: 192.168.1.10/24 | Gateway: 192.168.1.1 | Үйлчилгээ: Web (HTTP/HTTPS), DNS Resolver.",
+      ap: "⚡ [AP-OFFICE Access Point] Layer 1/2 Wireless Bridge | SSID: ARMY-NET-SECURE | Auth: WPA2-PSK (AES) | Channel: 6 (2.4GHz).",
+      pc1: "⚡ [PC-01 Client HR] DHCP IP: 192.168.1.101/24 | Gateway: 192.168.1.1 | Switch Port: Fa0/4 (Port-Security Active).",
+      pc2: "⚡ [PC-02 Client IT] DHCP IP: 192.168.1.102/24 | Gateway: 192.168.1.1 | Switch Port: Fa0/5 (Port-Security Active).",
+      laptop: "⚡ [Laptop-01 Wireless] Wi-Fi IP: 192.168.1.103/24 | Gateway: 192.168.1.1 | Холбогдсон SSID: ARMY-NET-SECURE."
+    };
+
+    function inspectNode(key) {
+      playBeep(850, 0.04);
+      const box = document.getElementById('node-inspector-box');
+      box.innerHTML = `<span class="text-emerald-300">${nodeDetails[key]}</span><span class="text-cyan-400 font-bold ml-2">INSPECTED</span>`;
+    }
+
+    // ==========================================
+    // TERMINAL SIMULATOR LOGIC
+    // ==========================================
+    const simulatedOutputs = {
+      "show ip interface brief": `Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0   192.168.1.1     YES manual up                    up      
+GigabitEthernet0/0/1   unassigned      YES unset  administratively down down    
+Vlan1                  unassigned      YES unset  administratively down down`,
+
+      "show mac address-table": `          Mac Address Table
+-------------------------------------------
+Vlan    Mac Address       Type        Ports
+----    -----------       --------    -----
+   1    0001.42a1.8801    DYNAMIC     Fa0/1 (HQ-R1)
+   1    0060.2fa9.5521    STATIC      Fa0/2 (Server)
+   1    0002.16b3.4412    STATIC      Fa0/4 (PC-01 Sticky)
+   1    0009.7c52.9920    STATIC      Fa0/5 (PC-02 Sticky)
+Total Mac Addresses for this criterion: 4`,
+
+      "show ip dhcp binding": `IP address       Client-ID/              Lease expiration        Type
+                 Hardware address
+192.168.1.101    0002.16b3.4412          Oct 28 2026 09:30 AM    Automatic
+192.168.1.102    0009.7c52.9920          Oct 28 2026 09:35 AM    Automatic
+192.168.1.103    000c.cf81.1145          Oct 28 2026 09:40 AM    Automatic`,
+
+      "show port-security": `Secure Port  MaxSecureAddr  CurrentAddr  SecurityViolation  Security Action
+-------------  -------------  -----------  -----------------  ---------------
+Fa0/4                     1            1                  0         Shutdown
+Fa0/5                     1            1                  0         Shutdown
+Total Addresses in System (including sticky) : 2`
+    };
+
+    function runCliCmd(cmd) {
+      playBeep(950, 0.05);
+      const screen = document.getElementById('sim-terminal-screen');
+      const out = simulatedOutputs[cmd] || "Invalid command. Try: show ip interface brief, show mac address-table, show ip dhcp binding";
+      screen.innerHTML += `
+        <p class="text-cyan-400 font-bold mt-2">HQ-R1# ${cmd}</p>
+        <pre class="text-slate-300 leading-tight">${out}</pre>
+      `;
+      screen.scrollTop = screen.scrollHeight;
+    }
+
+    function handleTerminalSubmit() {
+      const input = document.getElementById('terminal-custom-input');
+      const cmd = input.value.trim().toLowerCase();
+      if (!cmd) return;
+      input.value = '';
+
+      if (simulatedOutputs[cmd]) {
+        runCliCmd(cmd);
+      } else if (cmd.startsWith("ping")) {
+        playBeep(1000, 0.08);
+        const screen = document.getElementById('sim-terminal-screen');
+        screen.innerHTML += `
+          <p class="text-cyan-400 font-bold mt-2">HQ-R1# ${cmd}</p>
+          <pre class="text-slate-300">Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms</pre>
+        `;
+        screen.scrollTop = screen.scrollHeight;
+      } else {
+        const screen = document.getElementById('sim-terminal-screen');
+        screen.innerHTML += `
+          <p class="text-cyan-400 font-bold mt-2">HQ-R1# ${cmd}</p>
+          <p class="text-rose-400">% Invalid input detected at '^' marker.</p>
+        `;
+        screen.scrollTop = screen.scrollHeight;
+      }
+    }
+
+    // ==========================================
+    // PING TEST SIMULATOR
+    // ==========================================
+    function triggerPingTest() {
+      playBeep(1100, 0.08);
+      const target = document.getElementById('ping-target-select').value;
+      const resBox = document.getElementById('ping-result-box');
+      const badge = document.getElementById('ping-status-badge');
+      const btn = document.getElementById('btn-run-ping');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+      badge.innerText = "TRANSMITTING...";
+      badge.className = "text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/50 animate-pulse";
+
+      let ip = "192.168.1.1";
+      if (target === 'server') ip = "192.168.1.10";
+      if (target === 'switch') ip = "192.168.1.2";
+      if (target === 'laptop') ip = "192.168.1.103";
+
+      resBox.innerHTML = `
+        <span class="text-cyan-400">PC-01&gt; ping ${ip}</span><br>
+        <span class="text-slate-400">Pinging ${ip} with 32 bytes of data:</span><br>
+        <span class="animate-pulse text-amber-300">Багц свичээр дамжин илгээгдэж байна...</span>
+      `;
+
+      setTimeout(() => {
+        playBeep(1200, 0.1);
+        resBox.innerHTML = `
+          <span class="text-cyan-400">PC-01&gt; ping ${ip}</span><br>
+          <span class="text-slate-400">Reply from ${ip}: bytes=32 time&lt;1ms TTL=128</span><br>
+          <span class="text-slate-400">Reply from ${ip}: bytes=32 time=1ms TTL=128</span><br>
+          <span class="text-slate-400">Reply from ${ip}: bytes=32 time&lt;1ms TTL=128</span><br>
+          <span class="text-slate-400">Reply from ${ip}: bytes=32 time=1ms TTL=128</span><br>
+          <span class="text-emerald-400 font-bold">Ping statistics for ${ip}: Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)</span>
+        `;
+        badge.innerText = "SUCCESS 100%";
+        badge.className = "text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/50";
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+      }, 750);
+    }
+
+    // ==========================================
+    // 10 CCNA LAB ASSESSMENT QUESTIONS
+    // ==========================================
+    const quizData = [
+      {
+        q: "1. Сүлжээний Switch (Catalyst 2960) ба Hub-ийн хамгийн зарчмын том ялгаа юу вэ?",
+        options: [
+          "Switch нь порт бүртээ бие даасан Collision Domain үүсгэдэг бол Hub нь бүх портоо 1 мөргөлдөөний бүсэд байлгадаг",
+          "Hub нь IP хаяг дээр ажилладаг бол Switch зөвхөн кабелийг уртасгадаг",
+          "Switch нь интернетэд холбодог, Hub нь Wi-Fi цацдаг",
+          "Энэ хоёр төхөөрөмж нь яг адилхан бөгөөд ялгаагүй"
+        ],
+        ans: 0,
+        exp: "Switch нь Frame-ийн MAC хаягийг CAM хүснэгтээрээ шалгаж зөвхөн хүрэх порт руу нь чиглүүлдэг учир порт бүр тусдаа мөргөлдөөний бүс (Collision Domain) болдог."
+      },
+      {
+        q: "2. Сүлжээний Router (Layer 3) ямар үндсэн домэйнийг таслан тусгаарладаг вэ?",
+        options: [
+          "Зөвхөн Collision Domain-ийг хуваадаг",
+          "Broadcast Domain буюу цацалтын бүсийг таслан тусгаарладаг",
+          "Цахилгааны газардуулгын домэйнийг тусгаарладаг",
+          "Wi-Fi дохионы давтамжийг тусгаарладаг"
+        ],
+        ans: 1,
+        exp: "Router нь Layer 3 түвшний Broadcast багцыг өөр интерфейс рүүгээ шууд нэвтрүүлдэггүй зогсоодог учир өөр өөр дэд сүлжээнүүдийн Broadcast Domain-ийг тусгаарлагч гол хил болдог."
+      },
+      {
+        q: "3. Cisco 4321 чиглүүлэгчийг Catalyst 2960 свичтэй холбоход ямар кабель сонгох вэ?",
+        options: [
+          "Copper Straight-Through (Шулуун кабель)",
+          "Copper Crossover (Огтлолцсон кабель)",
+          "Rollover Console кабель",
+          "Coaxial ТВ-ийн кабель"
+        ],
+        ans: 0,
+        exp: "Router (L3) болон Switch (L2) нь хоорондоо өөр түвшний төхөөрөмжүүд тул Copper Straight-Through кабелиар холбогдоно."
+      },
+      {
+        q: "4. Cisco Router дээр 'ip dhcp excluded-address 192.168.1.1 192.168.1.20' командыг яагаад өгдөг вэ?",
+        options: [
+          "Эдгээр 20 хаягийг вирус халдсан гэж үзэж сүлжээнээс устгахын тулд",
+          "Гарц (Gateway), сервер, принтер зэрэгт зориулан хэрэглэгчдэд автоматаар олгохоос хамгаалж нөөцлөхийн тулд",
+          "Энэ хаягууд руу интернетийн хурдыг 10 дахин өсгөхийн тулд",
+          "Чиглүүлэгчийн үйлдлийн системийг унтраахын тулд"
+        ],
+        ans: 1,
+        exp: "Excluded-address комманд нь DHCP серверээс хэрэглэгчдэд тогтмол (Static) хаягтай гарц болон серверүүдийн IP-г давхардуулан олгохоос сэргийлж хамгаалдаг."
+      },
+      {
+        q: "5. Switch дээр 'switchport port-security mac-address sticky' тохируулахын ач холбогдол юу вэ?",
+        options: [
+          "Портод холбогдсон анхны төхөөрөмжийн MAC хаягийг өөрөө автоматаар сурч тохиргоондоо хадгалах",
+          "Свичийн портыг 10Gbps хурдтай болгож наалдуулах",
+          "Кабелийг портоос сугарахгүй болгон механикаар түгжих",
+          "Бүх компьютерийн файлыг свич дээр хуулах"
+        ],
+        ans: 0,
+        exp: "'Sticky' нь админ гараар MAC хаяг шивэх шаардлагагүйгээр тухайн портод залгагдсан компьютерийн MAC-ийг өөрөө таньж running-config-дөө шууд бичиж авдаг."
+      },
+      {
+        q: "6. Firewall төхөөрөмжийн 'Stateful Inspection' гэж ямар зарчмыг хэлэх вэ?",
+        options: [
+          "Багцын зөвхөн толгойг биш, сүлжээний холболтын төлөв (State), урсгалын эхлэл төгсгөлийг бүхэлд нь хянаж зөвшөөрөх эсэхийг шийдэх",
+          "Зөвхөн цахилгааны хүчдэлийг хэмжих",
+          "Кабель тасарсан эсэхийг дуугаар дохиолох",
+          "Файлуудыг зөвхөн хэмжээгээр нь шүүх"
+        ],
+        ans: 0,
+        exp: "Stateful Firewall нь гадагшаа гарсан холболтын хүснэгтийг (State table) хянаж, гаднаас ирж буй хариу багц нь үнэхээр дотоод хэрэглэгчийн хүссэн багц мөн эсэхийг баталгаажуулж нэвтрүүлдэг."
+      },
+      {
+        q: "7. Wireless Access Point (AP) нь ямар түвшний ямар дохиог хооронд нь хөрвүүлдэг гүүр (Bridge) вэ?",
+        options: [
+          "802.11 утасгүй радио долгионыг 802.3 кабелийн Ethernet өгөгдөл рүү",
+          "Бензиний дохиог цахилгаан руу",
+          "Bluetooth дохиог оптик шилэн кабель руу",
+          "Зөвхөн хиймэл дагуулын дохиог FM радио руу"
+        ],
+        ans: 0,
+        exp: "AP нь Layer 1/2 дээр ажиллаж агаарын 802.11 радио давтамжийг сүлжээний 802.3 Ethernet frame болгон хоёр тийш хувиргадаг."
+      },
+      {
+        q: "8. LAN сүлжээний компьютерүүдэд 'Default Gateway' хаяг ямар үүрэгтэй вэ?",
+        options: [
+          "Өөрийн локал дэд сүлжээнээс гадагш (өөр сүлжээ, интернет рүү) илгээх бүх багцыг хүлээн авч дамжуулах чиглүүлэгчийн гарц порт",
+          "Компьютерийн дэлгэцийн нягтралыг заах хаяг",
+          "Свичийн цахилгаан унтраагуурын дугаар",
+          "Принтерийн цаасны хэмжээг тохируулагч"
+        ],
+        ans: 0,
+        exp: "Компьютер нь өөрийн дэд сүлжээнд байхгүй өөр хаяг руу хандахдаа тухайн багцаа шууд өөрийн Default Gateway (Router порт) руу илгээдэг."
+      },
+      {
+        q: "9. Хэрэв свич дээр 12 порттой свичэд 12 компьютер залгагдсан бол хэдэн Collision Domain ба Broadcast Domain үүсэх вэ? (VLAN тохируулаагүй)",
+        options: [
+          "12 Collision Domain, 1 Broadcast Domain",
+          "1 Collision Domain, 12 Broadcast Domain",
+          "12 Collision Domain, 12 Broadcast Domain",
+          "0 Collision Domain, 0 Broadcast Domain"
+        ],
+        ans: 0,
+        exp: "Свичийн порт бүр тусдаа мөргөлдөөнийг хуваадаг тул 12 Collision domain үүснэ. Харин Router залгаж таслаагүй тул бүгд нэг нийтийн 1 Broadcast domain-д оршино."
+      },
+      {
+        q: "10. Cisco Catalyst 2960 свич дээр удирдлагын IP хаягийг хаана тохируулдаг вэ?",
+        options: [
+          "interface vlan 1 (Switched Virtual Interface - SVI) дээр",
+          "interface FastEthernet0/1 дээр шууд",
+          "Свичийн цахилгааны кабель дээр",
+          "Чиглүүлэгчийн Wi-Fi модуль дээр"
+        ],
+        ans: 0,
+        exp: "Layer 2 свичүүд нь физик портууд дээрээ шууд IP авч чаддаггүй тул 'interface vlan 1' хэмээх логик виртуал интерфэйс (SVI) дээр удирдлагын IP-г тохируулдаг."
+      }
+    ];
+
+    let userAnswers = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-box');
+      container.innerHTML = quizData.map((q, qIdx) => `
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-3">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${q.q}</p>
+          <div class="space-y-2">
+            ${q.options.map((opt, optIdx) => `
+              <button onclick="handleQuizPick(${qIdx}, ${optIdx})" id="q-btn-${qIdx}-${optIdx}" class="w-full text-left p-2.5 rounded text-xs font-mono transition border border-tactical-border/70 bg-tactical-bg hover:border-tactical-cyan/60 text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + optIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="q-exp-${qIdx}" class="hidden p-3 rounded text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function handleQuizPick(qIdx, optIdx) {
+      if (userAnswers[qIdx] !== undefined) return;
+      userAnswers[qIdx] = optIdx;
+
+      const q = quizData[qIdx];
+      const isCorrect = (optIdx === q.ans);
+      playBeep(isCorrect ? 1000 : 350, 0.08);
+
+      const pickedBtn = document.getElementById(`q-btn-${qIdx}-${optIdx}`);
+      const correctBtn = document.getElementById(`q-btn-${qIdx}-${q.ans}`);
+      const expBox = document.getElementById(`q-exp-${qIdx}`);
+
+      if (isCorrect) {
+        pickedBtn.classList.add('bg-emerald-950/80', 'border-emerald-500', 'text-emerald-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-emerald-950/30 border-emerald-500/50 text-emerald-300 block";
+        expBox.innerHTML = `<strong>ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        pickedBtn.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-300');
+        correctBtn.classList.add('bg-emerald-950/80', 'border-emerald-500', 'text-emerald-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expBox.innerHTML = `<strong>БУРУУ ХАРИУЛТ!</strong> (Зөв хариулт: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      updateQuizScore();
+    }
+
+    function updateQuizScore() {
+      let score = 0;
+      Object.keys(userAnswers).forEach(idx => {
+        if (userAnswers[idx] === quizData[idx].ans) score++;
+      });
+      document.getElementById('quiz-score-badge').innerText = `${score} / 10`;
+    }
+
+    function resetLabQuiz() {
+      playBeep(650, 0.05);
+      userAnswers = {};
+      renderQuiz();
+      document.getElementById('quiz-score-badge').innerText = "0 / 10";
+      showToast("СОРИЛ ДАХИН ЭХЭЛЛЭЭ");
+    }
+
+    // App Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuiz();
+      updateDomainCalc();
+      switchTab('tab-theory');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

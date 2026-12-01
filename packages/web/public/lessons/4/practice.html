@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OPERATION ROAS VANGUARD // Сэдэв 4. Хичээл 3: VLAN & Router-on-a-Stick Lab</title>
+  <!-- Tailwind CSS -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Lucide Icons -->
+  <script src="/lessons/vendor/lucide-0.577.0.min.js"></script>
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cyber: {
+              bg: '#080c14',
+              panel: '#0e1525',
+              surface: '#141e33',
+              border: '#1e2d4a',
+              cyan: '#00f0ff',
+              emerald: '#00ff88',
+              amber: '#ffb800',
+              crimson: '#ff3366',
+              purple: '#a855f7'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 26px 26px;
+      background-image: 
+        linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+    }
+    .glow-cyan { box-shadow: 0 0 20px -3px rgba(0, 240, 255, 0.35); }
+    .glow-emerald { box-shadow: 0 0 20px -3px rgba(0, 255, 136, 0.35); }
+    .glow-amber { box-shadow: 0 0 20px -3px rgba(255, 184, 0, 0.35); }
+    .glow-crimson { box-shadow: 0 0 20px -3px rgba(255, 51, 102, 0.35); }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #080c14; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e2d4a; border-radius: 3px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+    @keyframes pulse-led {
+      0%, 100% { opacity: 1; filter: drop-shadow(0 0 4px #00ff88); }
+      50% { opacity: 0.3; filter: none; }
+    }
+    .led-active { animation: pulse-led 1.8s infinite ease-in-out; }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -24; }
+    }
+    .trunk-flow {
+      stroke-dasharray: 6, 6;
+      animation: dash-flow 1s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-cyber-bg text-slate-200 font-sans min-h-screen selection:bg-cyber-cyan selection:text-black custom-scrollbar tactical-grid">
+
+  <!-- Tactical Notification Toast -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-cyber-surface border border-cyber-cyan text-cyan-300 px-4 py-3 rounded-lg shadow-2xl">
+    <i data-lucide="shield-check" class="w-5 h-5 text-cyber-cyan"></i>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">COMMAND EXECUTED</span>
+  </div>
+
+  <!-- Top Military Cyber-Command HUD Header -->
+  <header class="border-b border-cyber-border bg-cyber-panel/95 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <!-- Operation Identity -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-lg bg-cyan-950/80 border border-cyber-cyan flex items-center justify-center glow-cyan text-cyber-cyan shrink-0">
+          <i data-lucide="layers" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-cyan-500/15 text-cyber-cyan border border-cyan-500/40 rounded">
+              СЭДЭВ 4 // ХИЧЭЭЛ 3
+            </span>
+            <span class="text-xs font-mono text-cyber-emerald flex items-center gap-1.5 font-semibold">
+              <span class="inline-block w-2 h-2 rounded-full bg-cyber-emerald animate-pulse"></span>
+              ОПЕРАЦИ: ROAS VANGUARD // 802.1Q TRUNK & INTER-VLAN
+            </span>
+            <span class="px-2 py-0.5 text-[10px] font-mono bg-amber-500/15 text-cyber-amber border border-amber-500/40 rounded">
+              DEFCON 3 // 5,6-Р ДОЛОО ХОНОГ (4 ЦАГ)
+            </span>
+          </div>
+          <h1 class="text-sm sm:text-base md:text-lg font-bold font-mono text-white tracking-tight mt-0.5">
+            Cisco Switch дээр VLAN үүсгэх, Access/Trunk порт тохируулах & Router-on-a-Stick
+          </h1>
+        </div>
+      </div>
+
+      <!-- Telemetry HUD & Audio Control -->
+      <div class="flex items-center space-x-2.5 text-xs font-mono">
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">V10:</span>
+          <span class="text-cyber-cyan font-bold">ADMIN</span>
+        </div>
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">V20:</span>
+          <span class="text-cyber-emerald font-bold">STUDENT</span>
+        </div>
+        <div class="hidden xl:flex bg-cyber-surface px-2.5 py-1.5 rounded border border-cyber-border items-center space-x-1.5">
+          <span class="text-slate-400">V30:</span>
+          <span class="text-cyber-amber font-bold">GUEST</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition" title="Системийн дууны дохио сэлгэх">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 7-Tab Navigation Bar -->
+    <div class="border-t border-cyber-border/50 bg-cyber-bg/90 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-1.5 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-theory">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+          <span>1. ДААЛГАВАР & ОНОЛ</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-topology">
+          <i data-lucide="network" class="w-3.5 h-3.5"></i>
+          <span>2. ТОПОЛОГИ & ХАЯГЛАЛ</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-cli">
+          <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+          <span>3. CISCO CLI ТОХИРГОО</span>
+        </button>
+        <button onclick="switchTab('tab-simulator')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-simulator">
+          <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+          <span>4. ИНТЕРАКТИВ 802.1Q & ROAS СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-terminal')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-terminal">
+          <i data-lucide="square-terminal" class="w-3.5 h-3.5"></i>
+          <span>5. ВИРТУАЛ CLI КОНСОЛ</span>
+        </button>
+        <button onclick="switchTab('tab-drills')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-drills">
+          <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+          <span>6. АЛДАА ОНОШИЛГОО</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded-lg border border-transparent transition flex items-center space-x-1.5 shrink-0" data-target="tab-quiz">
+          <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+          <span>7. 10 СОРИЛ & ТАЙЛАН</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: MISSION BRIEFING & VLAN / ROAS THEORY              -->
+    <!-- ========================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Mission Briefing Card -->
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-5 rounded-r-xl border-y border-r border-cyber-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <div class="text-[11px] font-mono font-bold text-cyber-cyan tracking-widest uppercase flex items-center gap-2">
+            <i data-lucide="target" class="w-4 h-4"></i> ДАДЛАГЫН ТАКТИК ДААЛГАВАР // LAB DIRECTIVE
+          </div>
+          <h2 class="text-lg sm:text-xl font-bold text-white">1 Switch, 1 Router, 6 PC бүхий Олон VLAN Сегментчилэл ба Router-on-a-Stick</h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-4xl leading-relaxed">
+            <strong>SW-CORE</strong> (Cisco Catalyst 2960) свич дээр <span class="text-cyber-cyan font-mono font-bold">VLAN 10 (ADMIN)</span>, 
+            <span class="text-cyber-emerald font-mono font-bold">VLAN 20 (STUDENT)</span>, <span class="text-cyber-amber font-mono font-bold">VLAN 30 (GUEST)</span> 
+            болон аюулгүй байдлын <span class="text-purple-400 font-mono font-bold">VLAN 99 (NATIVE/MGMT)</span>, <span class="text-cyber-crimson font-mono font-bold">VLAN 666 (BLACKHOLE)</span> 
+            сүлжээнүүдийг үүсгэнэ. 6 компьютерийг харгалзах Access портуудад хуваарилж, <strong>R1-ROAS</strong> чиглүүлэгчтэй ганц <strong>IEEE 802.1Q Trunk</strong> сувгаар холбон 
+            <em>Subinterface (encapsulation dot1Q)</em> ашиглан VLAN хоорондын чиглүүлэлтийг (Inter-VLAN Routing) амжилттай хэрэгжүүлнэ.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-cyan-300">
+            Тоног төхөөрөмж: <strong>1 SW + 1 RTR + 6 PC</strong>
+          </div>
+          <div class="px-3.5 py-2 rounded-lg bg-cyber-surface border border-cyber-border text-emerald-300">
+            Протокол: <strong>IEEE 802.1Q ROAS</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Core Architectural Pillars -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
+        
+        <!-- Pillar 1: Layer 2 Segmentation & Broadcast Domain -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-cyan text-sm flex items-center gap-2">
+              <i data-lucide="split" class="w-4 h-4"></i> 1. L2 Сегментчилэл & Broadcast Domain
+            </span>
+            <span class="text-[10px] text-cyan-300 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">Layer 2</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            Энгийн свич дээр бүх порт нэг <strong>Broadcast Domain</strong>-д оршдог тул ARP болон Broadcast урсгал бүх компьютерт хүрч, аюулгүй байдал сулардаг.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1.5 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyber-cyan font-bold">VLAN 10 (ADMIN):</span> <code>192.168.10.0/24</code></div>
+            <div>• <span class="text-cyber-emerald font-bold">VLAN 20 (STUDENT):</span> <code>192.168.20.0/24</code></div>
+            <div>• <span class="text-cyber-amber font-bold">VLAN 30 (GUEST):</span> <code>192.168.30.0/24</code></div>
+            <div class="text-slate-400 pt-1">VLAN бүр тусдаа IP дэд сүлжээ (Subnet) болон тусдаа Broadcast Domain болно.</div>
+          </div>
+        </div>
+
+        <!-- Pillar 2: Access vs Trunk & IEEE 802.1Q -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-emerald text-sm flex items-center gap-2">
+              <i data-lucide="tag" class="w-4 h-4"></i> 2. Access vs Trunk & 802.1Q Tag
+            </span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">4-Byte Tag</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            <strong>Access порт</strong> зөвхөн 1 VLAN-д хамаарч, багцыг tag-гүй (Untagged) дамжуулна. <strong>Trunk порт</strong> олон VLAN-ийн урсгалыг <strong>4-байт 802.1Q шошготой</strong> зэрэг зөөвөрлөнө.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1 text-[11px] border border-cyber-border/60">
+            <div>• <span class="text-cyan-300 font-bold">TPID (16-bit):</span> <code>0x8100</code> (802.1Q танигч)</div>
+            <div>• <span class="text-emerald-300 font-bold">PCP (3-bit):</span> QoS тэргүүлэх эрэмбэ (0-7)</div>
+            <div>• <span class="text-amber-300 font-bold">DEI (1-bit):</span> Ачаалал ихсэхэд хаях заалт</div>
+            <div>• <span class="text-purple-300 font-bold">VID (12-bit):</span> VLAN ID (1–4094 хүртэл)</div>
+          </div>
+        </div>
+
+        <!-- Pillar 3: Native VLAN Security & Router-on-a-Stick -->
+        <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-2.5">
+            <span class="font-bold text-cyber-amber text-sm flex items-center gap-2">
+              <i data-lucide="git-branch" class="w-4 h-4"></i> 3. Native VLAN & Router-on-a-Stick
+            </span>
+            <span class="text-[10px] text-amber-300 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">Inter-VLAN L3</span>
+          </div>
+          <p class="text-slate-300 text-xs leading-relaxed font-sans">
+            Анхдагч <strong>VLAN 1</strong>-ийг Trunk дээр Native VLAN хэвээр орхивол <em>VLAN Hopping</em> халдлагад өртдөг тул <strong>VLAN 99</strong> болгож солино.
+          </p>
+          <div class="bg-black/60 p-3 rounded-lg space-y-1.5 text-[11px] border border-cyber-border/60">
+            <div>• Роутерын ганц физик порт (<code>G0/0/0</code>)-ийг логик <strong>Subinterface</strong>-үүдэд хуваана.</div>
+            <div>• <code>encapsulation dot1Q 10</code> тушаалаар VLAN 10-ийн гарц болгоно.</div>
+            <div>• Сул портуудыг <strong>VLAN 666</strong>-д хийж <code>shutdown</code> хийнэ.</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- IEEE 802.1Q Ethernet Frame Visual Diagram -->
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-3 font-mono text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-white uppercase flex items-center gap-2">
+            <i data-lucide="cpu" class="w-4 h-4 text-cyber-cyan"></i> IEEE 802.1Q Tagged Ethernet II Frame Бүтэц
+          </span>
+          <span class="text-[11px] text-cyber-emerald">Trunk шугамаар дамжих үед +4 Byte нэмэгдэнэ</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center">
+          <div class="p-3 rounded-lg bg-cyber-surface border border-cyber-border">
+            <span class="text-[10px] text-slate-400 block">6 Bytes</span>
+            <strong class="text-white">Destination MAC</strong>
+          </div>
+          <div class="p-3 rounded-lg bg-cyber-surface border border-cyber-border">
+            <span class="text-[10px] text-slate-400 block">6 Bytes</span>
+            <strong class="text-white">Source MAC</strong>
+          </div>
+          <div class="p-3 rounded-lg bg-cyan-950/70 border-2 border-cyber-cyan glow-cyan sm:col-span-2">
+            <span class="text-[10px] text-cyber-cyan font-bold block">4 Bytes (802.1Q Tag Header)</span>
+            <strong class="text-white">TPID: 0x8100 | PCP | DEI | VID (10/20/30)</strong>
+          </div>
+          <div class="p-3 rounded-lg bg-cyber-surface border border-cyber-border">
+            <span class="text-[10px] text-slate-400 block">2 Bytes</span>
+            <strong class="text-amber-300">Type (0x0800 IPv4)</strong>
+          </div>
+          <div class="p-3 rounded-lg bg-cyber-surface border border-cyber-border">
+            <span class="text-[10px] text-slate-400 block">46–1500 Bytes + 4B</span>
+            <strong class="text-emerald-300">Payload + FCS</strong>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: TOPOLOGY BLUEPRINT & ADDRESSING MATRIX             -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel border-l-4 border-cyber-cyan p-4 rounded-r-xl border-y border-r border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-cyber-cyan font-bold uppercase tracking-widest">ТОПОЛОГИЙН ЗУРАГ ТӨСӨЛ // BLUEPRINT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">1 Switch (SW-CORE), 1 Router (R1-ROAS), 6 PC (3 VLAN) Топологи</h2>
+          <p class="text-xs text-slate-300 mt-1">Cisco Packet Tracer 9.0.1 дээр угсрах кабель холболт болон интерфэйсийн хуваарилалт.</p>
+        </div>
+        <div class="bg-cyber-surface px-3 py-1.5 rounded-lg border border-cyber-border text-xs font-mono text-cyber-emerald font-bold">
+          Бүх холболт: Copper Straight-Through
+        </div>
+      </div>
+
+      <!-- Interactive SVG Tactical Topology Diagram -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border p-5 overflow-hidden">
+        <div class="flex items-center justify-between mb-3 border-b border-cyber-border pb-2.5 font-mono text-xs">
+          <span class="font-bold text-white uppercase flex items-center gap-2">
+            <i data-lucide="network" class="w-4 h-4 text-cyber-cyan"></i> Packet Tracer Схемийн Интерактив Дүрслэл
+          </span>
+          <span class="text-[11px] text-cyber-amber">Trunk: G0/0/0 ◄════► G0/1 (Native VLAN 99)</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[920px] h-[450px]" viewBox="0 0 920 450" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="grid-roas" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#16233b" stroke-width="0.8"/>
+            </pattern>
+            <rect width="920" height="450" fill="url(#grid-roas)" rx="10" />
+
+            <!-- VLAN ZONES -->
+            <!-- Zone VLAN 10 ADMIN -->
+            <rect x="20" y="235" width="280" height="195" rx="10" fill="#071929" stroke="#00f0ff" stroke-dasharray="4,4" stroke-width="1.4"/>
+            <text x="35" y="258" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold">VLAN 10: ADMIN (192.168.10.0/24)</text>
+
+            <!-- Zone VLAN 20 STUDENT -->
+            <rect x="320" y="235" width="280" height="195" rx="10" fill="#06211a" stroke="#00ff88" stroke-dasharray="4,4" stroke-width="1.4"/>
+            <text x="335" y="258" fill="#00ff88" font-size="11" font-family="monospace" font-weight="bold">VLAN 20: STUDENT (192.168.20.0/24)</text>
+
+            <!-- Zone VLAN 30 GUEST -->
+            <rect x="620" y="235" width="280" height="195" rx="10" fill="#211808" stroke="#ffb800" stroke-dasharray="4,4" stroke-width="1.4"/>
+            <text x="635" y="258" fill="#ffb800" font-size="11" font-family="monospace" font-weight="bold">VLAN 30: GUEST (192.168.30.0/24)</text>
+
+            <!-- TRUNK LINK: R1-ROAS to SW-CORE -->
+            <line x1="460" y1="85" x2="460" y2="155" stroke="#a855f7" stroke-width="4" class="trunk-flow"/>
+            <rect x="472" y="96" width="255" height="48" rx="6" fill="#170d29" stroke="#a855f7" stroke-width="1"/>
+            <text x="482" y="113" fill="#d8b4fe" font-size="9.5" font-family="monospace" font-weight="bold">802.1Q TRUNK (G0/0/0 ◄► G0/1)</text>
+            <text x="482" y="126" fill="#00f0ff" font-size="8.5" font-family="monospace">Allowed: 10, 20, 30, 99 (Native: 99)</text>
+            <text x="482" y="138" fill="#94a3b8" font-size="8" font-family="monospace">Subinterfaces: .10, .20, .30, .99</text>
+
+            <!-- ACCESS CABLES FROM SW-CORE TO 6 PCs -->
+            <!-- VLAN 10 Access Cables -->
+            <line x1="395" y1="195" x2="95" y2="285" stroke="#00f0ff" stroke-width="2"/>
+            <text x="175" y="224" fill="#00f0ff" font-size="9" font-family="monospace">Fa0/1</text>
+            <line x1="415" y1="195" x2="225" y2="285" stroke="#00f0ff" stroke-width="2"/>
+            <text x="275" y="224" fill="#00f0ff" font-size="9" font-family="monospace">Fa0/2</text>
+
+            <!-- VLAN 20 Access Cables -->
+            <line x1="450" y1="195" x2="395" y2="285" stroke="#00ff88" stroke-width="2"/>
+            <text x="392" y="224" fill="#00ff88" font-size="9" font-family="monospace">Fa0/3</text>
+            <line x1="470" y1="195" x2="525" y2="285" stroke="#00ff88" stroke-width="2"/>
+            <text x="502" y="224" fill="#00ff88" font-size="9" font-family="monospace">Fa0/4</text>
+
+            <!-- VLAN 30 Access Cables -->
+            <line x1="505" y1="195" x2="695" y2="285" stroke="#ffb800" stroke-width="2"/>
+            <text x="615" y="224" fill="#ffb800" font-size="9" font-family="monospace">Fa0/5</text>
+            <line x1="525" y1="195" x2="825" y2="285" stroke="#ffb800" stroke-width="2"/>
+            <text x="725" y="224" fill="#ffb800" font-size="9" font-family="monospace">Fa0/6</text>
+
+            <!-- ROUTER R1-ROAS -->
+            <g transform="translate(365, 20)">
+              <rect width="190" height="65" rx="9" fill="#131c33" stroke="#a855f7" stroke-width="2.2"/>
+              <text x="95" y="22" fill="#d8b4fe" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R1-ROAS (Cisco 2911/4321)</text>
+              <text x="95" y="38" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">Router-on-a-Stick L3 Gateway</text>
+              <text x="95" y="53" fill="#00ff88" font-size="8.5" font-family="monospace" text-anchor="middle">G0/0/0.10 | .20 | .30 | .99</text>
+              <circle cx="18" cy="18" r="4" fill="#00ff88" class="led-active"/>
+            </g>
+
+            <!-- SWITCH SW-CORE -->
+            <g transform="translate(355, 152)">
+              <rect width="210" height="46" rx="8" fill="#0f2342" stroke="#00f0ff" stroke-width="2"/>
+              <text x="105" y="20" fill="#00f0ff" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">SW-CORE (Catalyst 2960)</text>
+              <text x="105" y="35" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">SVI Vlan99: 192.168.99.2 | Fa0/7-24: Shut</text>
+              <circle cx="18" cy="16" r="3.5" fill="#00ff88" class="led-active"/>
+            </g>
+
+            <!-- PC-ADM1 -->
+            <g transform="translate(35, 285)">
+              <rect width="120" height="125" rx="7" fill="#0b1f36" stroke="#00f0ff" stroke-width="1.8"/>
+              <text x="60" y="22" fill="#00f0ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-ADM1</text>
+              <text x="60" y="40" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">192.168.10.10</text>
+              <text x="60" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">/24 (255.255.255.0)</text>
+              <text x="60" y="72" fill="#00ff88" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+              <rect x="18" y="85" width="84" height="22" rx="4" fill="#00f0ff" fill-opacity="0.15" stroke="#00f0ff"/>
+              <text x="60" y="99" fill="#00f0ff" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">ACCESS VLAN 10</text>
+            </g>
+
+            <!-- PC-ADM2 -->
+            <g transform="translate(165, 285)">
+              <rect width="120" height="125" rx="7" fill="#0b1f36" stroke="#00f0ff" stroke-width="1.8"/>
+              <text x="60" y="22" fill="#00f0ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-ADM2</text>
+              <text x="60" y="40" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">192.168.10.11</text>
+              <text x="60" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">/24 (255.255.255.0)</text>
+              <text x="60" y="72" fill="#00ff88" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.10.1</text>
+              <rect x="18" y="85" width="84" height="22" rx="4" fill="#00f0ff" fill-opacity="0.15" stroke="#00f0ff"/>
+              <text x="60" y="99" fill="#00f0ff" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">ACCESS VLAN 10</text>
+            </g>
+
+            <!-- PC-STU1 -->
+            <g transform="translate(335, 285)">
+              <rect width="120" height="125" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+              <text x="60" y="22" fill="#00ff88" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-STU1</text>
+              <text x="60" y="40" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">192.168.20.10</text>
+              <text x="60" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">/24 (255.255.255.0)</text>
+              <text x="60" y="72" fill="#00f0ff" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.20.1</text>
+              <rect x="18" y="85" width="84" height="22" rx="4" fill="#00ff88" fill-opacity="0.15" stroke="#00ff88"/>
+              <text x="60" y="99" fill="#00ff88" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">ACCESS VLAN 20</text>
+            </g>
+
+            <!-- PC-STU2 -->
+            <g transform="translate(465, 285)">
+              <rect width="120" height="125" rx="7" fill="#08241d" stroke="#00ff88" stroke-width="1.8"/>
+              <text x="60" y="22" fill="#00ff88" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-STU2</text>
+              <text x="60" y="40" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">192.168.20.11</text>
+              <text x="60" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">/24 (255.255.255.0)</text>
+              <text x="60" y="72" fill="#00f0ff" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.20.1</text>
+              <rect x="18" y="85" width="84" height="22" rx="4" fill="#00ff88" fill-opacity="0.15" stroke="#00ff88"/>
+              <text x="60" y="99" fill="#00ff88" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">ACCESS VLAN 20</text>
+            </g>
+
+            <!-- PC-GST1 -->
+            <g transform="translate(635, 285)">
+              <rect width="120" height="125" rx="7" fill="#241b09" stroke="#ffb800" stroke-width="1.8"/>
+              <text x="60" y="22" fill="#ffb800" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-GST1</text>
+              <text x="60" y="40" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">192.168.30.10</text>
+              <text x="60" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">/24 (255.255.255.0)</text>
+              <text x="60" y="72" fill="#00ff88" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.30.1</text>
+              <rect x="18" y="85" width="84" height="22" rx="4" fill="#ffb800" fill-opacity="0.15" stroke="#ffb800"/>
+              <text x="60" y="99" fill="#ffb800" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">ACCESS VLAN 30</text>
+            </g>
+
+            <!-- PC-GST2 -->
+            <g transform="translate(765, 285)">
+              <rect width="120" height="125" rx="7" fill="#241b09" stroke="#ffb800" stroke-width="1.8"/>
+              <text x="60" y="22" fill="#ffb800" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">PC-GST2</text>
+              <text x="60" y="40" fill="#ffffff" font-size="9" font-family="monospace" text-anchor="middle">192.168.30.11</text>
+              <text x="60" y="55" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">/24 (255.255.255.0)</text>
+              <text x="60" y="72" fill="#00ff88" font-size="8.5" font-family="monospace" text-anchor="middle">GW: 192.168.30.1</text>
+              <rect x="18" y="85" width="84" height="22" rx="4" fill="#ffb800" fill-opacity="0.15" stroke="#ffb800"/>
+              <text x="60" y="99" fill="#ffb800" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">ACCESS VLAN 30</text>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Addressing & Switch Port Allocation Matrix -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <span class="font-bold text-white uppercase flex items-center gap-2">
+            <i data-lucide="table" class="w-4 h-4 text-cyber-cyan"></i> IP Хаяглалт, VLAN ID & Switch Порт Хуваарилалтын Матриц
+          </span>
+          <span class="text-[11px] text-cyber-emerald font-bold">5 VLAN Architecture</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left">
+            <thead class="bg-cyber-bg text-slate-400 border-b border-cyber-border">
+              <tr>
+                <th class="p-3">Төхөөрөмж</th>
+                <th class="p-3">SW-CORE Порт</th>
+                <th class="p-3">VLAN ID & Нэр</th>
+                <th class="p-3">Портын Горим</th>
+                <th class="p-3">IPv4 Хаяг / Mask</th>
+                <th class="p-3">Default Gateway</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-cyber-border/50 text-slate-300">
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-purple-300" rowspan="4">R1-ROAS (Router-on-a-Stick)</td>
+                <td class="p-3 text-purple-300 font-bold" rowspan="4">GigabitEthernet0/1 ◄► G0/0/0</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded bg-cyan-950 text-cyber-cyan border border-cyan-800">VLAN 10 (ADMIN)</span></td>
+                <td class="p-3 text-purple-300">Subif G0/0/0.10 (dot1Q 10)</td>
+                <td class="p-3 font-bold text-white">192.168.10.1 /24</td>
+                <td class="p-3 text-slate-500">N/A (Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3"><span class="px-2 py-0.5 rounded bg-emerald-950 text-cyber-emerald border border-emerald-800">VLAN 20 (STUDENT)</span></td>
+                <td class="p-3 text-purple-300">Subif G0/0/0.20 (dot1Q 20)</td>
+                <td class="p-3 font-bold text-white">192.168.20.1 /24</td>
+                <td class="p-3 text-slate-500">N/A (Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3"><span class="px-2 py-0.5 rounded bg-amber-950 text-cyber-amber border border-amber-800">VLAN 30 (GUEST)</span></td>
+                <td class="p-3 text-purple-300">Subif G0/0/0.30 (dot1Q 30)</td>
+                <td class="p-3 font-bold text-white">192.168.30.1 /24</td>
+                <td class="p-3 text-slate-500">N/A (Gateway)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3"><span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800">VLAN 99 (NATIVE/MGMT)</span></td>
+                <td class="p-3 text-purple-300">Subif G0/0/0.99 (dot1Q 99 native)</td>
+                <td class="p-3 font-bold text-white">192.168.99.1 /24</td>
+                <td class="p-3 text-slate-500">N/A (Native GW)</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyan-300">SW-CORE (Catalyst 2960)</td>
+                <td class="p-3 text-slate-300">SVI Interface Vlan99</td>
+                <td class="p-3">VLAN 99 (MGMT)</td>
+                <td class="p-3 text-purple-300 font-bold">G0/1: 802.1Q Trunk</td>
+                <td class="p-3 text-white">192.168.99.2 /24</td>
+                <td class="p-3 text-purple-300">192.168.99.1</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-white">PC-ADM1</td>
+                <td class="p-3 text-cyber-cyan font-bold">FastEthernet0/1</td>
+                <td class="p-3 text-cyber-cyan">VLAN 10 (ADMIN)</td>
+                <td class="p-3">Access (PortFast)</td>
+                <td class="p-3">192.168.10.10 /24</td>
+                <td class="p-3 text-cyber-cyan">192.168.10.1</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-white">PC-ADM2</td>
+                <td class="p-3 text-cyber-cyan font-bold">FastEthernet0/2</td>
+                <td class="p-3 text-cyber-cyan">VLAN 10 (ADMIN)</td>
+                <td class="p-3">Access (PortFast)</td>
+                <td class="p-3">192.168.10.11 /24</td>
+                <td class="p-3 text-cyber-cyan">192.168.10.1</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-white">PC-STU1</td>
+                <td class="p-3 text-cyber-emerald font-bold">FastEthernet0/3</td>
+                <td class="p-3 text-cyber-emerald">VLAN 20 (STUDENT)</td>
+                <td class="p-3">Access (PortFast)</td>
+                <td class="p-3">192.168.20.10 /24</td>
+                <td class="p-3 text-cyber-emerald">192.168.20.1</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-white">PC-STU2</td>
+                <td class="p-3 text-cyber-emerald font-bold">FastEthernet0/4</td>
+                <td class="p-3 text-cyber-emerald">VLAN 20 (STUDENT)</td>
+                <td class="p-3">Access (PortFast)</td>
+                <td class="p-3">192.168.20.11 /24</td>
+                <td class="p-3 text-cyber-emerald">192.168.20.1</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-white">PC-GST1</td>
+                <td class="p-3 text-cyber-amber font-bold">FastEthernet0/5</td>
+                <td class="p-3 text-cyber-amber">VLAN 30 (GUEST)</td>
+                <td class="p-3">Access (PortFast)</td>
+                <td class="p-3">192.168.30.10 /24</td>
+                <td class="p-3 text-cyber-amber">192.168.30.1</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-white">PC-GST2</td>
+                <td class="p-3 text-cyber-amber font-bold">FastEthernet0/6</td>
+                <td class="p-3 text-cyber-amber">VLAN 30 (GUEST)</td>
+                <td class="p-3">Access (PortFast)</td>
+                <td class="p-3">192.168.30.11 /24</td>
+                <td class="p-3 text-cyber-amber">192.168.30.1</td>
+              </tr>
+              <tr class="hover:bg-cyber-surface/40">
+                <td class="p-3 font-bold text-cyber-crimson">Ашиглагдахгүй портууд</td>
+                <td class="p-3 text-cyber-crimson">Fa0/7 – Fa0/24, G0/2</td>
+                <td class="p-3 text-cyber-crimson">VLAN 666 (BLACKHOLE)</td>
+                <td class="p-3 text-cyber-crimson">Access + Shutdown</td>
+                <td class="p-3 text-slate-500">N/A (Hardened)</td>
+                <td class="p-3 text-slate-500">Disabled</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: STEP-BY-STEP CISCO IOS CLI CONFIGURATION           -->
+    <!-- ========================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-cyan uppercase flex items-center gap-2">
+          <i data-lucide="terminal" class="w-5 h-5"></i> Cisco Packet Tracer 9.0.1 Алхамчилсан Тохиргооны Скриптүүд
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Доорх 4 алхмыг дарааллын дагуу гүйцэтгэнэ үү. Код бүрийн баруун дээд буланд буй ХУУЛАХ товчийг дарж CLI руу шууд буулгана.
+        </p>
+      </div>
+
+      <!-- STEP 1: Physical Cabling Checklist -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border p-4 font-mono text-xs space-y-2.5">
+        <div class="flex items-center space-x-2 text-white font-bold">
+          <span class="w-6 h-6 rounded bg-cyan-500/20 text-cyber-cyan flex items-center justify-center border border-cyan-500/40">1</span>
+          <span>АЛХАМ 1: Packet Tracer 9.0.1 Төхөөрөмж Байршуулах ба Кабель Холболт</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] text-slate-300 bg-black/50 p-3.5 rounded-lg border border-cyber-border/60">
+          <div>
+            <strong class="text-cyber-cyan block mb-1">Төхөөрөмжүүд сонгох:</strong>
+            <ul class="space-y-1 list-disc list-inside">
+              <li><strong>Network Devices ➔ Routers:</strong> <code>2911</code> эсвэл <code>4321</code> (Нэрийг <code>R1-ROAS</code> болгоно).</li>
+              <li><strong>Network Devices ➔ Switches:</strong> <code>2960-24TT</code> (Нэрийг <code>SW-CORE</code> болгоно).</li>
+              <li><strong>End Devices:</strong> 6 ширхэг <code>PC-PT</code> (PC-ADM1, PC-ADM2, PC-STU1, PC-STU2, PC-GST1, PC-GST2).</li>
+            </ul>
+          </div>
+          <div>
+            <strong class="text-cyber-emerald block mb-1">Copper Straight-Through (Шулуун кабель):</strong>
+            <ul class="space-y-1 list-disc list-inside">
+              <li><code>R1-ROAS (GigabitEthernet0/0/0)</code> ◄► <code>SW-CORE (GigabitEthernet0/1)</code></li>
+              <li><code>PC-ADM1 / PC-ADM2</code> ◄► <code>SW-CORE (Fa0/1, Fa0/2)</code></li>
+              <li><code>PC-STU1 / PC-STU2</code> ◄► <code>SW-CORE (Fa0/3, Fa0/4)</code></li>
+              <li><code>PC-GST1 / PC-GST2</code> ◄► <code>SW-CORE (Fa0/5, Fa0/6)</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: SW-CORE Full Configuration -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-6 h-6 rounded bg-emerald-500/20 text-cyber-emerald flex items-center justify-center font-bold border border-emerald-500/40">2</span>
+            <span class="font-bold text-white uppercase">АЛХАМ 2: SW-CORE (Catalyst 2960) VLAN, Access, Trunk & Hardening Тохиргоо</span>
+          </div>
+          <button onclick="copyCode('cli-sw-core')" class="px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-cyber-emerald hover:text-black text-cyber-emerald border border-emerald-500/40 font-bold transition">
+            ХУУЛАХ
+          </button>
+        </div>
+        <div class="p-4 bg-cyber-bg text-slate-300">
+          <pre id="cli-sw-core" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+
+hostname SW-CORE
+no ip domain-lookup
+
+! ==========================================================
+! 1. ШААРДЛАГАТАЙ БҮХ VLAN-УУДЫГ ҮҮСГЭХ БА НЭР ӨГӨХ
+! ==========================================================
+vlan 10
+ name ADMIN
+ exit
+vlan 20
+ name STUDENT
+ exit
+vlan 30
+ name GUEST
+ exit
+vlan 99
+ name MGMT_NATIVE
+ exit
+vlan 666
+ name BLACKHOLE_UNUSED
+ exit
+
+! ==========================================================
+! 2. ACCESS ПОРТУУДЫГ ХАРГАЛЗАХ VLAN-Д ХУВААРИЛАХ
+! ==========================================================
+! VLAN 10 - ADMIN (Fa0/1 - Fa0/2)
+interface range FastEthernet0/1 - 2
+ description ACCESS-VLAN10-ADMIN
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+ no shutdown
+ exit
+
+! VLAN 20 - STUDENT (Fa0/3 - Fa0/4)
+interface range FastEthernet0/3 - 4
+ description ACCESS-VLAN20-STUDENT
+ switchport mode access
+ switchport access vlan 20
+ spanning-tree portfast
+ no shutdown
+ exit
+
+! VLAN 30 - GUEST (Fa0/5 - Fa0/6)
+interface range FastEthernet0/5 - 6
+ description ACCESS-VLAN30-GUEST
+ switchport mode access
+ switchport access vlan 30
+ spanning-tree portfast
+ no shutdown
+ exit
+
+! ==========================================================
+! 3. R1-ROAS ЧИГЛҮҮЛЭГЧ РҮҮ ХОЛБОГДОХ 802.1Q TRUNK ПОРТ
+! ==========================================================
+interface GigabitEthernet0/1
+ description TRUNK-UPLINK-TO-R1-ROAS
+ switchport mode trunk
+ switchport trunk native vlan 99
+ switchport trunk allowed vlan 10,20,30,99
+ no shutdown
+ exit
+
+! ==========================================================
+! 4. АШИГЛАГДАХГҮЙ ПОРТУУДЫГ ХААХ (PORT HARDENING)
+! ==========================================================
+interface range FastEthernet0/7 - 24 , GigabitEthernet0/2
+ description UNUSED-SHUTDOWN-PORTS
+ switchport mode access
+ switchport access vlan 666
+ shutdown
+ exit
+
+! ==========================================================
+! 5. УДИРДЛАГЫН SVI (VLAN 99) БА DEFAULT GATEWAY
+! ==========================================================
+interface Vlan99
+ description SWITCH-MANAGEMENT-SVI
+ ip address 192.168.99.2 255.255.255.0
+ no shutdown
+ exit
+
+ip default-gateway 192.168.99.1
+
+end
+write memory</pre>
+        </div>
+      </div>
+
+      <!-- STEP 3: R1-ROAS Router-on-a-Stick Configuration -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border overflow-hidden font-mono text-xs">
+        <div class="p-3.5 bg-cyber-surface border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-6 h-6 rounded bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold border border-purple-500/40">3</span>
+            <span class="font-bold text-white uppercase">АЛХАМ 3: R1-ROAS (Router-on-a-Stick) Subinterface Тохиргоо</span>
+          </div>
+          <button onclick="copyCode('cli-r1-roas')" class="px-3 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500 hover:text-white text-purple-300 border border-purple-500/40 font-bold transition">
+            ХУУЛАХ
+          </button>
+        </div>
+        <div class="p-4 bg-cyber-bg text-slate-300">
+          <pre id="cli-r1-roas" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+
+hostname R1-ROAS
+no ip domain-lookup
+
+! ==========================================================
+! 1. ҮНДСЭН ФИЗИК ИНТЕРФЭЙСИЙГ АСААХ (IP ОНООХГҮЙ!)
+! ==========================================================
+interface GigabitEthernet0/0/0
+ description PHYSICAL-TRUNK-LINK-TO-SW-CORE
+ no ip address
+ no shutdown
+ exit
+
+! ==========================================================
+! 2. VLAN 10 (ADMIN) ДЭД ИНТЕРФЭЙС
+! ==========================================================
+interface GigabitEthernet0/0/0.10
+ description GATEWAY-VLAN10-ADMIN
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ exit
+
+! ==========================================================
+! 3. VLAN 20 (STUDENT) ДЭД ИНТЕРФЭЙС
+! ==========================================================
+interface GigabitEthernet0/0/0.20
+ description GATEWAY-VLAN20-STUDENT
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ exit
+
+! ==========================================================
+! 4. VLAN 30 (GUEST) ДЭД ИНТЕРФЭЙС
+! ==========================================================
+interface GigabitEthernet0/0/0.30
+ description GATEWAY-VLAN30-GUEST
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ exit
+
+! ==========================================================
+! 5. VLAN 99 (NATIVE / MANAGEMENT) ДЭД ИНТЕРФЭЙС
+! ==========================================================
+interface GigabitEthernet0/0/0.99
+ description GATEWAY-VLAN99-NATIVE-MGMT
+ encapsulation dot1Q 99 native
+ ip address 192.168.99.1 255.255.255.0
+ exit
+
+end
+write memory</pre>
+        </div>
+      </div>
+
+      <!-- STEP 4: End Host IP Configuration & Verification -->
+      <div class="bg-cyber-panel rounded-xl border border-cyber-border p-4 font-mono text-xs space-y-2.5">
+        <div class="flex items-center space-x-2 text-white font-bold">
+          <span class="w-6 h-6 rounded bg-amber-500/20 text-cyber-amber flex items-center justify-center border border-amber-500/40">4</span>
+          <span>АЛХАМ 4: 6 Компьютерийн IP Хаяг Тохируулах ба Inter-VLAN Ping Шалгалт</span>
+        </div>
+        <div class="text-slate-300 text-[11px] bg-black/50 p-3.5 rounded-lg border border-cyber-border/60 space-y-2">
+          <p>PC тус бүр дээр <strong>Desktop ➔ IP Configuration</strong> цэс рүү орж статик IP хаяг, <code>255.255.255.0</code> маск болон Default Gateway-г оруулна:</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="p-2.5 rounded bg-cyber-surface border border-cyan-500/30">
+              <strong class="text-cyber-cyan block">VLAN 10 (ADMIN):</strong>
+              PC-ADM1: 192.168.10.10 | GW: .10.1<br>
+              PC-ADM2: 192.168.10.11 | GW: .10.1
+            </div>
+            <div class="p-2.5 rounded bg-cyber-surface border border-emerald-500/30">
+              <strong class="text-cyber-emerald block">VLAN 20 (STUDENT):</strong>
+              PC-STU1: 192.168.20.10 | GW: .20.1<br>
+              PC-STU2: 192.168.20.11 | GW: .20.1
+            </div>
+            <div class="p-2.5 rounded bg-cyber-surface border border-amber-500/30">
+              <strong class="text-cyber-amber block">VLAN 30 (GUEST):</strong>
+              PC-GST1: 192.168.30.10 | GW: .30.1<br>
+              PC-GST2: 192.168.30.11 | GW: .30.1
+            </div>
+          </div>
+          <p class="text-cyber-emerald pt-1">✓ <strong>Шалгалт:</strong> PC-ADM1 (192.168.10.10) Command Prompt-оос <code>ping 192.168.20.10</code> болон <code>ping 192.168.30.10</code> хийхэд эхний ARP багцын дараа 100% амжилттай хариу ирэх ёстой!</p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INTERACTIVE 802.1Q & ROUTER-ON-A-STICK SIMULATOR   -->
+    <!-- ========================================================= -->
+    <section id="tab-simulator" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-cyber-border pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-cyber-cyan flex items-center gap-2">
+              <i data-lucide="activity" class="w-4 h-4"></i> Интерактив 802.1Q Tagging & Router-on-a-Stick Симулятор
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Нэг VLAN доторх L2 шилжүүлэг болон Өөр өөр VLAN хоорондын Router-on-a-Stick L3 чиглүүлэлтийн ялгааг ажиглана уу.</p>
+          </div>
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="sim-src" class="bg-cyber-surface border border-cyber-border text-cyan-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="PC-ADM1">Эх: PC-ADM1 (VLAN 10 - .10.10)</option>
+              <option value="PC-ADM2">Эх: PC-ADM2 (VLAN 10 - .10.11)</option>
+              <option value="PC-STU1">Эх: PC-STU1 (VLAN 20 - .20.10)</option>
+              <option value="PC-STU2">Эх: PC-STU2 (VLAN 20 - .20.11)</option>
+              <option value="PC-GST1">Эх: PC-GST1 (VLAN 30 - .30.10)</option>
+              <option value="PC-GST2">Эх: PC-GST2 (VLAN 30 - .30.11)</option>
+            </select>
+
+            <select id="sim-dst" class="bg-cyber-surface border border-cyber-border text-emerald-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="PC-STU1">Зорилго: PC-STU1 (VLAN 20 - .20.10)</option>
+              <option value="PC-GST1">Зорилго: PC-GST1 (VLAN 30 - .30.10)</option>
+              <option value="PC-ADM2">Зорилго: PC-ADM2 (VLAN 10 - .10.11)</option>
+              <option value="PC-ADM1">Зорилго: PC-ADM1 (VLAN 10 - .10.10)</option>
+              <option value="PC-STU2">Зорилго: PC-STU2 (VLAN 20 - .20.11)</option>
+              <option value="PC-GST2">Зорилго: PC-GST2 (VLAN 30 - .30.11)</option>
+            </select>
+
+            <button onclick="runRoasSimulation()" class="px-4 py-1.5 rounded-lg bg-cyber-cyan hover:bg-cyan-300 text-black font-bold text-xs flex items-center gap-1.5 transition glow-cyan shrink-0">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i> ПИНГ ИЛГЭЭХ (SIMULATE PING)
+            </button>
+          </div>
+        </div>
+
+        <!-- 5-Step Packet Journey Pipeline -->
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-center text-[10.5px]">
+          <div id="roas-stage-1" class="p-2.5 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">1. Source Access</span>
+            Untagged Frame ➔ SW-CORE
+          </div>
+          <div id="roas-stage-2" class="p-2.5 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">2. 802.1Q Tagging</span>
+            SW Adds VID Tag on Trunk
+          </div>
+          <div id="roas-stage-3" class="p-2.5 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">3. R1-ROAS L3 Route</span>
+            Subif Swaps Tag & MAC
+          </div>
+          <div id="roas-stage-4" class="p-2.5 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">4. Trunk Downlink</span>
+            New VLAN Tag ➔ SW-CORE
+          </div>
+          <div id="roas-stage-5" class="p-2.5 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition">
+            <span class="font-bold text-white block mb-1">5. Dest Access Strip</span>
+            Strip Tag ➔ Untagged PC
+          </div>
+        </div>
+
+        <!-- Live Ethernet II + 802.1Q Frame Header Inspector -->
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2 text-[10.5px]">
+          <div class="bg-black/70 p-2.5 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block text-[9px]">SRC / DST MAC:</span>
+            <div id="hdr-mac" class="text-white font-bold mt-1 truncate">0010.1111 ➔ 0099.ROAS</div>
+          </div>
+          <div class="bg-black/70 p-2.5 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block text-[9px]">802.1Q TPID:</span>
+            <div id="hdr-tpid" class="text-purple-300 font-bold mt-1">UNTAGGED (Access)</div>
+          </div>
+          <div class="bg-black/70 p-2.5 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block text-[9px]">802.1Q VLAN ID:</span>
+            <div id="hdr-vid" class="text-cyber-cyan font-bold mt-1">VLAN 10 (ADMIN)</div>
+          </div>
+          <div class="bg-black/70 p-2.5 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block text-[9px]">SOURCE IPv4:</span>
+            <div id="hdr-src-ip" class="text-cyan-300 font-bold mt-1">192.168.10.10</div>
+          </div>
+          <div class="bg-black/70 p-2.5 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block text-[9px]">DESTINATION IPv4:</span>
+            <div id="hdr-dst-ip" class="text-emerald-300 font-bold mt-1">192.168.20.10</div>
+          </div>
+          <div class="bg-black/70 p-2.5 rounded-lg border border-cyber-border">
+            <span class="text-slate-400 block text-[9px]">ROUTING MODE:</span>
+            <div id="hdr-mode" class="text-amber-300 font-bold mt-1">Inter-VLAN ROAS</div>
+          </div>
+        </div>
+
+        <!-- Step-by-Step Telemetry Log -->
+        <div class="p-3.5 bg-cyber-bg rounded-xl border border-cyber-border space-y-2">
+          <div class="flex items-center justify-between border-b border-cyber-border pb-1.5 text-[11px]">
+            <span class="text-slate-400 font-bold">802.1Q & INTER-VLAN PACKET TELEMETRY LOG:</span>
+            <span id="sim-status-badge" class="px-2.5 py-0.5 rounded bg-cyber-surface text-slate-400 font-bold">READY</span>
+          </div>
+          <div id="sim-log-box" class="space-y-1.5 text-[11px] text-slate-300 min-h-[110px]">
+            <div class="text-slate-500 italic">Эх болон зорилгын PC-г сонгоод "ПИНГ ИЛГЭЭХ" товчийг дарна уу.</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: MULTI-DEVICE CISCO IOS & PC CLI TERMINAL           -->
+    <!-- ========================================================= -->
+    <section id="tab-terminal" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col md:flex-row md:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">MULTI-DEVICE IOS & HOST CLI</span>
+          <h2 class="text-base font-bold text-white mt-0.5">Интерактив Cisco IOS & PC Терминал (SW-CORE, R1-ROAS, PC-ADM1)</h2>
+          <p class="text-slate-400 mt-1">Төхөөрөмжийг сэлгэж шалгах тушаалуудыг бичих буюу бэлэн товчлуур дээр дарна уу.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <select id="term-device" onchange="changeTermDevice()" class="bg-cyber-surface border border-cyan-500/50 text-cyber-cyan rounded-lg px-3 py-1.5 font-bold">
+            <option value="SW">SW-CORE# (Catalyst 2960)</option>
+            <option value="R1">R1-ROAS# (Router-on-a-Stick)</option>
+            <option value="PC">PC-ADM1&gt; (192.168.10.10)</option>
+          </select>
+
+          <button onclick="execTerm('show vlan brief')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition">
+            show vlan brief
+          </button>
+          <button onclick="execTerm('show interfaces trunk')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition">
+            show int trunk
+          </button>
+          <button onclick="execTerm('show ip interface brief')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-cyan text-slate-300 hover:text-cyber-cyan transition">
+            show ip int br
+          </button>
+          <button onclick="execTerm('ping 192.168.20.10')" class="px-2.5 py-1.5 rounded-lg bg-cyber-surface border border-cyber-border hover:border-cyber-emerald text-slate-300 hover:text-cyber-emerald transition">
+            ping 192.168.20.10
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Window -->
+      <div class="bg-black/95 rounded-xl border border-cyber-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-cyber-surface px-4 py-2 border-b border-cyber-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="term-title" class="text-slate-300 font-bold ml-2">SW-CORE# - Cisco IOS Software, C2960 Software</span>
+          </div>
+          <span class="text-[10px] text-cyber-emerald font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyber-emerald animate-pulse"></span> CLI SESSION ACTIVE
+          </span>
+        </div>
+
+        <div id="term-output" class="p-4 overflow-y-auto custom-scrollbar text-cyan-300 min-h-[310px] max-h-[430px] space-y-2 whitespace-pre-wrap">
+          <div class="text-slate-400">Cisco IOS Interactive Lab Simulator // <span class="text-white font-bold">SW-CORE</span>
+Ашиглах боломжит командууд:
+• <span class="text-cyber-cyan">show vlan brief</span> (SW-CORE дээрх VLAN болон портуудын жагсаалт)
+• <span class="text-cyber-cyan">show interfaces trunk</span> (802.1Q Trunk порт, Native VLAN, Allowed VLANs)
+• <span class="text-cyber-cyan">show interfaces fa0/1 switchport</span> (Access портын дэлгэрэнгүй төлөв)
+• <span class="text-purple-300">show ip interface brief</span> (R1-ROAS Subinterface-үүд болон SW-CORE SVI)
+• <span class="text-purple-300">show ip route</span> (R1-ROAS дээрх Inter-VLAN шууд холбогдсон чиглэлүүд)
+• <span class="text-cyber-emerald">ipconfig</span> | <span class="text-cyber-emerald">ping 192.168.10.11</span> | <span class="text-cyber-emerald">ping 192.168.20.10</span> | <span class="text-cyber-emerald">ping 192.168.30.10</span> | <span class="text-cyber-emerald">tracert 192.168.30.10</span>
+• <span class="text-slate-300">help</span> эсвэл <span class="text-slate-300">clear</span></div>
+        </div>
+
+        <div class="p-3 bg-cyber-surface/90 border-t border-cyber-border flex items-center space-x-2">
+          <span id="term-prompt" class="text-cyber-cyan font-bold select-none">SW-CORE# </span>
+          <input type="text" id="term-cmd-input" placeholder="Командоо бичнэ үү (Жишээ нь: show vlan brief) ..." 
+                 class="bg-transparent border-none outline-none text-cyan-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="submitTerm()" class="px-3.5 py-1 bg-cyan-500/20 hover:bg-cyber-cyan hover:text-black text-cyber-cyan border border-cyan-500/40 rounded-lg font-bold transition">
+            RUN
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: 4 REAL-WORLD TROUBLESHOOTING DRILLS                -->
+    <!-- ========================================================= -->
+    <section id="tab-drills" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border">
+        <h2 class="text-base font-mono font-bold text-cyber-amber uppercase flex items-center gap-2">
+          <i data-lucide="wrench" class="w-5 h-5"></i> VLAN & Router-on-a-Stick Алдаа Оношилгооны 4 Бодит Кэйс
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Packet Tracer дээр лаборатори хийх үед хамгийн түгээмэл гардаг 4 доголдлын шалтгаан ба засах командууд.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Drill 1 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-crimson space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 1: Subinterface Encapsulation Tag Зөрөх</span>
+            <span class="text-[10px] text-cyber-crimson bg-rose-950 px-2 py-0.5 rounded border border-rose-800">DOT1Q MISMATCH</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> VLAN 10 болон VLAN 30 хоорондоо пинг хийж чадаж байхад VLAN 20 (STUDENT)-ийн PC-үүд өөрийн Gateway (<code>192.168.20.1</code>) рүү ч пинг хийж чадахгүй.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> R1-ROAS дээр <code>interface g0/0/0.20</code> дээр санамсаргүй <code>encapsulation dot1Q 200</code> гэж буруу VLAN ID бичсэн байна.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">R1-ROAS(config)# interface GigabitEthernet0/0/0.20
+R1-ROAS(config-subif)# encapsulation dot1Q 20
+R1-ROAS(config-subif)# ip address 192.168.20.1 255.255.255.0</pre>
+        </div>
+
+        <!-- Drill 2 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-amber space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 2: Switch Uplink Портыг Trunk Болголгүй Орхих</span>
+            <span class="text-[10px] text-cyber-amber bg-amber-950 px-2 py-0.5 rounded border border-amber-800">NO TRUNK</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> PC-ADM1 ➔ PC-ADM2 (нэг VLAN дотор) амжилттай пинг хийгдэх боловч өөр VLAN руу пинг хийхэд 100% тасарна.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> Catalyst 2960 свич дээр <code>G0/1</code> порт анхдагчаар <em>Dynamic Auto</em> горимтой байдаг ба Router DTP багц илгээдэггүй тул порт <strong>Static Access (VLAN 1)</strong> болж гацсан.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">SW-CORE(config)# interface GigabitEthernet0/1
+SW-CORE(config-if)# switchport mode trunk
+SW-CORE(config-if)# switchport trunk native vlan 99</pre>
+        </div>
+
+        <!-- Drill 3 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-purple-500 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 3: Native VLAN Mismatch CDP Алдаа</span>
+            <span class="text-[10px] text-purple-300 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">CDP WARNING</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> Консол дээр <code>%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on GigabitEthernet0/1 (99), with R1-ROAS GigabitEthernet0/0/0 (1)</code> алдаа тасралтгүй гарна.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> SW-CORE дээр Native VLAN-ийг 99 болгосон боловч R1-ROAS дээр <code>encapsulation dot1Q 99 native</code> гэж заагаагүй тул роутер VLAN 1-ийг untagged гэж ойлгож байна.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">R1-ROAS(config)# interface GigabitEthernet0/0/0.99
+R1-ROAS(config-subif)# encapsulation dot1Q 99 native</pre>
+        </div>
+
+        <!-- Drill 4 -->
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border border-l-4 border-l-cyber-cyan space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 4: Trunk Allowed Жагсаалтад VLAN 30 Орхигдох</span>
+            <span class="text-[10px] text-cyber-cyan bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">ALLOWED LIST</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            ⚠️ <strong>Шинж тэмдэг:</strong> VLAN 10 болон VLAN 20 хоорондоо хэвийн ажиллах боловч VLAN 30 (GUEST) сүлжээнээс гадагш ямар ч урсгал Trunk шугамаар дамжихгүй.
+          </p>
+          <p class="text-slate-300 text-[11px] leading-relaxed font-sans">
+            🔍 <strong>Шалтгаан:</strong> <code>show interfaces trunk</code> хийхэд зөвхөн <code>10,20,99</code> зөвшөөрөгдсөн ба VLAN 30 хасагдсан байна. Нэмэхдээ <code>add</code> түлхүүр үг ашиглана.
+          </p>
+          <pre class="bg-black/70 p-2.5 rounded-lg text-cyber-emerald text-[10.5px] border border-cyber-border/50">SW-CORE(config)# interface GigabitEthernet0/1
+SW-CORE(config-if)# switchport trunk allowed vlan add 30</pre>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: 10 CCNA QUIZ QUESTIONS & LAB REPORT GENERATOR      -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs">
+        <div>
+          <span class="text-[10px] text-cyber-cyan font-bold uppercase tracking-widest">МЭДЛЭГИЙН ҮНЭЛГЭЭ // CCNA ASSESSMENT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">VLAN, 802.1Q Trunk & Router-on-a-Stick 10 Сорил</h2>
+          <p class="text-slate-300 mt-1">Асуулт бүрт зөв хариултыг сонгож тайлбарыг шалгана уу.</p>
+        </div>
+
+        <div class="bg-cyber-surface px-4 py-2 rounded-xl border border-cyber-border text-center shrink-0">
+          <span class="text-[10px] text-slate-400 block">НИЙТ ОНОО</span>
+          <span id="quiz-score" class="text-xl font-bold text-cyber-cyan">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <div class="flex justify-end font-mono text-xs">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded-lg bg-cyber-surface hover:bg-cyber-border text-slate-300 flex items-center gap-2 border border-cyber-border transition font-bold">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+      <!-- Official Markdown Report Generator -->
+      <div class="bg-cyber-panel p-5 rounded-xl border border-cyber-border space-y-4 font-mono text-xs mt-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-cyber-border pb-3">
+          <div>
+            <span class="text-[10px] text-cyber-emerald font-bold uppercase tracking-widest">ДАДЛАГЫН ТАЙЛАН // EXPORTABLE MARKDOWN</span>
+            <h3 class="text-base font-bold text-white mt-0.5">Багшид Хураалгах Лабораторийн Албан Ёсны Тайлан</h3>
+          </div>
+          <button onclick="copyReport()" class="px-4 py-2 rounded-lg bg-emerald-500/20 hover:bg-cyber-emerald hover:text-black text-cyber-emerald border border-emerald-500/40 text-xs font-bold transition flex items-center gap-2 shrink-0">
+            <i data-lucide="copy" class="w-4 h-4"></i> ТАЙЛАНГ ХУУЛАХ (MARKDOWN)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Тэмүүлэн" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-id" value="B220910112" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Анги / Бүлэг:</label>
+            <input type="text" id="rep-group" value="МТ-3А" oninput="generateReport()" class="w-full bg-cyber-bg border border-cyber-border rounded-lg p-2 text-white focus:border-cyber-cyan outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Автомат Үүсгэгдсэн Тайлангийн Эх:</label>
+          <pre id="report-preview" class="bg-black/90 p-4 rounded-xl border border-cyber-border text-cyan-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[340px]"></pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-cyber-border bg-cyber-panel/80 mt-12 py-4 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ // СЭДЭВ 4. ХИЧЭЭЛ 3: VLAN & ROUTER-ON-A-STICK</span>
+      <span class="text-cyber-cyan/80">CISCO PACKET TRACER 9.0.1 // 1 SW, 1 RTR, 6 PC (VLAN 10, 20, 30)</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT INTERACTIVE ENGINE -->
+  <script>
+    // 1. Procedural Web Audio API Sound Synthesizer
+    let audioOn = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playTone(freq = 780, duration = 0.05, type = 'sine') {
+      if (!audioOn || !audioCtx) return;
+      try {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      const btn = document.getElementById('audio-toggle');
+      btn.innerHTML = audioOn
+        ? '<i data-lucide="volume-2" class="w-4 h-4"></i>'
+        : '<i data-lucide="volume-x" class="w-4 h-4"></i>';
+      showToast(audioOn ? "ДУУНЫ ДОХИО: ИДЭВХТЭЙ" : "ДУУНЫ ДОХИО: ХААЛТТАЙ");
+      lucide.createIcons();
+    }
+
+    // 2. Tab Switching Logic
+    function switchTab(targetId) {
+      playTone(820, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById(targetId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === targetId) {
+          btn.classList.add('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-cyan-500/15', 'text-cyber-cyan', 'border-cyan-500/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 3. Toast & Clipboard Copy
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').innerText = message;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2400);
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function copyCode(elId) {
+      playTone(960, 0.06);
+      const text = document.getElementById(elId).innerText;
+      fallbackCopyText(text);
+      showToast("CISCO CLI КОМАНДУУД ХУУЛАГДЛАА!");
+    }
+
+    // 4. Interactive 802.1Q & Router-on-a-Stick Packet Simulator
+    const pcInventory = {
+      'PC-ADM1': { ip: '192.168.10.10', vlan: 10, vname: 'ADMIN', port: 'Fa0/1', mac: '0010.AAAA.0001', gw: '192.168.10.1' },
+      'PC-ADM2': { ip: '192.168.10.11', vlan: 10, vname: 'ADMIN', port: 'Fa0/2', mac: '0010.AAAA.0002', gw: '192.168.10.1' },
+      'PC-STU1': { ip: '192.168.20.10', vlan: 20, vname: 'STUDENT', port: 'Fa0/3', mac: '0020.BBBB.0001', gw: '192.168.20.1' },
+      'PC-STU2': { ip: '192.168.20.11', vlan: 20, vname: 'STUDENT', port: 'Fa0/4', mac: '0020.BBBB.0002', gw: '192.168.20.1' },
+      'PC-GST1': { ip: '192.168.30.10', vlan: 30, vname: 'GUEST', port: 'Fa0/5', mac: '0030.CCCC.0001', gw: '192.168.30.1' },
+      'PC-GST2': { ip: '192.168.30.11', vlan: 30, vname: 'GUEST', port: 'Fa0/6', mac: '0030.CCCC.0002', gw: '192.168.30.1' }
+    };
+
+    let simRunning = false;
+
+    function runRoasSimulation() {
+      if (simRunning) return;
+      const srcKey = document.getElementById('sim-src').value;
+      const dstKey = document.getElementById('sim-dst').value;
+
+      if (srcKey === dstKey) {
+        showToast("ӨӨР ТӨХӨӨРӨМЖ СОНГОНО УУ!");
+        playTone(320, 0.08);
+        return;
+      }
+
+      simRunning = true;
+      const src = pcInventory[srcKey];
+      const dst = pcInventory[dstKey];
+      const sameVlan = (src.vlan === dst.vlan);
+
+      const stages = [1, 2, 3, 4, 5].map(i => document.getElementById(`roas-stage-${i}`));
+      stages.forEach(s => s.className = "p-2.5 rounded-lg bg-cyber-surface border border-cyber-border text-slate-400 transition");
+
+      const logBox = document.getElementById('sim-log-box');
+      const badge = document.getElementById('sim-status-badge');
+      logBox.innerHTML = '';
+
+      document.getElementById('hdr-src-ip').innerText = src.ip;
+      document.getElementById('hdr-dst-ip').innerText = dst.ip;
+      document.getElementById('hdr-mode').innerText = sameVlan ? 'Same-VLAN L2 Switch' : 'Inter-VLAN ROAS (L3)';
+
+      badge.className = "px-2.5 py-0.5 rounded bg-amber-950 text-cyber-amber border border-amber-500 font-bold";
+      badge.innerText = `TRANSMITTING [${srcKey} ➔ ${dstKey}]...`;
+
+      // Stage 1: Source Access Port (Untagged)
+      setTimeout(() => {
+        playTone(720, 0.05);
+        stages[0].className = "p-2.5 rounded-lg bg-cyan-950 border border-cyber-cyan text-cyber-cyan font-bold glow-cyan";
+        document.getElementById('hdr-mac').innerText = `${src.mac} ➔ ${sameVlan ? dst.mac : '0099.R1ROAS.0000'}`;
+        document.getElementById('hdr-tpid').innerText = "UNTAGGED (Access)";
+        document.getElementById('hdr-vid').innerText = `VLAN ${src.vlan} (${src.vname})`;
+        logBox.innerHTML += `<div><span class="text-cyber-cyan font-bold">[1. ACCESS INGRESS]:</span> ${srcKey} (${src.ip}) төхөөрөмжөөс энгийн (Untagged) ICMP Echo багц SW-CORE-ийн <code>${src.port}</code> портод орж ирэв.</div>`;
+      }, 300);
+
+      if (sameVlan) {
+        // Same VLAN L2 Switching
+        setTimeout(() => {
+          playTone(900, 0.06);
+          stages[4].className = "p-2.5 rounded-lg bg-emerald-950 border border-cyber-emerald text-cyber-emerald font-bold glow-emerald";
+          logBox.innerHTML += `<div><span class="text-cyber-emerald font-bold">[2. L2 MAC FORWARDING]:</span> ${srcKey} болон ${dstKey} хоёулаа <strong>VLAN ${src.vlan} (${src.vname})</strong> дотор байгаа тул R1-ROAS чиглүүлэгч рүү гарах шаардлагагүй! SW-CORE MAC хүснэгтээр шууд <code>${dst.port}</code> порт руу Untagged дамжууллаа.</div>`;
+          badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-cyber-emerald border border-emerald-500 font-bold";
+          badge.innerText = "SUCCESS: L2 SAME-VLAN PING (1ms)";
+          simRunning = false;
+        }, 1400);
+        return;
+      }
+
+      // Stage 2: SW-CORE adds 802.1Q Tag & sends up Trunk
+      setTimeout(() => {
+        playTone(800, 0.05);
+        stages[1].className = "p-2.5 rounded-lg bg-purple-950 border border-purple-400 text-purple-300 font-bold";
+        document.getElementById('hdr-tpid').innerText = "0x8100 (802.1Q TAGGED)";
+        document.getElementById('hdr-vid').innerText = `VID = ${src.vlan} (${src.vname})`;
+        logBox.innerHTML += `<div><span class="text-purple-300 font-bold">[2. 802.1Q TAG INJECTION]:</span> SW-CORE свич багцын толгойд <strong>4-байт 802.1Q Tag (VID=${src.vlan})</strong> зүүж, <code>GigabitEthernet0/1</code> Trunk портоор R1-ROAS руу илгээв.</div>`;
+      }, 1200);
+
+      // Stage 3: R1-ROAS Subinterface Routing & Tag Swap
+      setTimeout(() => {
+        playTone(920, 0.06);
+        stages[2].className = "p-2.5 rounded-lg bg-amber-950 border border-cyber-amber text-cyber-amber font-bold glow-amber";
+        document.getElementById('hdr-mac').innerText = `0099.R1ROAS.0000 ➔ ${dst.mac}`;
+        document.getElementById('hdr-vid').innerText = `SWAPPED: ${src.vlan} ➔ ${dst.vlan}`;
+        logBox.innerHTML += `<div><span class="text-cyber-amber font-bold">[3. R1-ROAS L3 ROUTING]:</span> R1-ROAS чиглүүлэгч <code>G0/0/0.${src.vlan}</code> дэд интерфэйсээр хүлээн авч, Routing Table ашиглан <code>G0/0/0.${dst.vlan}</code> руу чиглүүлэн 802.1Q шошгыг <strong>VID=${dst.vlan} (${dst.vname})</strong> болгон солив.</div>`;
+      }, 2200);
+
+      // Stage 4: Trunk Downlink to SW-CORE
+      setTimeout(() => {
+        playTone(980, 0.05);
+        stages[3].className = "p-2.5 rounded-lg bg-purple-950 border border-purple-400 text-purple-300 font-bold";
+        document.getElementById('hdr-vid').innerText = `VID = ${dst.vlan} (${dst.vname})`;
+        logBox.innerHTML += `<div><span class="text-purple-300 font-bold">[4. TRUNK DOWNLINK]:</span> Шинэ шошготой (VID=${dst.vlan}) багц <code>G0/0/0 ➔ G0/1</code> Trunk шугамаар буцаж SW-CORE свичэд орж ирэв.</div>`;
+      }, 3100);
+
+      // Stage 5: SW-CORE strips tag & delivers to Destination PC
+      setTimeout(() => {
+        playTone(1120, 0.08);
+        stages[4].className = "p-2.5 rounded-lg bg-emerald-950 border border-cyber-emerald text-cyber-emerald font-bold glow-emerald";
+        document.getElementById('hdr-tpid').innerText = "TAG STRIPPED (Untagged)";
+        document.getElementById('hdr-vid').innerText = `DELIVERED TO VLAN ${dst.vlan}`;
+        logBox.innerHTML += `<div><span class="text-cyber-emerald font-bold">[5. ACCESS EGRESS & REPLY]:</span> SW-CORE свич 802.1Q шошгыг хуулж (strip), <code>${dst.port}</code> портоор ${dstKey} (${dst.ip}) рүү хүргэснээр Echo Reply амжилттай баталгаажлаа!</div>`;
+        badge.className = "px-2.5 py-0.5 rounded bg-emerald-950 text-cyber-emerald border border-emerald-500 font-bold";
+        badge.innerText = "SUCCESS: INTER-VLAN ROAS PING (2ms)";
+        simRunning = false;
+      }, 4000);
+    }
+
+    // 5. Multi-Device Virtual Cisco IOS & PC CLI Terminal
+    let activeTermDev = 'SW';
+    const termOutput = document.getElementById('term-output');
+    const termInput = document.getElementById('term-cmd-input');
+    const termPrompt = document.getElementById('term-prompt');
+    const termTitle = document.getElementById('term-title');
+
+    function changeTermDevice() {
+      playTone(760, 0.04);
+      activeTermDev = document.getElementById('term-device').value;
+      if (activeTermDev === 'SW') {
+        termPrompt.innerText = 'SW-CORE# ';
+        termTitle.innerText = 'SW-CORE# - Cisco IOS Software, C2960 Software';
+      } else if (activeTermDev === 'R1') {
+        termPrompt.innerText = 'R1-ROAS# ';
+        termTitle.innerText = 'R1-ROAS# - Cisco IOS Software, C2900 Software (Router-on-a-Stick)';
+      } else {
+        termPrompt.innerText = 'C:\\Users\\PC-ADM1> ';
+        termTitle.innerText = 'PC-ADM1 - Command Prompt (192.168.10.10 / VLAN 10)';
+      }
+      termInput.focus();
+    }
+
+    termInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitTerm();
+    });
+
+    function submitTerm() {
+      const cmd = termInput.value.trim();
+      if (!cmd) return;
+      execTerm(cmd);
+      termInput.value = '';
+    }
+
+    function execTerm(cmd) {
+      playTone(860, 0.04);
+      const low = cmd.trim().toLowerCase();
+
+      if (low === 'clear' || low === 'cls') {
+        termOutput.innerHTML = '';
+        return;
+      }
+
+      const cmdDiv = document.createElement('div');
+      cmdDiv.className = 'text-white font-bold mt-2';
+      cmdDiv.innerHTML = `${termPrompt.innerText}<span class="text-cyber-cyan">${cmd}</span>`;
+      termOutput.appendChild(cmdDiv);
+
+      const resDiv = document.createElement('div');
+      resDiv.className = 'text-slate-300 mt-1 leading-relaxed';
+
+      if (low === 'help') {
+        resDiv.innerText = `Боломжит командууд (${activeTermDev}):
+- show vlan brief
+- show interfaces trunk
+- show interfaces fa0/1 switchport
+- show ip interface brief
+- show ip route
+- ipconfig
+- ping 192.168.10.11 / ping 192.168.20.10 / ping 192.168.30.10
+- tracert 192.168.30.10
+- clear`;
+      } else if (low.includes('show vlan')) {
+        if (activeTermDev === 'SW') {
+          resDiv.innerText = `VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    
+10   ADMIN                            active    Fa0/1, Fa0/2
+20   STUDENT                          active    Fa0/3, Fa0/4
+30   GUEST                            active    Fa0/5, Fa0/6
+99   MGMT_NATIVE                      active    
+666  BLACKHOLE_UNUSED                 active    Fa0/7, Fa0/8, Fa0/9, Fa0/10,
+                                                Fa0/11, Fa0/12, Fa0/13, Fa0/14,
+                                                Fa0/15, Fa0/16, Fa0/17, Fa0/18,
+                                                Fa0/19, Fa0/20, Fa0/21, Fa0/22,
+                                                Fa0/23, Fa0/24, Gi0/2`;
+        } else {
+          resDiv.innerText = `% Invalid input detected. 'show vlan brief' runs on SW-CORE.`;
+        }
+      } else if (low.includes('trunk')) {
+        if (activeTermDev === 'SW') {
+          resDiv.innerText = `Port        Mode             Encapsulation  Status        Native vlan
+Gi0/1       on               802.1q         trunking      99
+
+Port        Vlans allowed on trunk
+Gi0/1       10,20,30,99
+
+Port        Vlans allowed and active in management domain
+Gi0/1       10,20,30,99`;
+        } else {
+          resDiv.innerText = `% Command only supported on Layer 2 Switch (SW-CORE).`;
+        }
+      } else if (low.includes('switchport')) {
+        if (activeTermDev === 'SW') {
+          resDiv.innerText = `Name: Fa0/1
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Administrative Trunking Encapsulation: dot1q
+Negotiation of Trunking: Off
+Access Mode VLAN: 10 (ADMIN)
+Trunking Native Mode VLAN: 1 (default)`;
+        } else {
+          resDiv.innerText = `% Switchport mode is not applicable on this device.`;
+        }
+      } else if (low.includes('show ip int') || low === 'sh ip int br') {
+        if (activeTermDev === 'R1') {
+          resDiv.innerText = `Interface                  IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0/0       unassigned      YES manual up                    up      
+GigabitEthernet0/0/0.10    192.168.10.1    YES manual up                    up      
+GigabitEthernet0/0/0.20    192.168.20.1    YES manual up                    up      
+GigabitEthernet0/0/0.30    192.168.30.1    YES manual up                    up      
+GigabitEthernet0/0/0.99    192.168.99.1    YES manual up                    up`;
+        } else if (activeTermDev === 'SW') {
+          resDiv.innerText = `Interface              IP-Address      OK? Method Status                Protocol
+Vlan1                  unassigned      YES unset  administratively down down    
+Vlan99                 192.168.99.2    YES manual up                    up`;
+        } else {
+          resDiv.innerText = `FastEthernet0: 192.168.10.10 / 255.255.255.0 (Gateway: 192.168.10.1)`;
+        }
+      } else if (low.includes('show ip route') || low === 'sh ip ro') {
+        if (activeTermDev === 'R1') {
+          resDiv.innerText = `Codes: L - local, C - connected, S - static, R - RIP, O - OSPF, D - EIGRP
+
+      192.168.10.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.10.0/24 is directly connected, GigabitEthernet0/0/0.10
+L        192.168.10.1/32 is directly connected, GigabitEthernet0/0/0.10
+      192.168.20.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.20.0/24 is directly connected, GigabitEthernet0/0/0.20
+L        192.168.20.1/32 is directly connected, GigabitEthernet0/0/0.20
+      192.168.30.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.30.0/24 is directly connected, GigabitEthernet0/0/0.30
+L        192.168.30.1/32 is directly connected, GigabitEthernet0/0/0.30
+      192.168.99.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.99.0/24 is directly connected, GigabitEthernet0/0/0.99
+L        192.168.99.1/32 is directly connected, GigabitEthernet0/0/0.99`;
+        } else {
+          resDiv.innerText = `Default gateway: 192.168.10.1`;
+        }
+      } else if (low.includes('ipconfig')) {
+        resDiv.innerText = `Ethernet adapter FastEthernet0:
+   Connection-specific DNS Suffix  . :
+   IPv4 Address. . . . . . . . . . . : 192.168.10.10
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.10.1`;
+      } else if (low.startsWith('ping ')) {
+        const target = cmd.split(' ')[1] || '192.168.20.10';
+        resDiv.innerText = `Pinging ${target} with 32 bytes of data:
+Reply from ${target}: bytes=32 time=2ms TTL=127
+Reply from ${target}: bytes=32 time=1ms TTL=127
+Reply from ${target}: bytes=32 time=1ms TTL=127
+Reply from ${target}: bytes=32 time=1ms TTL=127
+
+Ping statistics for ${target}:
+    Packets: Sent = 4, Received = 4, Lost = 0 (0% loss)`;
+      } else if (low.startsWith('tracert ')) {
+        const target = cmd.split(' ')[1] || '192.168.30.10';
+        resDiv.innerText = `Tracing route to ${target} over a maximum of 30 hops:
+  1     1 ms     1 ms     1 ms  192.168.10.1 (R1-ROAS G0/0/0.10)
+  2     2 ms     2 ms     1 ms  ${target}
+
+Trace complete.`;
+      } else {
+        resDiv.innerHTML = `<span class="text-cyber-crimson">% Танигдахгүй тушаал. 'help' гэж бичиж жагсаалтыг харна уу.</span>`;
+      }
+
+      termOutput.appendChild(resDiv);
+      termOutput.scrollTop = termOutput.scrollHeight;
+    }
+
+    // 6. 10 CCNA-Grade Assessment Questions
+    const quizQuestions = [
+      {
+        q: "1. Свич дээр VLAN үүсгэж, компьютеруудыг VLAN 10, VLAN 20, VLAN 30 гэж хуваарилсны хамгийн гол сүлжээний давуу тал юу вэ?",
+        options: [
+          "Broadcast Domain-ийг тусгаарлаж, аюулгүй байдлыг нэмэгдүүлэх ба сүлжээний илүүц урсгалыг багасгах",
+          "Кабелийн физик уртыг 1000 метр болгох",
+          "IPv4 хаягийг MAC хаяг болгон хувиргах",
+          "Чиглүүлэгч ашиглах шаардлагагүй болгох"
+        ],
+        ans: 0,
+        exp: "VLAN бүр бие даасан Broadcast Domain үүсгэдэг тул нэг хэлтсийн ARP болон Broadcast урсгал нөгөө хэлтэст нөлөөлөхгүй, аюулгүй байдал эрс сайжирдаг."
+      },
+      {
+        q: "2. Access порт болон Trunk портын үндсэн ялгаа юу вэ?",
+        options: [
+          "Access порт олон VLAN дамжуулдаг бол Trunk порт зөвхөн 1 VLAN дамжуулдаг",
+          "Access порт зөвхөн 1 VLAN-д хамаарч багцыг tag-гүй дамжуулдаг бол Trunk порт IEEE 802.1Q шошго ашиглан олон VLAN-ийг зэрэг дамжуулдаг",
+          "Access порт зөвхөн чиглүүлэгчид залгагддаг",
+          "Ямар ч ялгаагүй, зөвхөн нэр нь өөр"
+        ],
+        ans: 1,
+        exp: "Access порт эцсийн хэрэглэгчийн төхөөрөмжид (PC) зориулагдсан бөгөөд tag-гүй ажилладаг. Trunk порт свич-свич эсвэл свич-роутер хооронд олон VLAN зөөхөд ашиглагдана."
+      },
+      {
+        q: "3. IEEE 802.1Q протокол нь Ethernet II фрэймийн толгойд хэдэн байт (Byte) шошго (Tag) нэмдэг вэ, TPID утга нь хэд байдаг вэ?",
+        options: [
+          "2 байт, TPID = 0x0800",
+          "4 байт, TPID = 0x8100",
+          "8 байт, TPID = 0x86DD",
+          "16 байт, TPID = 0xFFFF"
+        ],
+        ans: 1,
+        exp: "IEEE 802.1Q стандарт нь Ethernet фрэймд 4 байт (32 бит) талбар нэмдэг бөгөөд үүний эхний 16 бит нь 0x8100 гэсэн Tag Protocol Identifier (TPID) байдаг."
+      },
+      {
+        q: "4. Router-on-a-Stick (ROAS) архитектурт чиглүүлэгчийн физик интерфэйс (GigabitEthernet0/0/0) дээр IP хаяг оноодог уу?",
+        options: [
+          "Тийм, бүх VLAN-ийн IP хаягийг физик интерфэйс дээр давхардуулж бичнэ",
+          "Үгүй, физик интерфэйс дээр IP хаяг оноохгүй зөвхөн 'no shutdown' хийж асаагаад, логик Subinterface-үүд (.10, .20, .30) дээр IP онооно",
+          "Физик интерфэйсийг заавал shutdown хийж унтраана",
+          "Зөвхөн DHCP-ээр IP авна"
+        ],
+        ans: 1,
+        exp: "Router-on-a-Stick үед физик интерфэйс дээр IP тавихгүй зөвхөн 'no shutdown' хийнэ. Харин G0/0/0.10, G0/0/0.20 зэрэг дэд интерфэйс бүр дээр VLAN-ийн Gateway IP онооно."
+      },
+      {
+        q: "5. R1-ROAS чиглүүлэгчийн 'interface GigabitEthernet0/0/0.20' дээр ямар тушаалыг заавал бичих шаардлагатай вэ?",
+        options: [
+          "switchport access vlan 20",
+          "encapsulation dot1Q 20",
+          "ip nat inside",
+          "vlan 20 active"
+        ],
+        ans: 1,
+        exp: "Чиглүүлэгчийн дэд интерфэйс аль VLAN-ийн 802.1Q шошготой багцыг хүлээж авахыг 'encapsulation dot1Q <vlan-id>' тушаалаар тодорхойлдог."
+      },
+      {
+        q: "6. Trunk шугам дээр анхдагч VLAN 1-ийн оронд VLAN 99-ийг Native VLAN болгож өөрчлөх нь ямар ач холбогдолтой вэ?",
+        options: [
+          "VLAN Hopping (Double Tagging) халдлагаас сэргийлж сүлжээний аюулгүй байдлыг хамгаална",
+          "Интернэтийн хурдыг 10 дахин нэмнэ",
+          "Компьютеруудын MAC хаягийг нууцална",
+          "STP протоколыг унтраана"
+        ],
+        ans: 0,
+        exp: "Native VLAN-аар дамжих урсгал 802.1Q tag-гүй явдаг тул халдагчид VLAN 1-ийг ашиглан Double Tagging хийх эрсдэлтэй. Тиймээс ашиглагддаггүй тусгай VLAN (жишээ нь 99)-ийг Native болгодог."
+      },
+      {
+        q: "7. SW-CORE свич дээр 'switchport trunk allowed vlan 10,20,30,99' тушаал ямар үүрэг гүйцэтгэдэг вэ?",
+        options: [
+          "Зөвхөн 10, 20, 30, 99 дугаартай VLAN-уудын багцыг л Trunk шугамаар нэвтрүүлж, бусад бүх VLAN-ийг хаана",
+          "Бүх 4094 VLAN-ийг зэрэг нээнэ",
+          "Access портуудыг автоматаар үүсгэнэ",
+          "Чиглүүлэгчийг дахин ачаална"
+        ],
+        ans: 0,
+        exp: "Аюулгүй байдал болон зурвасын өргөнийг хэмнэх үүднээс Trunk дээр зөвхөн шаардлагатай VLAN-уудыг л 'allowed vlan' жагсаалтаар зөвшөөрдөг."
+      },
+      {
+        q: "8. Свич дээр 'show interfaces trunk' тушаал өгөхөд юуг шалгаж харах боломжтой вэ?",
+        options: [
+          "Аль порт Trunk горимд ажиллаж байгаа, Encapsulation (802.1q), Native VLAN дугаар болон зөвшөөрөгдсөн VLAN-уудын жагсаалтыг",
+          "Компьютеруудын CPU ачааллыг",
+          "Чиглүүлэгчийн OSPF хүснэгтийг",
+          "Зөвхөн унтарсан портуудыг"
+        ],
+        ans: 0,
+        exp: "'show interfaces trunk' нь Trunk шугамын статус, Native VLAN болон Allowed/Active VLAN-уудыг оношлох хамгийн чухал тушаал юм."
+      },
+      {
+        q: "9. PC-ADM1 (192.168.10.10) нь ижил VLAN 10 дотор орших PC-ADM2 (192.168.10.11) рүү пинг хийх үед багц R1-ROAS чиглүүлэгч рүү очдог уу?",
+        options: [
+          "Тийм, бүх багц заавал чиглүүлэгчээр дамждаг",
+          "Үгүй, нэг VLAN (ижил дэд сүлжээ) доторх төхөөрөмжүүд Layer 2 түвшинд SW-CORE свичийн MAC хүснэгтээр шууд холбогдоно",
+          "Зөвхөн эхний пинг роутер руу явна",
+          "Свич багцыг хаяна"
+        ],
+        ans: 1,
+        exp: "Нэг VLAN доторх төхөөрөмжүүд нэг IP дэд сүлжээнд байдаг тул чиглүүлэгч рүү гарахгүйгээр свич дээр Layer 2 түвшинд шууд дамжуулагдана."
+      },
+      {
+        q: "10. Свичийн ашиглагдахгүй байгаа портуудыг (Fa0/7 - Fa0/24) VLAN 666 руу шилжүүлж 'shutdown' хийхийн зорилго юу вэ?",
+        options: [
+          "Зөвшөөрөлгүй этгээд сул портод кабель залгаж дотоод сүлжээнд нэвтрэхээс сэргийлэх (Switch Port Hardening)",
+          "Свичийн цахилгаан зарцуулалтыг тэг болгох",
+          "VLAN 10-ийн хурдыг нэмэх",
+          "Тэдгээрийг Trunk болгох"
+        ],
+        ans: 0,
+        exp: "Ашиглагдахгүй бүх портыг 'shutdown' хийж тусгаарлагдсан VLAN (Blackhole VLAN)-д байршуулах нь сүлжээний физик аюулгүй байдлын үндсэн стандарт юм."
+      }
+    ];
+
+    let answersState = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizQuestions.map((item, idx) => `
+        <div class="bg-cyber-panel p-4 rounded-xl border border-cyber-border space-y-3">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${item.q}</p>
+          <div class="space-y-2 font-mono text-xs">
+            ${item.options.map((opt, oIdx) => `
+              <button onclick="selectAnswer(${idx}, ${oIdx})" id="opt-${idx}-${oIdx}"
+                      class="w-full text-left p-2.5 rounded-lg transition border border-cyber-border bg-cyber-bg hover:border-cyber-cyan text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + oIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="exp-${idx}" class="hidden p-3 rounded-lg text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function selectAnswer(qIdx, oIdx) {
+      if (answersState[qIdx] !== undefined) return;
+      answersState[qIdx] = oIdx;
+
+      const q = quizQuestions[qIdx];
+      const ok = (oIdx === q.ans);
+      playTone(ok ? 1020 : 340, 0.08);
+
+      const pickedBtn = document.getElementById(`opt-${qIdx}-${oIdx}`);
+      const rightBtn = document.getElementById(`opt-${qIdx}-${q.ans}`);
+      const expEl = document.getElementById(`exp-${qIdx}`);
+
+      if (ok) {
+        pickedBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-emerald-950/30 border-emerald-500/50 text-cyber-emerald block";
+        expEl.innerHTML = `<strong>✓ ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        pickedBtn.classList.add('bg-rose-950/80', 'border-cyber-crimson', 'text-rose-300');
+        rightBtn.classList.add('bg-emerald-950/80', 'border-cyber-emerald', 'text-cyber-emerald');
+        expEl.className = "p-3 rounded-lg text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expEl.innerHTML = `<strong>✕ БУРУУ ХАРИУЛТ!</strong> (Зөв нь: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+      document.getElementById('quiz-score').innerText = `${score} / 10`;
+      generateReport();
+    }
+
+    function resetQuiz() {
+      playTone(660, 0.05);
+      answersState = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = '0 / 10';
+      generateReport();
+      showToast("СОРИЛ ДАХИН ЭХЭЛЛЭЭ");
+    }
+
+    // 7. Exportable Markdown Lab Report Generator
+    function generateReport() {
+      const name = document.getElementById('rep-name').value || "Б. Тэмүүлэн";
+      const id = document.getElementById('rep-id').value || "B220910112";
+      const group = document.getElementById('rep-group').value || "МТ-3А";
+
+      let score = 0;
+      Object.keys(answersState).forEach(k => {
+        if (answersState[k] === quizQuestions[k].ans) score++;
+      });
+
+      const report = `# ЛАБОРАТОРИЙН ТАЙЛАН: CISCO SWITCH VLAN & ROUTER-ON-A-STICK
+**Хичээл:** Сүлжээний Маршрутчлал ба Шилжүүлэгч
+**Сэдэв 4. Хичээл 3:** Cisco Switch дээр VLAN холболт, Access/Trunk порт тохируулах ба VLAN холболтыг холбох
+**Оюутны Нэр:** ${name} | **Код:** ${id} | **Анги:** ${group}
+**Сорилын Үнэлгээ:** ${score} / 10 (${score * 10}%)
+
+---
+
+### 1. СҮЛЖЭЭНИЙ БҮТЭЦ БА VLAN ХУВААРИЛАЛТ
+- **SW-CORE (Catalyst 2960):**
+  * **VLAN 10 (ADMIN):** Fa0/1 (PC-ADM1: 192.168.10.10), Fa0/2 (PC-ADM2: 192.168.10.11)
+  * **VLAN 20 (STUDENT):** Fa0/3 (PC-STU1: 192.168.20.10), Fa0/4 (PC-STU2: 192.168.20.11)
+  * **VLAN 30 (GUEST):** Fa0/5 (PC-GST1: 192.168.30.10), Fa0/6 (PC-GST2: 192.168.30.11)
+  * **VLAN 99 (MGMT_NATIVE):** SVI Vlan99 (192.168.99.2/24) & Native VLAN on Trunk G0/1
+  * **VLAN 666 (BLACKHOLE_UNUSED):** Fa0/7–24, G0/2 (Shutdown)
+- **R1-ROAS (Router-on-a-Stick):**
+  * G0/0/0.10: 192.168.10.1/24 (dot1Q 10)
+  * G0/0/0.20: 192.168.20.1/24 (dot1Q 20)
+  * G0/0/0.30: 192.168.30.1/24 (dot1Q 30)
+  * G0/0/0.99: 192.168.99.1/24 (dot1Q 99 native)
+
+---
+
+### 2. БАТАЛГААЖУУЛАЛТ БА PING ШАЛГАЛТ
+1. \`show vlan brief\` — VLAN 10, 20, 30, 99, 666 бүгд идэвхтэй (active), Access портууд зөв хуваарилагдсан.
+2. \`show interfaces trunk\` — GigabitEthernet0/1 порт 802.1Q trunking горимд, Native VLAN 99 тохируулагдсан.
+3. **Inter-VLAN Ping:** PC-ADM1 (192.168.10.10) төхөөрөмжөөс PC-STU1 (192.168.20.10) болон PC-GST1 (192.168.30.10) руу 0% алдагдалтай амжилттай холбогдсон.
+
+---
+
+### 3. ДҮГНЭЛТ
+Энэхүү дадлагаар Layer 2 Broadcast Domain-ийг VLAN ашиглан тусгаарлаж, IEEE 802.1Q Trunk шугам болон Router-on-a-Stick (Subinterface encapsulation dot1Q) технологиор өөр өөр дэд сүлжээнүүдийг хооронд нь найдвартай чиглүүлэх ур чадварыг эзэмшив.`;
+
+      document.getElementById('report-preview').innerText = report;
+    }
+
+    function copyReport() {
+      playTone(960, 0.06);
+      const text = document.getElementById('report-preview').innerText;
+      fallbackCopyText(text);
+      showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+    }
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuiz();
+      generateReport();
+      switchTab('tab-theory');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

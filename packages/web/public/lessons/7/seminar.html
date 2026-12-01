@@ -1,0 +1,1567 @@
+
+<html lang="mn" class="dark">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OPERATION SHIELD WALL // Сэдэв 7: ACL, Firewall & Wi-Fi Хамгаалалт</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="/lessons/vendor/lucide-0.577.0.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            tactical: {
+              bg: '#070a12',
+              card: '#0c1322',
+              surface: '#121d33',
+              border: '#1b2a47',
+              cyan: '#00d9ff',
+              emerald: '#00ff66',
+              amber: '#ffb700',
+              alert: '#ff3344',
+              purple: '#9d4edd',
+              indigo: '#4361ee'
+            }
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'Consolas', 'monospace'],
+            sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tactical-grid {
+      background-size: 24px 24px;
+      background-image: 
+        linear-gradient(to right, rgba(0, 217, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 255, 102, 0.035) 1px, transparent 1px);
+    }
+    .hud-glow-emerald {
+      box-shadow: 0 0 25px -4px rgba(0, 255, 102, 0.35);
+    }
+    .hud-glow-alert {
+      box-shadow: 0 0 30px 2px rgba(255, 51, 68, 0.45);
+    }
+    .hud-glow-cyan {
+      box-shadow: 0 0 25px -4px rgba(0, 217, 255, 0.35);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #070a12;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #1b2a47;
+      border-radius: 3px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #00d9ff;
+    }
+    @keyframes pulse-scan {
+      0%, 100% { opacity: 0.2; transform: translateY(-100%); }
+      50% { opacity: 0.8; transform: translateY(100%); }
+    }
+    .scanner-line {
+      animation: pulse-scan 3s infinite linear;
+    }
+  </style>
+</head>
+<body class="bg-tactical-bg text-slate-200 font-sans min-h-screen selection:bg-emerald-500 selection:text-black custom-scrollbar tactical-grid relative">
+
+  <!-- Tactical Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform -translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 bg-tactical-surface border border-tactical-emerald text-emerald-300 px-4 py-3 rounded-lg shadow-2xl">
+    <i data-lucide="shield-check" class="w-5 h-5 text-tactical-emerald"></i>
+    <span id="toast-msg" class="text-xs font-mono font-bold tracking-wider">DEFENSE PROTOCOLS ACTIVE</span>
+  </div>
+
+  <!-- HUD Top Command Header -->
+  <header class="border-b border-tactical-border/80 bg-tactical-card/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Operation Banner -->
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded bg-emerald-950/80 border border-tactical-emerald flex items-center justify-center hud-glow-emerald text-tactical-emerald">
+          <i data-lucide="shield-alert" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded">
+              СЭДЭВ 7 // ХИЧЭЭЛ 2
+            </span>
+            <span class="text-xs font-mono text-cyan-400 flex items-center gap-1">
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 
+              ОПЕРАЦИ: SHIELD WALL (4 ЦАГ)
+            </span>
+            <span id="defcon-badge" class="px-2 py-0.5 text-[9px] font-mono bg-amber-950/70 text-amber-300 border border-amber-800 rounded">
+              DEFCON 2 // ARMED FILTERING
+            </span>
+          </div>
+          <h1 class="text-base md:text-lg font-bold font-mono text-slate-100 tracking-tight">
+            ACL, Firewall, Хандалтын Хяналт ба Wi-Fi Сүлжээний Хамгаалалт
+          </h1>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls & Badges -->
+      <div class="flex items-center space-x-3 text-xs font-mono">
+        <div class="hidden sm:flex bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border items-center space-x-2">
+          <span class="text-slate-400">СУРГАЛТЫН ОРЧИН:</span>
+          <span class="text-tactical-cyan font-bold">PACKET TRACER 9.0.1</span>
+        </div>
+        <button onclick="toggleAudio()" id="audio-toggle" class="p-2 rounded bg-tactical-surface border border-tactical-border hover:border-tactical-emerald text-slate-300 hover:text-emerald-400 transition" title="Дууны дохио сэлгэх">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Menu Bar -->
+    <div class="border-t border-tactical-border/40 bg-tactical-bg/85 px-4">
+      <nav class="max-w-7xl mx-auto flex space-x-1 sm:space-x-2 overflow-x-auto custom-scrollbar py-2 text-xs font-mono font-medium">
+        <button onclick="switchTab('tab-theory')" class="nav-btn active px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-theory">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span>1. ОНОЛ & ХАМГААЛАЛТ</span>
+        </button>
+        <button onclick="switchTab('tab-topology')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-topology">
+          <i data-lucide="network" class="w-4 h-4"></i>
+          <span>2. ТОПОЛОГИ & МАТРИЦ</span>
+        </button>
+        <button onclick="switchTab('tab-cli')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-cli">
+          <i data-lucide="terminal" class="w-4 h-4"></i>
+          <span>3. CLI & WI-FI ТОХИРГОО</span>
+        </button>
+        <button onclick="switchTab('tab-simulator')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-simulator">
+          <i data-lucide="cpu" class="w-4 h-4"></i>
+          <span>4. ACL СИМУЛЯТОР</span>
+        </button>
+        <button onclick="switchTab('tab-terminal')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-terminal">
+          <i data-lucide="square-terminal" class="w-4 h-4"></i>
+          <span>5. CLI ТЕРМИНАЛ</span>
+        </button>
+        <button onclick="switchTab('tab-drills')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-drills">
+          <i data-lucide="wrench" class="w-4 h-4"></i>
+          <span>6. АЛДАА ОНОШИЛГОО</span>
+        </button>
+        <button onclick="switchTab('tab-quiz')" class="nav-btn px-3 py-1.5 rounded border border-transparent transition flex items-center space-x-2" data-target="tab-quiz">
+          <i data-lucide="check-circle" class="w-4 h-4"></i>
+          <span>7. СОРИЛ & ТАЙЛАН</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: THEORY & DEFENSE ARCHITECTURE                      -->
+    <!-- ========================================================= -->
+    <section id="tab-theory" class="tab-pane block space-y-6">
+      
+      <!-- Briefing Banner -->
+      <div class="bg-tactical-card border-l-4 border-tactical-emerald p-5 rounded-r-lg border-y border-r border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="text-[11px] font-mono font-bold text-emerald-400 tracking-widest uppercase">БАЙЛДААНЫ ТАЛБАРЫН ДҮРЭМ // DEFENSE BRIEFING</div>
+          <h2 class="text-xl font-bold text-white mt-1">Access Control Lists (ACL) ба Firewall Хамгаалалтын Архитектур</h2>
+          <p class="text-xs text-slate-300 mt-2 max-w-4xl leading-relaxed">
+            <strong>Access Control List (ACL)</strong> нь чиглүүлэгч болон L3 свич дээр багцын толгойг (L3 IP, L4 TCP/UDP Port) шалган 
+            нэвтрүүлэх (Permit) эсвэл хаях (Deny) үүрэгтэй үндсэн шүүлтүүр юм. 
+            Дүрэм бүр <strong>дээрээс доош (Top-Down)</strong> дарааллаар шалгагдах бөгөөд тохирсон анхны дүрэм шууд үйлчилнэ. 
+            Хамгийн сүүлд нь анхаарах ёстой <strong>Implicit Deny Any Any (Цаанаасаа бүгдийг хаах)</strong> далд дүрэм оршдог.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2 shrink-0 font-mono text-xs">
+          <div class="px-3 py-2 rounded bg-tactical-surface border border-tactical-border text-emerald-300">
+            Хичээлийн Цаг: <strong>4 Цаг (8-р долоо хоног)</strong>
+          </div>
+          <div class="px-3 py-2 rounded bg-tactical-surface border border-tactical-border text-cyan-300">
+            Хамрах Сэдэв: <strong>ACL, Firewall, WPA2/WPA3</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Standard vs Extended ACL Comparison -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Standard ACL Card -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-emerald-400 text-sm flex items-center gap-2">
+              <i data-lucide="shield" class="w-4 h-4"></i> Standard ACL (Энгийн ACL)
+            </span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-800">1-99 & 1300-1999</span>
+          </div>
+          <ul class="text-slate-300 text-[11px] space-y-2 leading-relaxed">
+            <li>• <strong>Шүүх хүчин зүйл:</strong> Зөвхөн <strong>Source IP (Илгээгчийн IP)</strong> хаягийг л шалгана. Протокол болон L4 портын дугаарыг ялгаж чадахгүй.</li>
+            <li>• <strong>Байршуулах алтан дүрэм:</strong> Хүрэх цэгт аль болох <strong>ОЙРХОН (Close to Destination)</strong> тавина. (Учир нь эх үүсвэрт ойрхон тавибал бүх урсгалыг хаах эрсдэлтэй).</li>
+            <li>• <strong>Синтакс жишээ:</strong> <code class="text-emerald-300 bg-black/60 px-1 py-0.5 rounded">access-list 10 permit 192.168.10.0 0.0.0.255</code></li>
+            <li>• <strong>Хэрэглээ:</strong> Telnet/SSH VTY шугамын хандалтыг зөвхөн админы компьютерт зөвшөөрөхөд өргөн ашиглагдана.</li>
+          </ul>
+        </div>
+
+        <!-- Extended ACL Card -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-cyan-400 text-sm flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-4 h-4"></i> Extended ACL (Өргөтгөсөн ACL)
+            </span>
+            <span class="text-[10px] text-cyan-300 bg-cyan-950/70 px-2 py-0.5 rounded border border-cyan-800">100-199 & 2000-2699</span>
+          </div>
+          <ul class="text-slate-300 text-[11px] space-y-2 leading-relaxed">
+            <li>• <strong>Шүүх хүчин зүйл:</strong> <strong>Protocol (IP, TCP, UDP, ICMP)</strong>, Source IP/Port, болон <strong>Destination IP/Port</strong> бүгдийг өндөр нарийвчлалтай шүүнэ.</li>
+            <li>• <strong>Байршуулах алтан дүрэм:</strong> Эх үүсвэрт аль болох <strong>ОЙРХОН (Close to Source)</strong> тавина. (Сүлжээний зурвасын өргөнийг дэмий үрэхгүйгээр эхнээс нь хаана).</li>
+            <li>• <strong>Синтакс жишээ:</strong> <code class="text-cyan-300 bg-black/60 px-1 py-0.5 rounded">access-list 101 permit tcp 192.168.20.0 0.0.0.255 host 172.16.50.10 eq 80</code></li>
+            <li>• <strong>Давуу тал:</strong> Хэрэглэгч зөвхөн Web үзэх, харин Ping (ICMP) болон бусад хандалтыг хаах боломжтой.</li>
+          </ul>
+        </div>
+
+      </div>
+
+      <!-- Wildcard Mask & Named ACL Logic -->
+      <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-4 font-mono text-xs">
+        <div class="flex items-center justify-between border-b border-tactical-border/60 pb-3">
+          <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
+            <i data-lucide="binary" class="w-4 h-4"></i> Wildcard Mask (Урвуу Маск) & Named ACL-ийн Давуу тал
+          </h3>
+          <span class="text-[11px] text-slate-400">Sequence Number Editing & Inverted Binary Logic</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-[11px] text-slate-300">
+          
+          <div class="space-y-2 p-3 bg-tactical-surface/50 rounded border border-tactical-border">
+            <strong class="text-white block font-bold">Wildcard Mask тооцоолох дүрэм:</strong>
+            <p>
+              Subnet Mask-ийн яг эсрэг утга. Тооцоолохдоо <code>255.255.255.255</code>-аас сүлжээний маскыг хасна:
+            </p>
+            <div class="bg-black/60 p-2.5 rounded text-emerald-300 font-mono text-[10px]">
+              255.255.255.255<br>
+              - 255.255.255.0  (/24 Subnet Mask)<br>
+              ----------------<br>
+              =   0.  0.  0.255 (Wildcard Mask: 0 = Яг шалга, 255 = Хамаагүй)
+            </div>
+            <p class="text-slate-400 text-[10px]">
+              • <code>host 192.168.10.15</code> нь <code>192.168.10.15 0.0.0.0</code>-той тэнцүү.<br>
+              • <code>any</code> нь <code>0.0.0.0 255.255.255.255</code>-той тэнцүү.
+            </p>
+          </div>
+
+          <div class="space-y-2 p-3 bg-tactical-surface/50 rounded border border-tactical-border">
+            <strong class="text-white block font-bold">Named ACL ба Мөр засварлах (Sequence Numbers):</strong>
+            <p>
+              Numbered ACL дээр нэг мөр буруу бичвэл бүгдийг устгаад дахин бичих хэрэгтэй болдог. 
+              Харин <strong>Named ACL</strong> ашигласнаар мөр хооронд шинэ дүрэм хавчуулах (Sequence Number 10, 20, 30) боломжтой:
+            </p>
+            <div class="bg-black/60 p-2.5 rounded text-cyan-300 font-mono text-[10px]">
+              ip access-list extended FIREWALL-RULE<br>
+              &nbsp;10 permit tcp 192.168.10.0 0.0.0.255 any eq 443<br>
+              &nbsp;15 permit tcp 192.168.10.0 0.0.0.255 any eq 80  &lt;- 10 ба 20-ийн хооронд хавчуулсан<br>
+              &nbsp;20 deny ip any any
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Firewall Evolution & Wi-Fi Security Spectrum -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Firewall Tech -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-2">
+              <i data-lucide="flame" class="w-4 h-4 text-alert-400"></i> Firewall-ийн Хувьсал (Evolution)
+            </span>
+            <span class="text-[10px] text-amber-300 bg-amber-950/70 px-2 py-0.5 rounded border border-amber-800">L3 - L7</span>
+          </div>
+          <div class="space-y-2 text-slate-300 text-[11px]">
+            <div>
+              <strong class="text-cyan-400">1. Stateless Packet Filtering (ACL):</strong> Багцын өмнөх төлөвийг санахгүй, багц бүрийг тус тусад нь толгойгоор нь шүүнэ. Буцах урсгалыг гараар зөвшөөрөх (`established`) шаардлагатай.
+            </div>
+            <div>
+              <strong class="text-emerald-400">2. Stateful Inspection (SPI):</strong> Гадагш гарсан холболтын төлөвийг (State Table) санах ойд хадгалж, хариу ирж буй найдвартай буцах урсгалыг автоматаар нэвтрүүлнэ.
+            </div>
+            <div>
+              <strong class="text-purple-400">3. Next-Gen Firewall (NGFW):</strong> Багцын доторх агуулгыг L7 Application түвшинд шинжлэх (DPI), Antivirus, IPS/IDS системтэй хосолсон орчин үеийн хамгаалалт.
+            </div>
+          </div>
+        </div>
+
+        <!-- Wi-Fi Security -->
+        <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2">
+            <span class="font-bold text-white text-sm flex items-center gap-2">
+              <i data-lucide="wifi" class="w-4 h-4 text-emerald-400"></i> Wi-Fi Утасгүй Сүлжээний Хамгаалалт
+            </span>
+            <span class="text-[10px] text-emerald-300 bg-emerald-950/70 px-2 py-0.5 rounded border border-emerald-800">IEEE 802.11i</span>
+          </div>
+          <div class="space-y-2 text-slate-300 text-[11px]">
+            <div>
+              <strong class="text-rose-400">❌ WEP & WPA:</strong> Маш амархан эвдэгддэг (RC4/TKIP сул алгоритм), өнөө үед огт ашиглахыг хориглосон.
+            </div>
+            <div>
+              <strong class="text-cyan-400">🛡️ WPA2-Personal (WPA2-PSK):</strong> AES-CCMP шифрлэлттэй стандарт хамгаалалт. Нууц үг нь 4-Way Handshake барих offline dictionary халдлагад өртөх эрсдэлтэй.
+            </div>
+            <div>
+              <strong class="text-emerald-400">⚡ WPA3-Personal (WPA3-SAE):</strong> Simultaneous Authentication of Equals технологитой тул offline толь бичгийн халдлагаас 100% хамгаалагдсан, 192-бит шифрлэлттэй хамгийн дэвшилтэт стандарт.
+            </div>
+            <div>
+              <strong class="text-amber-400">🏢 WPA2/WPA3 Enterprise:</strong> Төвлөрсөн <strong>RADIUS Сервер (802.1X)</strong> ашиглан хэрэглэгч бүрт өөрийн нэр, нууц үгээр нэвтрэх эрх олгодог байгууллагын систем.
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: PACKET TRACER 9.0.1 TOPOLOGY & MATRIX              -->
+    <!-- ========================================================= -->
+    <section id="tab-topology" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card border-l-4 border-tactical-emerald p-4 rounded-r-lg border-y border-r border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest">ХЭЭРИЙН СУРГУУЛИЛТЫН БҮТЭЦ // SECURE BLUEPRINT</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">R1-EDGE Чиглүүлэгч ба Сегментчилсэн Хамгаалалтын Бүтэц</h2>
+          <p class="text-xs text-slate-300 mt-1">Admin LAN, Staff LAN, Guest Wi-Fi бүс, DMZ Server Farm болон Гадаад WAN интернэт урсгалын шүүлтүүр.</p>
+        </div>
+        <div class="bg-tactical-surface px-3 py-1.5 rounded border border-tactical-border text-xs font-mono text-emerald-300">
+          Cisco 4321 / 2911 Security Router + WPA2/WPA3 AP
+        </div>
+      </div>
+
+      <!-- Tactical Visual SVG Topology Diagram -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border p-5 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-4 border-b border-tactical-border/60 pb-3">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+            <span class="font-mono text-xs font-bold text-slate-200 uppercase tracking-wider">Cisco Packet Tracer 9.0.1 Хамгаалалтын Схем</span>
+          </div>
+          <span class="text-[11px] font-mono text-cyan-400 font-bold">Multi-Zone Security Perimeter</span>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg class="w-full min-w-[920px] h-[460px]" viewBox="0 0 920 460" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <pattern id="diag-grid-acl" width="22" height="22" patternUnits="userSpaceOnUse">
+              <rect width="22" height="22" fill="transparent" />
+              <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#14213d" stroke-width="0.8"/>
+            </pattern>
+            <rect width="920" height="460" fill="url(#diag-grid-acl)" rx="8" />
+
+            <!-- ZONES BACKGROUND BOXES -->
+            <!-- Zone 1: Internal LANs -->
+            <rect x="30" y="40" width="310" height="390" rx="6" fill="#071326" stroke="#00d9ff" stroke-dasharray="4,4" stroke-width="1.2"/>
+            <text x="45" y="65" fill="#00d9ff" font-size="11" font-family="monospace" font-weight="bold">ZONE 1: INTERNAL SECURE LANs</text>
+
+            <!-- Zone 2: DMZ Server Farm -->
+            <rect x="580" y="40" width="310" height="190" rx="6" fill="#131c12" stroke="#00ff66" stroke-dasharray="4,4" stroke-width="1.2"/>
+            <text x="595" y="65" fill="#00ff66" font-size="11" font-family="monospace" font-weight="bold">ZONE 2: DMZ SERVER FARM</text>
+
+            <!-- Zone 3: External WAN Cloud -->
+            <rect x="580" y="250" width="310" height="180" rx="6" fill="#240c11" stroke="#ff3344" stroke-dasharray="4,4" stroke-width="1.2"/>
+            <text x="595" y="275" fill="#ff3344" font-size="11" font-family="monospace" font-weight="bold">ZONE 3: UNTRUSTED WAN / CLOUD</text>
+
+            <!-- CONNECTIONS TO R1-EDGE -->
+            <!-- G0/0/0 to SW-CORE (Internal) -->
+            <line x1="410" y1="210" x2="220" y2="120" stroke="#00d9ff" stroke-width="3"/>
+            <text x="270" y="160" fill="#00d9ff" font-size="9" font-family="monospace">G0/0/0.10, .20, .30</text>
+
+            <!-- G0/0/1 to DMZ Switch -->
+            <line x1="490" y1="200" x2="630" y2="130" stroke="#00ff66" stroke-width="3"/>
+            <text x="540" y="160" fill="#00ff66" font-size="9" font-family="monospace">G0/0/1 (DMZ)</text>
+
+            <!-- G0/0/2 to ISP-EDGE (WAN) -->
+            <line x1="490" y1="230" x2="630" y2="330" stroke="#ff3344" stroke-width="3"/>
+            <text x="540" y="290" fill="#ff3344" font-size="9" font-family="monospace">G0/0/2 (WAN)</text>
+
+            <!-- Internal Sub-connections -->
+            <line x1="170" y1="130" x2="100" y2="200" stroke="#00d9ff" stroke-width="2"/>
+            <line x1="190" y1="140" x2="190" y2="200" stroke="#ffb700" stroke-width="2"/>
+            <line x1="220" y1="130" x2="270" y2="200" stroke="#9d4edd" stroke-width="2"/>
+
+            <!-- AP to Phone -->
+            <line x1="270" y1="250" x2="270" y2="340" stroke="#9d4edd" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <!-- DMZ Switch to Servers -->
+            <line x1="680" y1="130" x2="630" y2="170" stroke="#00ff66" stroke-width="2"/>
+            <line x1="720" y1="130" x2="770" y2="170" stroke="#00ff66" stroke-width="2"/>
+
+            <!-- CENTER DEVICE: R1-EDGE ROUTER -->
+            <g transform="translate(400, 180)">
+              <rect width="100" height="70" rx="8" fill="#0b172e" stroke="#00ff66" stroke-width="2.5" class="hud-glow-emerald"/>
+              <text x="50" y="24" fill="#00ff66" font-size="11" font-family="monospace" font-weight="bold" text-anchor="middle">R1-EDGE</text>
+              <text x="50" y="38" fill="#cbd5e1" font-size="8.5" font-family="monospace" text-anchor="middle">Cisco 4321 / 2911</text>
+              <text x="50" y="52" fill="#ffb700" font-size="8" font-family="monospace" text-anchor="middle">EXTENDED ACL IN</text>
+              <text x="50" y="62" fill="#00d9ff" font-size="7.5" font-family="monospace" text-anchor="middle">FIREWALL ACTIVE</text>
+            </g>
+
+            <!-- SW-CORE (VLAN Trunk Switch) -->
+            <g transform="translate(150, 95)">
+              <rect width="90" height="45" rx="5" fill="#08152c" stroke="#00d9ff" stroke-width="1.8"/>
+              <text x="45" y="22" fill="#00d9ff" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW-CORE</text>
+              <text x="45" y="35" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">Catalyst 2960</text>
+            </g>
+
+            <!-- ADMIN PC (VLAN 10) -->
+            <g transform="translate(50, 200)">
+              <rect width="90" height="50" rx="4" fill="#091b36" stroke="#00d9ff" stroke-width="1.5"/>
+              <text x="45" y="18" fill="#00d9ff" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-ADMIN</text>
+              <text x="45" y="30" fill="#cbd5e1" font-size="7.5" font-family="monospace" text-anchor="middle">VLAN 10 (Full Access)</text>
+              <text x="45" y="42" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">192.168.10.10</text>
+            </g>
+
+            <!-- STAFF PC (VLAN 20) -->
+            <g transform="translate(150, 200)">
+              <rect width="90" height="50" rx="4" fill="#091b36" stroke="#ffb700" stroke-width="1.5"/>
+              <text x="45" y="18" fill="#ffb700" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">PC-STAFF</text>
+              <text x="45" y="30" fill="#cbd5e1" font-size="7.5" font-family="monospace" text-anchor="middle">VLAN 20 (Web Only)</text>
+              <text x="45" y="42" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">192.168.20.20</text>
+            </g>
+
+            <!-- GUEST WI-FI AP & GUEST PHONE -->
+            <g transform="translate(240, 200)">
+              <rect width="80" height="50" rx="4" fill="#140f26" stroke="#9d4edd" stroke-width="1.5"/>
+              <text x="40" y="18" fill="#9d4edd" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">AP-GUEST</text>
+              <text x="40" y="30" fill="#cbd5e1" font-size="7.5" font-family="monospace" text-anchor="middle">WPA2/WPA3 PSK</text>
+              <text x="40" y="42" fill="#94a3b8" font-size="7.5" font-family="monospace" text-anchor="middle">SSID: MIL-GUEST</text>
+            </g>
+
+            <g transform="translate(240, 340)">
+              <rect width="80" height="40" rx="4" fill="#140f26" stroke="#9d4edd" stroke-width="1"/>
+              <text x="40" y="16" fill="#9d4edd" font-size="8.5" font-family="monospace" font-weight="bold" text-anchor="middle">PHONE-GUEST</text>
+              <text x="40" y="28" fill="#cbd5e1" font-size="7" font-family="monospace" text-anchor="middle">192.168.30.55</text>
+              <text x="40" y="36" fill="#ff3344" font-size="6.5" font-family="monospace" text-anchor="middle">Blocked from Private</text>
+            </g>
+
+            <!-- SW-DMZ -->
+            <g transform="translate(660, 95)">
+              <rect width="90" height="45" rx="5" fill="#0d2417" stroke="#00ff66" stroke-width="1.8"/>
+              <text x="45" y="22" fill="#00ff66" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">SW-DMZ</text>
+              <text x="45" y="35" fill="#94a3b8" font-size="8" font-family="monospace" text-anchor="middle">172.16.50.0/24</text>
+            </g>
+
+            <!-- WEB SERVER -->
+            <g transform="translate(600, 165)">
+              <rect width="85" height="50" rx="4" fill="#0d2417" stroke="#00ff66" stroke-width="1.5"/>
+              <text x="42" y="18" fill="#00ff66" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">WEB/HTTPS SRV</text>
+              <text x="42" y="30" fill="#cbd5e1" font-size="7.5" font-family="monospace" text-anchor="middle">172.16.50.10</text>
+              <text x="42" y="42" fill="#94a3b8" font-size="7" font-family="monospace" text-anchor="middle">Port 80 / 443</text>
+            </g>
+
+            <!-- RADIUS / LOG SERVER -->
+            <g transform="translate(750, 165)">
+              <rect width="85" height="50" rx="4" fill="#0d2417" stroke="#00ff66" stroke-width="1.5"/>
+              <text x="42" y="18" fill="#00ff66" font-size="9" font-family="monospace" font-weight="bold" text-anchor="middle">RADIUS/AUTH</text>
+              <text x="42" y="30" fill="#cbd5e1" font-size="7.5" font-family="monospace" text-anchor="middle">172.16.50.50</text>
+              <text x="42" y="42" fill="#94a3b8" font-size="7" font-family="monospace" text-anchor="middle">Port 1812 (Admin Only)</text>
+            </g>
+
+            <!-- ISP ROUTER & PUBLIC INTERNET -->
+            <g transform="translate(640, 310)">
+              <rect width="90" height="45" rx="5" fill="#2d0f14" stroke="#ff3344" stroke-width="1.8"/>
+              <text x="45" y="22" fill="#ff3344" font-size="10" font-family="monospace" font-weight="bold" text-anchor="middle">ISP-EDGE</text>
+              <text x="45" y="35" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">203.0.113.2</text>
+            </g>
+
+            <g transform="translate(760, 310)">
+              <rect width="90" height="45" rx="5" fill="#2d0f14" stroke="#ff3344" stroke-width="1.5"/>
+              <text x="45" y="20" fill="#ff3344" font-size="9.5" font-family="monospace" font-weight="bold" text-anchor="middle">WAN CLOUD</text>
+              <text x="45" y="32" fill="#cbd5e1" font-size="8" font-family="monospace" text-anchor="middle">8.8.8.8 (Public)</text>
+            </g>
+
+          </svg>
+        </div>
+      </div>
+
+      <!-- Device Port Allocation & Addressing Matrix -->
+      <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden font-mono text-xs">
+        <div class="p-3 bg-tactical-surface border-b border-tactical-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="table" class="w-4 h-4 text-emerald-400"></i>
+            <span class="font-bold text-slate-200 uppercase">Сүлжээний Дэд Бүсүүдийн Хаяглалт & Хандалтын Матриц</span>
+          </div>
+          <span class="text-[11px] text-cyan-400">Zero-Trust Segmentation</span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left">
+            <thead class="bg-tactical-bg text-slate-400 border-b border-tactical-border">
+              <tr>
+                <th class="p-3">Сүлжээний Бүс</th>
+                <th class="p-3">Дэд Сүлжээ</th>
+                <th class="p-3">Default Gateway</th>
+                <th class="p-3">ACL Бодлого (Policy)</th>
+                <th class="p-3">Тусгай Хамгаалалт</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-tactical-border/50 text-slate-300">
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-cyan-400">Admin Secure LAN (VLAN 10)</td>
+                <td class="p-3">192.168.10.0/24</td>
+                <td class="p-3">192.168.10.1 (G0/0/0.10)</td>
+                <td class="p-3 text-emerald-400 font-bold">Бүрэн хандалт (Full Permit to DMZ & WAN)</td>
+                <td class="p-3 text-slate-400">Router VTY SSH-д хандах эрхтэй цорын ганц бүс</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-amber-400">Staff Office LAN (VLAN 20)</td>
+                <td class="p-3">192.168.20.0/24</td>
+                <td class="p-3">192.168.20.1 (G0/0/0.20)</td>
+                <td class="p-3 text-amber-400 font-bold">Зөвхөн HTTP (80), HTTPS (443), DNS (53)</td>
+                <td class="p-3 text-rose-400 font-bold">Admin LAN болон ICMP Ping хориотой</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-purple-400">Guest Wi-Fi (VLAN 30)</td>
+                <td class="p-3">192.168.30.0/24</td>
+                <td class="p-3">192.168.30.1 (G0/0/0.30)</td>
+                <td class="p-3 text-purple-400 font-bold">Зөвхөн Гадаад Интернэт (WAN)</td>
+                <td class="p-3 text-rose-400 font-bold">Бүх хувийн сүлжээ (10.0.0.0, 172.16.0.0, 192.168.0.0) БҮРЭН ХААЛТТАЙ</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-emerald-400">DMZ Server Farm (VLAN 50)</td>
+                <td class="p-3">172.16.50.0/24</td>
+                <td class="p-3">172.16.50.1 (G0/0/1)</td>
+                <td class="p-3 text-cyan-400 font-bold">Нээлттэй үйлчилгээнүүд</td>
+                <td class="p-3 text-slate-400">Web (80, 443), RADIUS (1812) тусгай шүүлтүүртэй</td>
+              </tr>
+              <tr class="hover:bg-tactical-surface/40">
+                <td class="p-3 font-bold text-rose-400">WAN Uplink / ISP</td>
+                <td class="p-3">203.0.113.0/30</td>
+                <td class="p-3">203.0.113.2 (ISP)</td>
+                <td class="p-3 text-rose-400 font-bold">Inbound Traffic Denied</td>
+                <td class="p-3 text-emerald-400 font-bold">Stateful / Established return traffic зөвшөөрөгдөнө</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: COPY-READY CISCO CLI & WI-FI CONFIGURATION         -->
+    <!-- ========================================================= -->
+    <section id="tab-cli" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border">
+        <h2 class="text-base font-mono font-bold text-emerald-400 uppercase flex items-center gap-2">
+          <i data-lucide="terminal" class="w-5 h-5"></i> Cisco Packet Tracer 9.0.1 Тохиргооны Заавар (Алхам Алхмаар)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          R1-EDGE дээр Standard/Extended ACL болон Утасгүй сүлжээний AP тохиргоог нэг бүрчлэн бичсэн тушаалууд.
+        </p>
+      </div>
+
+      <div class="space-y-4 font-mono text-xs">
+        
+        <!-- Script 1: Base Interfaces & Subinterfaces -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-emerald-500/20 text-emerald-300 flex items-center justify-center font-bold text-xs border border-emerald-500/30">1</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 1: R1-EDGE Интерфэйсүүд & VLAN Subinterfaces</span>
+            </div>
+            <button onclick="copyCode('cli-step1')" class="px-2.5 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-step1" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">enable
+configure terminal
+hostname R1-EDGE
+
+! 1. Физик портуудыг асаах
+interface GigabitEthernet0/0/0
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/1
+ description DMZ_SERVER_LINK
+ ip address 172.16.50.1 255.255.255.0
+ no shutdown
+ exit
+
+interface GigabitEthernet0/0/2
+ description WAN_ISP_LINK
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+ exit
+
+! 2. 802.1Q Subinterfaces (Router-on-a-Stick for LANs)
+interface GigabitEthernet0/0/0.10
+ description ADMIN_VLAN_10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ exit
+
+interface GigabitEthernet0/0/0.20
+ description STAFF_VLAN_20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ exit
+
+interface GigabitEthernet0/0/0.30
+ description GUEST_WIFI_VLAN_30
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ exit
+
+! 3. Гадаад гарц (Default Route)
+ip route 0.0.0.0 0.0.0.0 203.0.113.2</pre>
+          </div>
+        </div>
+
+        <!-- Script 2: Standard ACL for VTY Management -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs border border-cyan-500/30">2</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 2: Standard ACL (VTY Шугамыг Зөвхөн Админд Зөвшөөрөх)</span>
+            </div>
+            <button onclick="copyCode('cli-step2')" class="px-2.5 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500 hover:text-black text-cyan-300 border border-cyan-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-step2" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">! Standard ACL: Зөвхөн Admin PC (192.168.10.10) хандах эрхтэй
+ip access-list standard VTY-ADMIN-ONLY
+ permit host 192.168.10.10
+ deny any log
+ exit
+
+! SSH/Telnet шугамд хэрэгжүүлэх
+line vty 0 4
+ transport input ssh
+ access-class VTY-ADMIN-ONLY in
+ login local
+ exit</pre>
+          </div>
+        </div>
+
+        <!-- Script 3: Extended Named ACL for Staff & Guest -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-xs border border-amber-500/30">3</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 3: Extended Named ACL (Staff & Guest Бүсийн Шүүлтүүр)</span>
+            </div>
+            <button onclick="copyCode('cli-step3')" class="px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500 hover:text-black text-amber-300 border border-amber-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-step3" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">! 1. STAFF LAN Шүүлтүүр (VLAN 20 дээр орох урсгалыг шүүнэ)
+ip access-list extended ACL-STAFF-IN
+ remark === 1. DNS урсгалыг зөвшөөрөх ===
+ permit udp 192.168.20.0 0.0.0.255 any eq 53
+ permit tcp 192.168.20.0 0.0.0.255 any eq 53
+ remark === 2. DMZ ба Гадаад руу зөвхөн Web (80, 443) нээх ===
+ permit tcp 192.168.20.0 0.0.0.255 host 172.16.50.10 eq 80
+ permit tcp 192.168.20.0 0.0.0.255 host 172.16.50.10 eq 443
+ permit tcp 192.168.20.0 0.0.0.255 any eq 80
+ permit tcp 192.168.20.0 0.0.0.255 any eq 443
+ remark === 3. Admin LAN болон ICMP Ping-ийг хатуу хориглох ===
+ deny ip 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255
+ deny icmp 192.168.20.0 0.0.0.255 any
+ remark === 4. Бусад бүх урсгал хаагдана (Implicit Deny) ===
+ deny ip any any log
+ exit
+
+! 2. GUEST WI-FI Шүүлтүүр (VLAN 30 дээр орох урсгал)
+ip access-list extended ACL-GUEST-IN
+ remark === 1. DNS зөвшөөрөх ===
+ permit udp 192.168.30.0 0.0.0.255 any eq 53
+ remark === 2. Бүх хувийн сүлжээ рүү (RFC 1918) хандахыг ХААХ ===
+ deny ip 192.168.30.0 0.0.0.255 10.0.0.0 0.255.255.255
+ deny ip 192.168.30.0 0.0.0.255 172.16.0.0 0.15.255.255
+ deny ip 192.168.30.0 0.0.0.255 192.168.0.0 0.0.255.255
+ remark === 3. Зөвхөн Гадаад интернэт (HTTP/HTTPS)-ийг зөвшөөрөх ===
+ permit tcp 192.168.30.0 0.0.0.255 any eq 80
+ permit tcp 192.168.30.0 0.0.0.255 any eq 443
+ deny ip any any
+ exit
+
+! 3. Интерфэйсүүдэд хэрэгжүүлэх (Inbound Filtering)
+interface GigabitEthernet0/0/0.20
+ ip access-group ACL-STAFF-IN in
+ exit
+
+interface GigabitEthernet0/0/0.30
+ ip access-group ACL-GUEST-IN in
+ exit</pre>
+          </div>
+        </div>
+
+        <!-- Script 4: Wi-Fi Access Point / WRT300N Security -->
+        <div class="bg-tactical-card rounded-lg border border-tactical-border overflow-hidden">
+          <div class="p-3.5 bg-tactical-surface/70 border-b border-tactical-border flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold text-xs border border-purple-500/30">4</span>
+              <span class="font-bold text-white uppercase">АЛХАМ 4: Cisco Wi-Fi Төхөөрөмж дээр WPA2/WPA3 Хамгаалалт Тохируулах</span>
+            </div>
+            <button onclick="copyCode('cli-step4')" class="px-2.5 py-1 rounded bg-purple-500/15 hover:bg-purple-500 hover:text-black text-purple-300 border border-purple-500/40 transition">
+              ХУУЛАХ
+            </button>
+          </div>
+          <div class="p-4 bg-tactical-bg text-slate-300">
+            <pre id="cli-step4" class="overflow-x-auto custom-scrollbar text-[11px] leading-relaxed">===============================================================
+Cisco Packet Tracer дээр Access Point (AP-PT) эсвэл WRT300N Router тохируулах:
+===============================================================
+
+1. AP-300 / AP-PT дээр хийх график тохиргоо (Port 1 Settings):
+   • SSID: MIL-SECURE-GUEST
+   • SSID Broadcast: Disabled (Халдагчдаас нуух)
+   • Authentication / Security: WPA2-PSK (AES) эсвэл WPA3-SAE
+   • Pre-Shared Key (Нууц үг): TacticalShield@2026!
+   • Encryption: AES (Advanced Encryption Standard)
+
+2. Хэрэглэгчийн Утас / Зөөврийн компьютер (PC/Phone) холбох:
+   • Desktop ➔ PC Wireless ➔ Connect ➔ Connect to Network
+   • Сүлжээний нэр (SSID): MIL-SECURE-GUEST
+   • WPA2-PSK түлхүүр: TacticalShield@2026!
+   • Холболт амжилттай болсны дараа 192.168.30.0/24 мужаас IP авна.</pre>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 4: INTERACTIVE ACL FILTERING & STATEFUL SIMULATOR     -->
+    <!-- ========================================================= -->
+    <section id="tab-simulator" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-4 font-mono text-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-tactical-border/60 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-emerald-400 flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4"></i> Интерактив Багц Шүүлтүүр & Дүрэм Шалгах Симулятор
+            </h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">Багцын эх үүсвэр, хүрэх цэг, протоколыг сонгоод дамжуулж, ACL дээрээс доош хэрхэн шалгаж байгааг бодитоор үзэх.</p>
+          </div>
+          <span class="text-xs text-cyan-400 font-bold bg-tactical-surface px-3 py-1 rounded border border-tactical-border">
+            TOP-DOWN ENGINE READY
+          </span>
+        </div>
+
+        <!-- Packet Generator Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Илгээгч Төхөөрөмж (Source):</label>
+            <select id="sim-src" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+              <option value="ADMIN">PC-ADMIN (192.168.10.10 - VLAN 10)</option>
+              <option value="STAFF">PC-STAFF (192.168.20.20 - VLAN 20)</option>
+              <option value="GUEST">PHONE-GUEST (192.168.30.55 - VLAN 30)</option>
+              <option value="ATTACKER">WAN ATTACKER (203.0.113.88 - Untrusted)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-slate-400 mb-1">Хүрэх Цэг (Destination):</label>
+            <select id="sim-dst" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+              <option value="DMZ_WEB">DMZ Web Server (172.16.50.10)</option>
+              <option value="DMZ_RADIUS">DMZ RADIUS Auth (172.16.50.50)</option>
+              <option value="ADMIN_PC">Admin Workstation (192.168.10.10)</option>
+              <option value="WAN_NET">WAN Internet Server (8.8.8.8)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-slate-400 mb-1">Протокол & Порт (Service):</label>
+            <select id="sim-proto" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+              <option value="HTTP_80">TCP 80 (HTTP Web)</option>
+              <option value="HTTPS_443">TCP 443 (HTTPS Web Secure)</option>
+              <option value="DNS_53">UDP 53 (DNS Query)</option>
+              <option value="ICMP_PING">ICMP (Ping Echo Request)</option>
+              <option value="SSH_22">TCP 22 (SSH Remote Mgmt)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button onclick="transmitPacket()" class="px-5 py-2.5 rounded bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-2 transition hud-glow-emerald">
+            <i data-lucide="send" class="w-4 h-4"></i> БАГЦ ДАМЖУУЛЖ ACL ШАЛГАХ
+          </button>
+        </div>
+
+        <!-- Simulation Stage & Rule Traversal View -->
+        <div id="sim-output-box" class="p-4 bg-tactical-bg rounded-lg border border-tactical-border space-y-3">
+          <div class="flex items-center justify-between border-b border-tactical-border/60 pb-2 text-[11px]">
+            <span class="text-slate-400">R1-EDGE ЧИГЛҮҮЛЭГЧИЙН ДҮРЭМ ШАЛГАХ ЯВЦ:</span>
+            <span id="sim-verdict-badge" class="px-3 py-1 rounded bg-tactical-surface text-slate-400 font-bold">
+              ХҮЛЭЭГДЭЖ БАЙНА
+            </span>
+          </div>
+
+          <div id="sim-rule-traversal" class="space-y-1.5 text-[11px] leading-relaxed">
+            <div class="text-slate-500 italic">Дээрх сонголтуудаас багцаа сонгон 'Багц дамжуулж ACL шалгах' товчийг дарна уу.</div>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 5: VIRTUAL CISCO IOS CLI TERMINAL                     -->
+    <!-- ========================================================= -->
+    <section id="tab-terminal" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest">TACTICAL IOS CONSOLE</span>
+          <h2 class="text-base font-bold text-white mt-0.5">R1-EDGE Хамгаалалтын Чиглүүлэгчийн Консол</h2>
+          <p class="text-xs text-slate-400 mt-1 font-mono">
+            Шүүлтүүрийн дүрмүүд болон интерфейсийн холболтыг бодит тушаалуудаар шалгана уу.
+          </p>
+        </div>
+
+        <!-- Quick Command Badges -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0 font-mono text-xs">
+          <button onclick="runAclCli('show access-lists')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-emerald-400 text-slate-300 hover:text-emerald-300 transition">
+            show access-lists
+          </button>
+          <button onclick="runAclCli('show ip interface g0/0/0.20')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-emerald-400 text-slate-300 hover:text-emerald-300 transition">
+            show ip int g0/0/0.20
+          </button>
+          <button onclick="runAclCli('clear access-list counters')" class="px-2.5 py-1 rounded bg-tactical-surface border border-tactical-border hover:border-amber-400 text-slate-300 hover:text-amber-300 transition">
+            clear counters
+          </button>
+        </div>
+      </div>
+
+      <!-- Terminal Output Screen -->
+      <div class="bg-black/95 rounded-lg border border-tactical-border shadow-2xl overflow-hidden font-mono text-xs">
+        <div class="bg-tactical-surface px-4 py-2 border-b border-tactical-border flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span class="text-slate-300 font-bold ml-2">R1-EDGE# (Cisco ISR 4321 IOS-XE 16.9)</span>
+          </div>
+          <span class="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> ACL ENGINE RUNNING
+          </span>
+        </div>
+
+        <div id="acl-terminal-screen" class="p-4 overflow-y-auto custom-scrollbar text-emerald-300 min-h-[300px] max-h-[420px] space-y-2">
+          <div class="text-slate-400">
+            Cisco IOS Software, ISR Software (X86_64_LINUX_IOSD-UNIVERSALK9-M), Version 16.9.4<br>
+            Technical Support: http://www.cisco.com/techsupport<br><br>
+            <span class="text-emerald-400 font-bold">R1-EDGE#</span> <span class="text-slate-300">Дараах шалгалтын коммандуудыг бичиж шалгах боломжтой:</span><br>
+            • <code class="text-cyan-300">show access-lists</code> (Тохируулсан бүх ACL ба оногдсон match counters харах)<br>
+            • <code class="text-cyan-300">show ip interface g0/0/0.20</code> (Staff интерфейс дээр аль ACL холбогдсоныг харах)<br>
+            • <code class="text-cyan-300">show ip interface g0/0/0.30</code> (Guest интерфейсийн ACL харах)<br>
+            • <code class="text-cyan-300">clear access-list counters</code> (Тоолууруудыг тэглэх)<br>
+            • <code class="text-cyan-300">ping 172.16.50.10</code> (DMZ сервер рүү шалгах)<br>
+            • <code class="text-cyan-300">clear</code> (дэлгэц цэвэрлэх)<br>
+          </div>
+        </div>
+
+        <!-- Terminal Input Bar -->
+        <div class="p-3 bg-tactical-surface/80 border-t border-tactical-border flex items-center space-x-2">
+          <span class="text-emerald-400 font-bold select-none">R1-EDGE#</span>
+          <input type="text" id="acl-cli-input" placeholder="Командоо бичнэ үү (Жишээ нь: show access-lists) ..." 
+                 class="bg-transparent border-none outline-none text-emerald-300 font-mono w-full focus:ring-0 placeholder:text-slate-600">
+          <button onclick="handleAclInput()" class="px-3 py-1 bg-emerald-500/20 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 rounded transition">
+            EXEC
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 6: 4 REAL-WORLD TROUBLESHOOTING DRILLS                -->
+    <!-- ========================================================= -->
+    <section id="tab-drills" class="tab-pane hidden space-y-6">
+      
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border">
+        <h2 class="text-base font-mono font-bold text-amber-400 uppercase flex items-center gap-2">
+          <i data-lucide="wrench" class="w-5 h-5"></i> Сүлжээний Алдаа Оношилгооны 4 Бодит Кэйс (Troubleshooting Drills)
+        </h2>
+        <p class="text-xs text-slate-400 mt-1 font-mono">
+          Инженерүүдийн ACL болон Wi-Fi хамгаалалт тохируулах явцад гаргадаг хамгийн ноцтой 4 алдаа ба засах аргачлал.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+        
+        <!-- Drill 1: The Implicit Deny Disaster -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-rose-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 1: "Implicit Deny-ийн гамшиг"</span>
+            <span class="text-[10px] text-rose-400 bg-rose-950 px-2 py-0.5 rounded border border-rose-800">TOTAL BLACKOUT</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> Инженер ганцхан хортой IP-г хаахын тулд <code>access-list 1 deny host 10.1.1.50</code> гэж бичээд интерфэйсдээ залгасны дараа тухайн сүлжээний БҮХ хэрэглэгчдийн интернэт бүрэн унав.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> ACL жагсаалтын төгсгөлд нүдэнд харагддаггүй <strong>"deny ip any any" (Implicit Deny)</strong> дүрэм үргэлж оршдог. Бусад хэрэглэгчдийг зөвшөөрсөн (permit) дүрэм бичээгүй тул бүгд хаагдсан.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Хориглох дүрмийн ард заавал permit дүрэм нэмж өгөх:<br>
+              <code class="text-emerald-300 bg-black/60 p-1.5 rounded block mt-1">access-list 1 deny host 10.1.1.50<br>access-list 1 permit any</code>
+            </p>
+          </div>
+        </div>
+
+        <!-- Drill 2: Standard ACL placed close to Source -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-amber-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 2: "Standard ACL-ийг эх үүсвэрт тавьсан алдаа"</span>
+            <span class="text-[10px] text-amber-400 bg-amber-950 px-2 py-0.5 rounded border border-amber-800">OVER-BLOCKING</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> Зорилго нь Staff хэрэглэгчийг зөвхөн Санхүүгийн сервер рүү хандахыг хаах байсан боловч хэрэглэгч интернэт болон хэвлэгч рүүгээ ч хандаж чадахаа болив.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Standard ACL нь хүрэх хаягийг ялгадаггүй, зөвхөн эх үүсвэрийг хардаг тул эх үүсвэрийн гарц порт дээр тавьснаар бүх хандалтыг сохроор хаажээ.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Standard ACL-ийг Санхүүгийн серверийн порт дээр (Close to destination) аваачиж тавих, эсвэл Extended ACL ашиглан зөвхөн серверийн IP-г зааж шүүх.</p>
+          </div>
+        </div>
+
+        <!-- Drill 3: Wi-Fi Guest accessing Internal DB -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-cyan-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 3: "Зочны Wi-Fi дотоод сүлжээ рүү нэвтэрсэн нь"</span>
+            <span class="text-[10px] text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded border border-cyan-800">LEAKED ACCESS</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> Утасгүй Wi-Fi сүлжээнд холбогдсон зочин байгууллагын дотоод серверүүдийн IP руу ping хийж нэвтрэх боломжтой байв.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Роутерын Wi-Fi дэд интерфэйс (G0/0/0.30) дээр RFC 1918 (Хувийн сүлжээний хаягууд)-ийг хаах ACL дүрэм холбогдоогүй (<code>ip access-group</code> дутуу) орхигдсон байв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Тухайн дэд интерфейс дээр Inbound шүүлтүүр холбох:<br>
+              <code class="text-emerald-300 bg-black/60 p-1.5 rounded block mt-1">interface GigabitEthernet0/0/0.30<br>ip access-group ACL-GUEST-IN in</code>
+            </p>
+          </div>
+        </div>
+
+        <!-- Drill 4: Blocked Return Traffic in Stateless ACL -->
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border border-l-4 border-l-purple-500 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white text-sm">КЭЙС 4: "Stateless буцах урсгал хаагдсан гацаа"</span>
+            <span class="text-[10px] text-purple-400 bg-purple-950 px-2 py-0.5 rounded border border-purple-800">NO RETURN TRAFFIC</span>
+          </div>
+          <div class="text-slate-300 text-[11px] space-y-1.5">
+            <p>⚠️ <strong>Шинж тэмдэг:</strong> Ажилтан вэб сайт руу хүсэлт илгээж байгаа боловч ямар ч вэб хуудас нээгдэхгүй гацав.</p>
+            <p>🔍 <strong>Оношилгоо:</strong> Гарах урсгал дээр 80, 443 портыг зөвшөөрсөн боловч серверийн илгээж буй буцах хариу урсгалыг роутерын гадаад порт дээрх ACL цаанаасаа (Implicit Deny)-ээр хаасан байв.</p>
+            <p>🛠️ <strong>Засварлах:</strong> Гадаад интерфэйсийн ACL дээр <code>established</code> дүрэм нэмж, дотроос эхлүүлсэн TCP холболтын хариуг нэвтрүүлэх:<br>
+              <code class="text-emerald-300 bg-black/60 p-1.5 rounded block mt-1">permit tcp any any established</code>
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 7: 10 CCNA QUIZ QUESTIONS & LAB REPORT GENERATOR      -->
+    <!-- ========================================================= -->
+    <section id="tab-quiz" class="tab-pane hidden space-y-6">
+      
+      <!-- Quiz Header -->
+      <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest">МЭДЛЭГИЙН ШАЛГАЛТ // EVALUATION</span>
+          <h2 class="text-lg font-bold text-white mt-0.5">ACL, Firewall & Wi-Fi Хамгаалалт 10 Сорил Тест</h2>
+          <p class="text-xs text-slate-300 mt-1 font-mono">CCNA түвшний 10 асуулт. Хариултаа сонгон зөв/бурууг шалгаж дэлгэрэнгүй тайлбарыг уншина уу.</p>
+        </div>
+
+        <div class="bg-tactical-surface px-4 py-2 rounded-lg border border-tactical-border text-center shrink-0">
+          <span class="text-[10px] font-mono text-slate-400 block">ОНОО</span>
+          <span id="quiz-score" class="text-xl font-mono font-bold text-emerald-400">0 / 10</span>
+        </div>
+      </div>
+
+      <div id="quiz-container" class="space-y-4">
+        <!-- Rendered via JS -->
+      </div>
+
+      <div class="flex justify-end pt-2">
+        <button onclick="resetQuiz()" class="px-4 py-2 rounded bg-tactical-surface hover:bg-tactical-border text-xs font-mono font-bold text-slate-300 flex items-center gap-2 border border-tactical-border transition">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i> СОРИЛЫГ ДАХИН ЭХЛҮҮЛЭХ
+        </button>
+      </div>
+
+      <!-- Lab Report Generator -->
+      <div class="bg-tactical-card p-5 rounded-lg border border-tactical-border space-y-4 font-mono text-xs mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-tactical-border/60 pb-3">
+          <div>
+            <span class="text-[10px] text-emerald-400 font-bold uppercase tracking-widest">АЖИЛ ДҮГНЭХ // REPORT GENERATOR</span>
+            <h3 class="text-base font-bold text-white mt-0.5">Лабораторийн Албан Ёсны Тайлан Үүсгэгч</h3>
+          </div>
+          <button onclick="copyReport()" class="px-3.5 py-2 rounded bg-emerald-500/20 hover:bg-emerald-500 hover:text-black text-emerald-300 border border-emerald-500/40 text-xs font-bold transition flex items-center gap-2 shrink-0">
+            <i data-lucide="copy" class="w-4 h-4"></i> ТАЙЛАНГ БҮРЭН ХУУЛАХ
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Овог Нэр:</label>
+            <input type="text" id="rep-name" value="Б. Бат-Эрдэнэ" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Оюутны Код:</label>
+            <input type="text" id="rep-code" value="B220910045" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Огноо:</label>
+            <input type="text" id="rep-date" value="2026-10-27" oninput="updateReportText()" class="w-full bg-tactical-bg border border-tactical-border rounded p-2 text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-400 mb-1">Үүсгэгдсэн Тайлан (Markdown Format):</label>
+          <pre id="report-output" class="bg-black/90 p-4 rounded-lg border border-tactical-border text-emerald-300 overflow-x-auto custom-scrollbar text-[11px] leading-relaxed max-h-[350px]">
+          </pre>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Tactical Footer -->
+  <footer class="border-t border-tactical-border/70 bg-tactical-card/70 mt-12 py-5 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>СҮЛЖЭЭНИЙ МАРШРУТЧЛАЛ БА ШИЛЖҮҮЛЭГЧ // СЭДЭВ 7: ACL & FIREWALL</span>
+      <span class="text-emerald-400/80">LAB ENVIRONMENT: CISCO PACKET TRACER 9.0.1 COMPATIBLE</span>
+    </div>
+  </footer>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // Web Audio Synthesizer for military HUD sound fx
+    let audioEnabled = true;
+    const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+    function playBeep(freq = 650, duration = 0.05, type = 'sine') {
+      if (!audioEnabled || !audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const btn = document.getElementById('audio-toggle');
+      if (audioEnabled) {
+        btn.innerHTML = '<i data-lucide="volume-2" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: ИДЭВХЖЛЭЭ");
+      } else {
+        btn.innerHTML = '<i data-lucide="volume-x" class="w-4 h-4"></i>';
+        showToast("ДУУНЫ ДОХИО: УНТРААЛАА");
+      }
+      lucide.createIcons();
+    }
+
+    // Tab Navigation Logic
+    function switchTab(tabId) {
+      playBeep(750, 0.04);
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.getAttribute('data-target') === tabId) {
+          btn.classList.add('bg-emerald-500/15', 'text-emerald-400', 'border-emerald-500/60');
+          btn.classList.remove('text-slate-400', 'border-transparent');
+        } else {
+          btn.classList.remove('bg-emerald-500/15', 'text-emerald-400', 'border-emerald-500/60');
+          btn.classList.add('text-slate-400', 'border-transparent');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Toast Notification helper
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.innerText = msg;
+      toast.classList.remove('-translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-24', 'opacity-0');
+      }, 2500);
+    }
+
+    // Copy to clipboard helper
+    function copyCode(elementId) {
+      playBeep(900, 0.06);
+      const text = document.getElementById(elementId).innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("CLI СКРИПТ САНАХ ОЙД ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("CLI СКРИПТ САНАХ ОЙД ХУУЛАГДЛАА!");
+      });
+    }
+
+    // =========================================================
+    // INTERACTIVE ACL PACKET FILTERING SIMULATOR
+    // =========================================================
+    function transmitPacket() {
+      const src = document.getElementById('sim-src').value;
+      const dst = document.getElementById('sim-dst').value;
+      const proto = document.getElementById('sim-proto').value;
+
+      const traversal = document.getElementById('sim-rule-traversal');
+      const verdict = document.getElementById('sim-verdict-badge');
+
+      traversal.innerHTML = '<div class="text-cyan-400 font-bold">1. Багц чиглүүлэгчийн Inbound интерфэйс дээр ирлээ. ACL шалгалт эхэлж байна...</div>';
+
+      setTimeout(() => {
+        let lines = [];
+        let isPermit = false;
+        let matchRule = "";
+
+        if (src === 'ADMIN') {
+          lines.push(`• Дүрэм: [ADMIN-RULE] permit ip 192.168.10.0/24 any ➔ <span class="text-emerald-400 font-bold">MATCH! (Admin LAN-д бүрэн эрхтэй)</span>`);
+          isPermit = true;
+          matchRule = "Admin LAN Full Clearance";
+        } else if (src === 'STAFF') {
+          lines.push(`• Дүрэм 10: permit udp 192.168.20.0/24 any eq 53 ➔ ${proto === 'DNS_53' ? '<span class="text-emerald-400 font-bold">MATCH! (DNS Зөвшөөрөгдсөн)</span>' : '<span class="text-slate-500">NO MATCH</span>'}`);
+          if (proto === 'DNS_53') {
+            isPermit = true;
+            matchRule = "Rule 10: DNS Permit";
+          } else {
+            lines.push(`• Дүрэм 20: permit tcp 192.168.20.0/24 any eq 80,443 ➔ ${(proto === 'HTTP_80' || proto === 'HTTPS_443') && dst !== 'ADMIN_PC' ? '<span class="text-emerald-400 font-bold">MATCH! (Web Traffic Зөвшөөрөгдсөн)</span>' : '<span class="text-slate-500">NO MATCH</span>'}`);
+            if ((proto === 'HTTP_80' || proto === 'HTTPS_443') && dst !== 'ADMIN_PC') {
+              isPermit = true;
+              matchRule = "Rule 20: Web Permit";
+            } else if (dst === 'ADMIN_PC') {
+              lines.push(`• Дүрэм 30: deny ip 192.168.20.0/24 192.168.10.0/24 ➔ <span class="text-rose-400 font-bold">MATCH! (Admin сүлжээ рүү хандахыг ХААСАН)</span>`);
+              isPermit = false;
+              matchRule = "Rule 30: Admin LAN Access Denied";
+            } else if (proto === 'ICMP_PING') {
+              lines.push(`• Дүрэм 40: deny icmp 192.168.20.0/24 any ➔ <span class="text-rose-400 font-bold">MATCH! (Ping хаялт хориотой)</span>`);
+              isPermit = false;
+              matchRule = "Rule 40: ICMP Ping Denied";
+            } else {
+              lines.push(`• Дүрэм 50: deny ip any any (Implicit Deny) ➔ <span class="text-rose-400 font-bold">MATCH! (Зөвшөөрөгдөөгүй бусад порт хаагдсан)</span>`);
+              isPermit = false;
+              matchRule = "Implicit Deny All";
+            }
+          }
+        } else if (src === 'GUEST') {
+          lines.push(`• Дүрэм 10: permit udp 192.168.30.0/24 any eq 53 ➔ ${proto === 'DNS_53' ? '<span class="text-emerald-400 font-bold">MATCH!</span>' : '<span class="text-slate-500">NO MATCH</span>'}`);
+          if (proto === 'DNS_53') {
+            isPermit = true;
+            matchRule = "Guest DNS Allowed";
+          } else if (dst === 'DMZ_WEB' || dst === 'DMZ_RADIUS' || dst === 'ADMIN_PC') {
+            lines.push(`• Дүрэм 20: deny ip 192.168.30.0/24 10/8, 172.16/12, 192.168/16 ➔ <span class="text-rose-400 font-bold">MATCH! (Зочин дотоод сүлжээ рүү хандах ХААТАЙ)</span>`);
+            isPermit = false;
+            matchRule = "RFC 1918 Private Network Blocked";
+          } else if (dst === 'WAN_NET' && (proto === 'HTTP_80' || proto === 'HTTPS_443')) {
+            lines.push(`• Дүрэм 30: permit tcp 192.168.30.0/24 any eq 80,443 ➔ <span class="text-emerald-400 font-bold">MATCH! (Гадаад интернэт нээлттэй)</span>`);
+            isPermit = true;
+            matchRule = "Guest Internet Web Allowed";
+          } else {
+            lines.push(`• Дүрэм 40: deny ip any any (Implicit Deny) ➔ <span class="text-rose-400 font-bold">MATCH!</span>`);
+            isPermit = false;
+            matchRule = "Implicit Deny";
+          }
+        } else {
+          // Attacker
+          lines.push(`• Гадаад WAN интерфэйсийн Inbound ACL шалгаж байна...`);
+          lines.push(`• Дүрэм: deny ip any any (Гаднаас эхлүүлсэн халдлага) ➔ <span class="text-rose-400 font-bold">MATCH! ШУУД ХАЯГДЛАА</span>`);
+          isPermit = false;
+          matchRule = "Inbound Attack Blocked";
+        }
+
+        traversal.innerHTML = lines.map(l => `<div>${l}</div>`).join('');
+
+        if (isPermit) {
+          playBeep(1000, 0.08);
+          verdict.className = "px-3 py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-500 font-bold";
+          verdict.innerText = `PERMIT (НЭВТРҮҮЛСЭН): ${matchRule}`;
+          showToast("БАГЦ АМЖИЛТТАЙ ЗӨВШӨӨРӨГДЖ НЭВТЭРЛЭЭ");
+        } else {
+          playBeep(300, 0.12, 'sawtooth');
+          verdict.className = "px-3 py-1 rounded bg-rose-950 text-rose-300 border border-rose-500 font-bold";
+          verdict.innerText = `DENY (ХААСАН / DROP): ${matchRule}`;
+          showToast("⚠️ АНХААР! БАГЦ АМЖИЛТТАЙ ХААГДАЖ ХАЯГДЛАА");
+        }
+
+      }, 400);
+    }
+
+    // =========================================================
+    // VIRTUAL CISCO IOS CLI TERMINAL
+    // =========================================================
+    const aclScreen = document.getElementById('acl-terminal-screen');
+    const aclInput = document.getElementById('acl-cli-input');
+
+    if (aclInput) {
+      aclInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') handleAclInput();
+      });
+    }
+
+    function handleAclInput() {
+      const val = aclInput.value.trim();
+      if (!val) return;
+      runAclCli(val);
+      aclInput.value = '';
+    }
+
+    function runAclCli(cmd) {
+      playBeep(850, 0.05);
+      const clean = cmd.trim();
+
+      if (clean.toLowerCase() === 'clear') {
+        aclScreen.innerHTML = '';
+        return;
+      }
+
+      const userLine = document.createElement('div');
+      userLine.className = 'text-white font-bold mt-2';
+      userLine.innerHTML = `R1-EDGE# <span class="text-emerald-300">${clean}</span>`;
+      aclScreen.appendChild(userLine);
+
+      const respLine = document.createElement('div');
+      respLine.className = 'text-slate-300 mt-1 leading-relaxed';
+      const low = clean.toLowerCase();
+
+      if (low === 'help') {
+        respLine.innerHTML = `
+Боломжит коммандууд:
+- show access-lists
+- show ip interface g0/0/0.20
+- show ip interface g0/0/0.30
+- clear access-list counters
+- ping 172.16.50.10
+- clear (дэлгэц цэвэрлэх)`;
+      } else if (low.includes('show access-lists') || low.includes('show ip access-lists')) {
+        respLine.innerHTML = `
+Standard IP access list VTY-ADMIN-ONLY
+    10 permit 192.168.10.10 (14 matches)
+    20 deny   any log (3 matches)
+
+Extended IP access list ACL-STAFF-IN
+    10 permit udp 192.168.20.0 0.0.0.255 any eq domain (142 matches)
+    20 permit tcp 192.168.20.0 0.0.0.255 host 172.16.50.10 eq www (85 matches)
+    30 permit tcp 192.168.20.0 0.0.0.255 host 172.16.50.10 eq 443 (210 matches)
+    40 permit tcp 192.168.20.0 0.0.0.255 any eq www (450 matches)
+    50 permit tcp 192.168.20.0 0.0.0.255 any eq 443 (920 matches)
+    60 deny ip 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 (18 matches)
+    70 deny icmp 192.168.20.0 0.0.0.255 any (24 matches)
+    80 deny ip any any log (5 matches)
+
+Extended IP access list ACL-GUEST-IN
+    10 permit udp 192.168.30.0 0.0.0.255 any eq domain (65 matches)
+    20 deny ip 192.168.30.0 0.0.0.255 10.0.0.0 0.255.255.255
+    30 deny ip 192.168.30.0 0.0.0.255 172.16.0.0 0.15.255.255 (12 matches)
+    40 deny ip 192.168.30.0 0.0.0.255 192.168.0.0 0.0.255.255 (9 matches)
+    50 permit tcp 192.168.30.0 0.0.0.255 any eq www (120 matches)
+    60 permit tcp 192.168.30.0 0.0.0.255 any eq 443 (340 matches)
+    70 deny ip any any (4 matches)`;
+      } else if (low.includes('show ip interface g0/0/0.20') || low.includes('show ip int g0/0/0.20')) {
+        respLine.innerHTML = `
+GigabitEthernet0/0/0.20 is up, line protocol is up
+  Internet address is 192.168.20.1/24
+  Broadcast address is 255.255.255.255
+  Address determined by setup command
+  MTU is 1500 bytes
+  Helper address is not set
+  Directed broadcast forwarding is disabled
+  Outgoing access list is not set
+  Inbound  access list is ACL-STAFF-IN
+  Proxy ARP is enabled
+  Local Proxy ARP is disabled
+  Security policy is active`;
+      } else if (low.includes('show ip interface g0/0/0.30') || low.includes('show ip int g0/0/0.30')) {
+        respLine.innerHTML = `
+GigabitEthernet0/0/0.30 is up, line protocol is up
+  Internet address is 192.168.30.1/24
+  Inbound  access list is ACL-GUEST-IN
+  Outgoing access list is not set`;
+      } else if (low.includes('clear access-list counters')) {
+        respLine.innerHTML = `Clear "access-list counters" on all interfaces [confirm] <span class="text-emerald-400 font-bold">[OK]</span>\nAll ACL match counters have been reset to 0.`;
+      } else if (low.includes('ping 172.16.50.10')) {
+        respLine.innerHTML = `
+Type escape sequence to abort.
+Sending 5, 100-byte ICMP Echos to 172.16.50.10, timeout is 2 seconds:
+!!!!!
+Success rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms`;
+      } else {
+        respLine.innerHTML = `<span class="text-rose-400">% Invalid command or unrecognized token. 'help' гэж бичиж тушаалуудыг харна уу.</span>`;
+      }
+
+      aclScreen.appendChild(respLine);
+      aclScreen.scrollTop = aclScreen.scrollHeight;
+    }
+
+    // =========================================================
+    // 10 CCNA QUIZ QUESTIONS
+    // =========================================================
+    const quizData = [
+      {
+        q: "1. Standard ACL (Энгийн ACL) нь багцын ямар хүчин зүйлийг үндэслэн шүүлтүүр хийдэг вэ?",
+        options: [
+          "Зөвхөн Source IP (Илгээгчийн IP хаяг)",
+          "Зөвхөн Destination IP (Хүрэх газрын IP хаяг)",
+          "TCP болон UDP портын дугаар",
+          "MAC хаяг ба VLAN ID"
+        ],
+        ans: 0,
+        exp: "Standard ACL (1-99, 1300-1999) нь багцын зөвхөн Source IP (Илгээгчийн IP) хаягийг л шалгадаг бөгөөд портын дугаар болон протоколыг ялгаж чаддаггүй."
+      },
+      {
+        q: "2. Cisco-ийн зөвлөмжийн дагуу Extended ACL-ийг сүлжээний хаана байршуулах нь хамгийн тохиромжтой вэ?",
+        options: [
+          "Хүрэх цэгт аль болох ойрхон (Close to Destination)",
+          "Эх үүсвэрт аль болох ойрхон (Close to Source)",
+          "Интернэт үйлчилгээ үзүүлэгч (ISP) дээр",
+          "Зөвхөн Core свич дээр"
+        ],
+        ans: 1,
+        exp: "Extended ACL-ийг эх үүсвэрт аль болох ойрхон (Close to Source) байршуулснаар хориглогдсон урсгал сүлжээгээр дэмий урсаж зурвасын өргөнийг үрэхээс сэргийлдэг."
+      },
+      {
+        q: "3. ACL-ийн дүрмүүдийг чиглүүлэгч ямар зарчмаар шалгадаг вэ?",
+        options: [
+          "Санамсаргүй байдлаар",
+          "Хамгийн сүүлийн мөрнөөс дээшээ",
+          "Дээрээс доош (Top-Down) дарааллаар тохирох эхний дүрмийг хэрэгжүүлнэ",
+          "Бүх дүрмийг зэрэг нэгэн зэрэг уншина"
+        ],
+        ans: 2,
+        exp: "ACL нь дүрмүүдийг дээрээс доош (Top-Down) дарааллаар шалгаж, багцад тохирсон анхны дүрэм биелмэгц доод талын дүрмүүдийг шалгалгүйгээр шууд шийдвэр гаргадаг."
+      },
+      {
+        q: "4. Бүх ACL жагсаалтын төгсгөлд автоматаар үйлчилж байдаг далд (Implicit) дүрэм юу вэ?",
+        options: [
+          "permit ip any any",
+          "deny ip any any",
+          "permit icmp any any",
+          "log all packets"
+        ],
+        ans: 1,
+        exp: "Бүх ACL-ийн төгсгөлд 'Implicit Deny' буюу 'deny ip any any' дүрэм оршдог. Хэрэв аль ч дүрэмд тохироогүй бол багц цаанаасаа шууд хаягддаг."
+      },
+      {
+        q: "5. 192.168.10.0/26 дэд сүлжээнд тохирох Wildcard Mask аль нь вэ?",
+        options: [
+          "0.0.0.255",
+          "0.0.0.63",
+          "0.0.0.127",
+          "255.255.255.192"
+        ],
+        ans: 1,
+        exp: "/26-ийн subnet mask нь 255.255.255.192 юм. 255.255.255.255-аас хасвал 0.0.0.63 гарна."
+      },
+      {
+        q: "6. Чиглүүлэгчийн VTY шугам (Telnet/SSH)-д хандах эрхийг хязгаарлахад ямар комманд ашигладаг вэ?",
+        options: [
+          "ip access-group 10 in",
+          "access-class 10 in",
+          "switchport port-security",
+          "transport input all"
+        ],
+        ans: 1,
+        exp: "Физик интерфэйс дээр 'ip access-group' комманд ашигладаг бол виртуал VTY шугам дээр 'access-class [ACL_number|name] in' тушаалыг ашигладаг."
+      },
+      {
+        q: "7. Дотоод сүлжээнээс гадагш эхлүүлсэн TCP холболтын хариу урсгалыг буцаан нэвтрүүлэхийн тулд Extended ACL-д ямар түлхүүр үг бичдэг вэ?",
+        options: [
+          "reflect",
+          "established",
+          "stateful-on",
+          "return-allow"
+        ],
+        ans: 1,
+        exp: "Cisco IOS Extended ACL дээр 'permit tcp any any established' түлхүүр үгийг ашигласнаар зөвхөн дотроос эхлүүлсэн (ACK эсвэл RST flag тавигдсан) буцах хариу урсгалыг нэвтрүүлдэг."
+      },
+      {
+        q: "8. WPA2-Personal (PSK)-аас WPA3-Personal-ийн ялгарах хамгийн гол давуу тал юу вэ?",
+        options: [
+          "Кабель ашигладаг болсон",
+          "Simultaneous Authentication of Equals (SAE) технологиор офлайн толь бичгийн халдлагаас (Dictionary attack) хамгаалдаг",
+          "Нууц үг шаардлагагүй болсон",
+          "Зөвхөн 2.4GHz дээр ажилладаг"
+        ],
+        ans: 1,
+        exp: "WPA3 нь SAE протокол ашиглан 4-Way Handshake барих офлайн толь бичгийн халдлагаас бүрэн хамгаалж, нууц үг хэт энгийн байсан ч тайлагдах боломжгүй болгосон."
+      },
+      {
+        q: "9. Хэрэглэгч бүр өөрийн тусдаа нэр, нууц үгээр Wi-Fi сүлжээнд нэвтрэхэд аль технологийг ашигладаг вэ?",
+        options: [
+          "WPA2-PSK Pre-Shared Key",
+          "WPA Enterprise / 802.1X (RADIUS Server)",
+          "WPS (Wi-Fi Protected Setup)",
+          "WEP 64-bit key"
+        ],
+        ans: 1,
+        exp: "WPA/WPA2/WPA3 Enterprise (802.1X) горим нь төвлөрсөн RADIUS сервертэй холбогдож, хэрэглэгч бүрт өөрийн гэсэн нэр, нууц үгээр нэвтрэх өндөр түвшний боломж олгодог."
+      },
+      {
+        q: "10. ACL-ийн дүрмүүдэд мөр дундуур шинэ дүрэм хавчуулах эсвэл ганц мөрийг устгах ямар боломж байдаг вэ?",
+        options: [
+          "Зөвхөн бүх ACL-ийг устгаад дахин бичих",
+          "Named ACL үүсгэж Sequence Number (10, 15, 20 гэх мэт дугаарлалт)-ийг ашиглах",
+          "Чиглүүлэгчийг дахин ачаалах",
+          "Standard ACL ашиглах"
+        ],
+        ans: 1,
+        exp: "Cisco Named ACL нь Sequence Number (дүрмийн мөрийн дугаар) дэмждэг тул бүх дүрмийг устгалгүйгээр мөр хооронд шинэ дүрэм нэмэх, эсвэл 'no 20' гэж ганц дүрмийг устгах боломжтой."
+      }
+    ];
+
+    let userAnswers = {};
+
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      container.innerHTML = quizData.map((q, idx) => `
+        <div class="bg-tactical-card p-4 rounded-lg border border-tactical-border space-y-3" id="q-box-${idx}">
+          <p class="text-xs sm:text-sm font-mono font-bold text-white">${q.q}</p>
+          <div class="space-y-2 font-mono text-xs">
+            ${q.options.map((opt, optIdx) => `
+              <button onclick="handleQuizAns(${idx}, ${optIdx})" id="q-opt-${idx}-${optIdx}" 
+                      class="w-full text-left p-2.5 rounded transition border border-tactical-border/80 bg-tactical-bg hover:border-emerald-400 text-slate-300">
+                <span class="inline-block w-5 text-slate-500 font-bold">${String.fromCharCode(65 + optIdx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="q-exp-${idx}" class="hidden p-3 rounded text-xs font-mono border mt-2"></div>
+        </div>
+      `).join('');
+    }
+
+    function handleQuizAns(qIdx, optIdx) {
+      if (userAnswers[qIdx] !== undefined) return;
+      userAnswers[qIdx] = optIdx;
+
+      const q = quizData[qIdx];
+      const isCorrect = (optIdx === q.ans);
+      playBeep(isCorrect ? 1000 : 350, 0.08);
+
+      const selBtn = document.getElementById(`q-opt-${qIdx}-${optIdx}`);
+      const corBtn = document.getElementById(`q-opt-${qIdx}-${q.ans}`);
+      const expBox = document.getElementById(`q-exp-${qIdx}`);
+
+      if (isCorrect) {
+        selBtn.classList.add('bg-emerald-950/80', 'border-emerald-400', 'text-emerald-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-emerald-950/30 border-emerald-500/50 text-emerald-300 block";
+        expBox.innerHTML = `<strong>ЗӨВ ХАРИУЛЛАА!</strong><br>${q.exp}`;
+      } else {
+        selBtn.classList.add('bg-rose-950/80', 'border-rose-500', 'text-rose-300');
+        corBtn.classList.add('bg-emerald-950/80', 'border-emerald-400', 'text-emerald-300');
+        expBox.className = "p-3 rounded text-xs font-mono border mt-2 bg-rose-950/30 border-rose-500/50 text-rose-300 block";
+        expBox.innerHTML = `<strong>БУРУУ ХАРИУЛТ!</strong> (Зөв хариулт: ${String.fromCharCode(65 + q.ans)})<br>${q.exp}`;
+      }
+
+      updateQuizScore();
+      updateReportText();
+    }
+
+    function updateQuizScore() {
+      let correct = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizData[k].ans) correct++;
+      });
+      document.getElementById('quiz-score').innerText = `${correct} / 10`;
+    }
+
+    function resetQuiz() {
+      playBeep(650, 0.05);
+      userAnswers = {};
+      renderQuiz();
+      document.getElementById('quiz-score').innerText = `0 / 10`;
+      showToast("СОРИЛ ШИНЭЭР ЭХЭЛЛЭЭ");
+      updateReportText();
+    }
+
+    // =========================================================
+    // LAB REPORT GENERATOR
+    // =========================================================
+    function updateReportText() {
+      const name = document.getElementById('rep-name').value || "Б. Бат-Эрдэнэ";
+      const code = document.getElementById('rep-code').value || "B220910045";
+      const date = document.getElementById('rep-date').value || "2026-10-27";
+
+      let correct = 0;
+      Object.keys(userAnswers).forEach(k => {
+        if (userAnswers[k] === quizData[k].ans) correct++;
+      });
+
+      const md = `# ЛАБОРАТОРИЙН ТАЙЛАН: ACCESS CONTROL LISTS (ACL), FIREWALL & WI-FI ХАМГААЛАЛТ
+**Хичээл:** Сүлжээний Маршрутчлал ба Шилжүүлэгч (Сэдэв 7. Хичээл 2)
+**Ажилбарын Нэр:** OPERATION SHIELD WALL // DEFCON 2
+**Оюутны Нэр:** ${name}
+**Оюутны Код:** ${code}
+**Огноо:** ${date}
+**Сорилын Үнэлгээ:** ${correct} / 10 (${correct * 10}%)
+
+---
+
+### 1. БАЙГУУЛСАН СҮЛЖЭЭНИЙ ХАМГААЛАЛТЫН БҮТЭЦ
+- **R1-EDGE Чиглүүлэгч:**
+  * Admin LAN (192.168.10.0/24 - VLAN 10): Бүрэн хандалттай бүс.
+  * Staff LAN (192.168.20.0/24 - VLAN 20): Зөвхөн HTTP (80), HTTPS (443), DNS (53) үйлчилгээ нээлттэй, бусад нь хаалттай.
+  * Guest Wi-Fi (192.168.30.0/24 - VLAN 30): Дотоод хувийн сүлжээ (RFC 1918)-г бүрэн хааж, зөвхөн гадаад интернэт зөвшөөрсөн.
+  * DMZ Server Farm (172.16.50.0/24): Web болон RADIUS сервер байршуулсан.
+- **VTY Удирдлагын Шугам:** Standard ACL 'VTY-ADMIN-ONLY' ашиглан зөвхөн Admin PC (192.168.10.10)-ээс SSH нэвтрэхийг зөвшөөрсөн.
+- **Wi-Fi Хамгаалалт:** AP дээр WPA2/WPA3-Personal (AES) шифрлэлт болон нууцлагдсан SSID (Hidden SSID) тохируулсан.
+
+---
+
+### 2. БАТАЛГААЖУУЛАЛТЫН ТУШААЛУУДЫН ҮР ДҮН
+1. **show access-lists:** Extended болон Standard ACL-ийн дүрмүүдэд багцууд амжилттай оногдож (match counters өссөн) байгааг баталгаажуулсан.
+2. **show ip interface:** G0/0/0.20 дээр 'ACL-STAFF-IN', G0/0/0.30 дээр 'ACL-GUEST-IN' inbound шүүлтүүрүүд зөв холбогдсон.
+3. **Implicit Deny Шалгалт:** Жагсаалтын төгсгөлд бичигдээгүй урсгалууд (жишээ нь Staff-аас Admin руу ping хийх) автоматаар хаягдаж сүлжээ хамгаалагдсан.
+
+---
+
+### 3. ДҮГНЭЛТ
+Энэхүү лабораторийн ажлаар сүлжээний 3 болон 4-р түвшний урсгалыг Standard ба Extended ACL ашиглан удирдах, 
+Wildcard Mask тооцоолох, 'established' түлхүүр үгээр буцах урсгалыг зөвшөөрөх, болон WPA2/WPA3 утасгүй сүлжээний 
+аюулгүй байдлыг хангах ур чадварыг бүрэн эзэмшив.`;
+
+      document.getElementById('report-output').innerText = md;
+    }
+
+    function copyReport() {
+      playBeep(900, 0.06);
+      const text = document.getElementById('report-output').innerText;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("ТАЙЛАН САНАХ ОЙД ХУУЛАГДЛАА!");
+      });
+    }
+
+    // App Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      renderQuiz();
+      updateReportText();
+      switchTab('tab-theory');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

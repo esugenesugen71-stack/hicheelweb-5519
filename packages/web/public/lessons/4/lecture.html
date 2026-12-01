@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <script src="/lessons/vendor/clipboard-bridge.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>КИБЕР ТАКТИК СҮЛЖЭЭНИЙ ТӨВ // VLAN АРХИТЕКТУР, 802.1Q БА L2 ХАМГААЛАЛТ</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="/lessons/vendor/tailwind-3.4.17.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        tactical: {
+                            bg: '#040806',
+                            panel: '#08120b',
+                            card: '#0c1a11',
+                            cardAlt: '#112217',
+                            border: '#183820',
+                            borderBright: '#00ff66',
+                            neonGreen: '#00ff66',
+                            radarGreen: '#2bf874',
+                            cyan: '#00e5ff',
+                            amber: '#ffb700',
+                            red: '#ff3344',
+                            purple: '#c084fc',
+                            dimText: '#62896c',
+                            darkOlive: '#132418'
+                        }
+                    },
+                    fontFamily: {
+                        mono: ['"Share Tech Mono"', 'monospace'],
+                        tech: ['"Chakra Petch"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #040806;
+            color: #d2ebd4;
+            font-family: 'Chakra Petch', sans-serif;
+            background-image: 
+                linear-gradient(rgba(4, 8, 6, 0.96), rgba(4, 8, 6, 0.98)),
+                radial-gradient(#0e2916 1px, transparent 1px);
+            background-size: 100% 100%, 28px 28px;
+            overflow-x: hidden;
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            z-index: 50;
+            pointer-events: none;
+            opacity: 0.45;
+        }
+
+        .hud-panel {
+            position: relative;
+            border: 1px solid #183820;
+            background: rgba(8, 18, 11, 0.93);
+            backdrop-filter: blur(6px);
+        }
+        .hud-panel::before, .hud-panel::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+        }
+        .hud-panel::before {
+            top: -1px; left: -1px;
+            border-top: 2px solid #00ff66;
+            border-left: 2px solid #00ff66;
+        }
+        .hud-panel::after {
+            bottom: -1px; right: -1px;
+            border-bottom: 2px solid #00ff66;
+            border-right: 2px solid #00ff66;
+        }
+
+        .glow-green { text-shadow: 0 0 10px rgba(0, 255, 102, 0.6); }
+        .glow-cyan { text-shadow: 0 0 10px rgba(0, 229, 255, 0.6); }
+        .glow-amber { text-shadow: 0 0 10px rgba(255, 183, 0, 0.6); }
+
+        @keyframes packet-pulse {
+            0% { transform: scale(0.96); opacity: 0.8; }
+            50% { transform: scale(1.12); opacity: 1; filter: drop-shadow(0 0 6px #00ff66); }
+            100% { transform: scale(0.96); opacity: 0.8; }
+        }
+        .pulse-packet {
+            animation: packet-pulse 1.8s infinite ease-in-out;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #040806; }
+        ::-webkit-scrollbar-thumb { background: #183820; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00ff66; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 antialiased selection:bg-tactical-neonGreen selection:text-black">
+    <div class="scanlines"></div>
+
+    <!-- TACTICAL C4ISR HEADER BAR -->
+    <header class="border-b border-tactical-border bg-tactical-panel sticky top-0 z-40 px-3 py-2 text-xs font-mono">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center space-x-3">
+                <span class="inline-flex items-center px-2 py-0.5 rounded bg-tactical-card border border-tactical-borderBright text-tactical-borderBright font-bold">
+                    <span class="w-2 h-2 rounded-full bg-tactical-neonGreen mr-1.5 pulse-packet"></span>
+                    C4ISR DEFENSE // VLAN SEGMENTATION
+                </span>
+                <span class="hidden md:inline text-tactical-dimText">| SEC-LEVEL: TOP SECRET // IEEE 802.1Q STANDARD</span>
+                <span class="hidden lg:inline text-tactical-dimText">| DEFCON: STATUS 1</span>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <span id="tactical-clock" class="text-tactical-amber font-bold tracking-wider">2026-10-21 00:00:00 ZULU</span>
+                <div class="flex items-center space-x-1">
+                    <span class="px-2 py-0.5 bg-tactical-card border border-tactical-border text-tactical-cyan font-bold">TRUNK: 802.1Q ACTIVE</span>
+                    <button onclick="toggleAudioFx()" id="audio-btn" class="px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-neonGreen transition">AUDIO: ON</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FAST NAVIGATION BAR -->
+        <nav class="max-w-7xl mx-auto mt-2 pt-2 border-t border-tactical-border/50 flex flex-wrap gap-1.5 text-[11px]">
+            <a href="#mod-concepts" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">VLAN СУУРЬ & 802.1Q (1-6)</a>
+            <a href="#mod-tagging" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">МУЖ, NATIVE & INGRESS (7-10)</a>
+            <a href="#mod-config" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">ТОХИРГОО, VTP, DTP & VOICE (11-15)</a>
+            <a href="#mod-routing" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">ROAS, SVI & ROUTED PORT (16-19)</a>
+            <a href="#mod-security" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-borderBright hover:text-black border border-tactical-border rounded transition">L2 АЮУЛГҮЙ БАЙДАЛ, SNOOPING & ЛАБ (20-25)</a>
+            <a href="#tag-deconstructor" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-neonGreen hover:text-black border border-tactical-neonGreen text-tactical-neonGreen font-bold rounded transition">🔬 802.1Q ШОШГО ЗАДЛАГЧ</a>
+            <a href="#vlan-simulator" class="px-2.5 py-1 bg-tactical-cardAlt hover:bg-tactical-cyan hover:text-black border border-tactical-cyan text-tactical-cyan font-bold rounded transition">⚡ TRUNK УРСГАЛ СИМУЛЯТОР</a>
+            <a href="#cli-terminal" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-amber hover:text-black border border-tactical-amber text-tactical-amber rounded transition">CISCO IOS CLI</a>
+            <a href="#drills" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-red hover:text-white border border-tactical-red text-tactical-red rounded transition">БАЙЛДААНЫ СОРИЛ</a>
+        </nav>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8 space-y-12">
+
+        <!-- BRIEFING BANNER -->
+        <section class="hud-panel p-6 md:p-8 rounded-lg relative overflow-hidden">
+            <div class="absolute -right-16 -top-16 w-80 h-80 bg-tactical-cyan/10 rounded-full filter blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div>
+                    <div class="flex items-center space-x-2 text-xs font-mono text-tactical-amber mb-2">
+                        <span class="px-2 py-0.5 border border-tactical-amber/40 bg-tactical-amber/10 rounded">МЭДЭЭЛЛИЙН ТЕХНОЛОГИ 3-Р КУРС</span>
+                        <span>[ХИЧЭЭЛ 25 СЛАЙД // СҮЛЖЭЭНИЙ АРХИТЕКТУР]</span>
+                    </div>
+                    <h1 class="text-3xl md:text-5xl font-bold font-mono tracking-tight text-white mb-2">
+                        VLAN ОЙЛГОЛТ, ТОХИРГОО БА ХЭРЭГЛЭЭ
+                    </h1>
+                    <p class="text-base md:text-xl text-tactical-neonGreen glow-green font-mono">
+                        &gt; IEEE 802.1Q TAGGING | CISCO CATALYST L2/L3 | SVI &amp; ROAS ROUTING | L2 SECURITY
+                    </p>
+                    <p class="mt-3 text-sm text-slate-300 max-w-3xl leading-relaxed">
+                        Виртуал сүлжээний архитектур, уламжлалт хавтгай сүлжээний Broadcast шуургыг таслан зогсоох зарчим, IEEE 802.1Q 4-байтын шошго хавсаргалт, Access/Trunk портын зохион байгуулалт, VTP/DTP протоколууд, Voice VLAN, Inter-VLAN чиглүүлэлт (ROAS ба Hardware SVI) болон VLAN Hopping халдлагаас сэргийлэх DHCP Snooping/DAI цогц хамгаалалт.
+                    </p>
+                </div>
+
+                <div class="flex-shrink-0 flex items-center justify-center">
+                    <div class="border-2 border-dashed border-tactical-cyan/60 p-4 rounded-lg bg-tactical-card text-center font-mono w-56 shadow-2xl">
+                        <div class="text-[10px] text-tactical-amber tracking-widest uppercase">SEGMENTATION STATUS</div>
+                        <div class="text-3xl font-bold text-tactical-cyan tracking-wider my-1">25 SLIDES</div>
+                        <div class="text-[10px] text-tactical-dimText">L2 ISOLATION &amp; L3 CORE</div>
+                        <div class="mt-2 text-[9px] text-slate-300 bg-black/60 p-1.5 rounded border border-tactical-border">
+                            1 BROADCAST = 1 SUBNET
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 1: FLAT NETWORK, VLAN CONCEPT, 1:1 RULE & PORT TYPES (SLIDES 01 - 06) -->
+        <section id="mod-concepts" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 01: СҮЛЖЭЭНИЙ СУУРЬ АСУУДАЛ, VLAN ОЙЛГОЛТ БА ПОРТЫН ТӨРЛҮҮД</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 01 – 06]</span>
+            </div>
+
+            <!-- Slides 01, 02, 03 Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 01 & 02: Flat Network Issue -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 01-02: УЛАМЖЛАЛТ ХАВТГАЙ СҮЛЖЭЭ</span>
+                        <span class="text-tactical-red">SLIDE 01-02</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Broadcast Сүйрэл ба Хамгаалалтгүй Байдал</h3>
+                    <p class="text-slate-300">
+                        Тусгаарлалтгүй хавтгай (Flat) сүлжээнд бүх төхөөрөмж нэг Broadcast Domain-д оршдог тул дараах хямрал үүснэ:
+                    </p>
+                    <ul class="space-y-1.5 text-slate-300">
+                        <li>• <strong>Broadcast Storm:</strong> Нэг компьютерээс илгээгдсэн ARP хүсэлт (FFFF.FFFF.FFFF) сүлжээний бүх төхөөрөмж рүү сохроор цацагдаж зурвасын өргөнийг сорно.</li>
+                        <li>• <strong>Нууцлал алдагдах:</strong> Санхүүгийн нягтлан, оюутан, зочид бүгд нэг Layer 2 орчинд байснаар трафик чагнах (Packet Sniffing) эрсдэл бий болно.</li>
+                        <li>• <strong>Удирдлагын гацаа:</strong> Олон зуун компьютер нэг мужид орсноор алдаа оношлоход төвөгтэй болдог.</li>
+                    </ul>
+                </div>
+
+                <!-- Slide 03: What is VLAN -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 03: VLAN ГЭЖ ЮУ ВЭ?</span>
+                        <span class="text-tactical-cyan">SLIDE 03</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Виртуал Логик Тусгаарлалт</h3>
+                    <p class="text-slate-300">
+                        <strong>VLAN (Virtual Local Area Network)</strong> нь физик дэд бүтцийг өөрчлөхгүйгээр нэг физик свич дээр логикоор олон бие даасан сүлжээ үүсгэх технологи юм:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-tactical-neonGreen text-[11px]">
+                        <div>• Физик кабель нэмэхгүйгээр зардлыг хэмнэнэ.</div>
+                        <div>• Хэлтэс бүрийг (Санхүү, Инженер, Удирдлага) тусгаарлана.</div>
+                        <div>• Нэг VLAN-ийн цацалт өөр VLAN-д хэзээ ч хүрэхгүй.</div>
+                    </div>
+                    <p class="text-slate-400 text-[11px]">
+                        Enterprise Managed Switch (Cisco Catalyst, Aruba CX) дээр бүрэн хэрэгждэг.
+                    </p>
+                </div>
+
+                <!-- Slide 04: Golden Rule -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 04: АЛТАН ДҮРЭМ</span>
+                        <span class="text-tactical-amber">SLIDE 04</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">1 VLAN = 1 Broadcast Domain = 1 Subnet</h3>
+                    <p class="text-slate-300">
+                        Сүлжээний архитектурт Layer 2 түвшний VLAN дугаар бүр Layer 3 түвшний дэд сүлжээтэй заавал 1:1 харгалзах ёстой:
+                    </p>
+                    <div class="p-2.5 bg-black/70 border border-tactical-border rounded text-[11px] space-y-1 text-tactical-amber">
+                        <div>VLAN 10 (Санхүү): 192.168.10.0/24 [GW: .1]</div>
+                        <div>VLAN 20 (Инженер): 192.168.20.0/24 [GW: .1]</div>
+                        <div>VLAN 30 (Зочид): 192.168.30.0/24 [GW: .1]</div>
+                    </div>
+                    <p class="text-slate-400 text-[11px]">
+                        Дэд сүлжээ бүр өөрийн гэсэн Default Gateway хаягтай байх бөгөөд хоорондоо харилцахын тулд заавал L3 төхөөрөмжөөр дамжина.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Slides 05 & 06: Access Port vs Trunk Port -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 font-mono text-xs">
+                <!-- Slide 05: Access Port -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 05: ACCESS ПОРТЫН ЗАРЧИМ</span>
+                        <span class="text-tactical-neonGreen">SLIDE 05</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Төгсгөлийн Төхөөрөмжийн Холболт (Untagged)</h3>
+                    <p class="text-slate-300">
+                        Компьютер, принтер, камер зэрэг төгсгөлийн төхөөрөмж холбогдох зориулалттай порт:
+                    </p>
+                    <div class="space-y-1.5 text-slate-300">
+                        <div>• <strong>Ганц харьяалал:</strong> Access порт нь зөвхөн ганцхан VLAN-ийн гишүүн байна.</div>
+                        <div>• <strong>Шошгогүй дамжуулалт (Untagged):</strong> Компьютер руу багц гарах үед свич 802.1Q шошгыг хуулж хаядаг. Компьютер өөрийгөө аль VLAN-д буйг мэдэх шаардлагагүй.</div>
+                        <div>• <strong>Свичийн үүрэг:</strong> Багц орж ирэхэд свич аль порт дээр ирснийг харгалзан дотооддоо холбогдох VLAN дугаараар шошголон боловсруулдаг.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 06: Trunk Port -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 06: TRUNK ПОРТЫН ЗАРЧИМ</span>
+                        <span class="text-tactical-cyan">SLIDE 06</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Магистрант Суваг ба Олон VLAN Зөөвөрлөх</h3>
+                    <p class="text-slate-300">
+                        Свич хооронд болон свич-чиглүүлэгчийн хооронд олон виртуал сүлжээний трафикийг нэг кабелиар дамжуулах порт:
+                    </p>
+                    <div class="space-y-1.5 text-slate-300">
+                        <div>• <strong>Кабель хэмнэлт:</strong> Хэрэв Trunk байхгүй бол 20 ширхэг VLAN тус бүрд 20 тусдаа кабель татах хэрэгтэй болно.</div>
+                        <div>• <strong>Шошголох үйлдэл (Tagging):</strong> Багц холилдохоос сэргийлж фрэйм бүрд 4 байтын IEEE 802.1Q шошго хавсаргана.</div>
+                        <div>• <strong>Холболтын төрөл:</strong> Ихэвчлэн Switch-to-Switch, Switch-to-Router Uplink (SFP+ оптик кабель) дээр тохируулагддаг.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: IEEE 802.1Q TAGGING, RANGES, NATIVE VLAN & INGRESS/EGRESS (SLIDES 07 - 10) -->
+        <section id="mod-tagging" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 02: IEEE 802.1Q СТАНДАРТ, ID МУЖ, NATIVE VLAN БА ШАТЛАЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 07 – 10]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
+                <!-- Slide 07: 802.1Q 4-byte Tag -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-cyan font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 07: 802.1Q FRAME TAGGING
+                    </div>
+                    <div class="text-white font-bold">4-Байт (32-Бит) Задаргаа</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• Source MAC ба EtherType дунд хавчуулагдана.</div>
+                        <div>• <strong>TPID (16-бит):</strong> 0x8100 утгатай (802.1Q гэдгийг таниулна).</div>
+                        <div>• <strong>PCP (3-бит):</strong> CoS давуу эрх (0-7).</div>
+                        <div>• <strong>DEI (1-бит):</strong> Ачааллын үед багц хаях индикатор.</div>
+                        <div>• <strong>VID (12-бит):</strong> VLAN дугаар (1 - 4094).</div>
+                    </div>
+                </div>
+
+                <!-- Slide 08: VLAN Ranges -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 08: VLAN ID МУЖ
+                    </div>
+                    <div class="text-white font-bold">Normal vs Extended Range</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• <strong>0, 4095:</strong> Нөөцлөгдсөн (Reserved).</div>
+                        <div>• <strong>VLAN 1:</strong> Үйлдвэрийн анхдагч (Default). Устгах боломжгүй.</div>
+                        <div>• <strong>Normal (1 - 1005):</strong> flash:vlan.dat файлд хадгалагдана.</div>
+                        <div>• <strong>Extended (1006 - 4094):</strong> ISP, Дата төвд зориулагдсан, running-config-д шууд орно.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 09: Native VLAN -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-red font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 09: NATIVE VLAN БҮТЭЦ
+                    </div>
+                    <div class="text-white font-bold">Шошгогүй (Untagged) Трафик</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>• 802.1Q Trunk-ээр шошгогүй ирсэн багцыг хүлээн авах онцгой сүлжээ.</div>
+                        <div>• Cisco дээр анхдагч Native нь <strong>VLAN 1</strong> байдаг.</div>
+                        <div class="text-tactical-red">• <strong>Аюулгүй байдал:</strong> Халдлагаас сэргийлж Native VLAN-ийг ашигладаггүй тусдаа дугаар (VLAN 99) болгон заавал солино.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 10: Ingress & Egress Pipeline -->
+                <div class="hud-panel p-4 rounded-lg space-y-2">
+                    <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1">
+                        ХУУДАС 10: INGRESS &amp; EGRESS
+                    </div>
+                    <div class="text-white font-bold">Свичийн 3 Шатлалт Боловсруулалт</div>
+                    <div class="space-y-1 text-slate-300">
+                        <div>1. <strong>Ingress:</strong> Портоос багц орж ирэхэд VLAN-ийг нь тогтооно.</div>
+                        <div>2. <strong>Forwarding:</strong> CAM хүснэгтээс зөвхөн тухайн VLAN-д хамаарах MAC хаягуудыг шүүнэ.</div>
+                        <div>3. <strong>Egress:</strong> Гарах порт нь Access бол шошгыг хуулна; Trunk бол шошготой гаргана.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: CONFIGURATION, TRUNK FILTERING, VTP, DTP & VOICE VLAN (SLIDES 11 - 15) -->
+        <section id="mod-config" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 03: CISCO IOS ТОХИРГОО, VTP СИНХРОНЧЛОЛ, DTP БА VOICE VLAN</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 11 – 15]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 11 & 12: CLI Config -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 11-12: CISCO IOS ҮНДСЭН ТОХИРГОО</span>
+                        <span class="text-tactical-neonGreen">SLIDE 11-12</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">VLAN Үүсгэх, Access ба Trunk Шүүлтүүр</h3>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-tactical-neonGreen text-[11px]">
+                        <div class="text-slate-400">! 1. VLAN үүсгэх ба нэрлэх</div>
+                        <div>Switch(config)# vlan 10</div>
+                        <div>Switch(config-vlan)# name FINANCE</div>
+                        <div class="text-slate-400">! 2. Access портод оноох</div>
+                        <div>Switch(config)# interface fa0/1</div>
+                        <div>Switch(config-if)# switchport mode access</div>
+                        <div>Switch(config-if)# switchport access vlan 10</div>
+                        <div class="text-slate-400">! 3. Trunk ба шүүлтүүр тавих</div>
+                        <div>Switch(config)# interface gi0/1</div>
+                        <div>Switch(config-if)# switchport mode trunk</div>
+                        <div>Switch(config-if)# switchport trunk allowed vlan 10,20,30</div>
+                        <div>Switch(config-if)# switchport trunk native vlan 99</div>
+                    </div>
+                </div>
+
+                <!-- Slide 13 & 14: VTP & DTP -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 13-14: VTP БА DTP ПРОТОКОЛУУД</span>
+                        <span class="text-tactical-cyan">SLIDE 13-14</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Автоматжуулалт ба Тохиролцоо</h3>
+                    <div class="space-y-2 text-slate-300">
+                        <div>
+                            <strong class="text-tactical-amber">VTP (VLAN Trunking Protocol):</strong> Нэг свич дээр VLAN үүсгэхэд бусад свичүүд автоматаар синхрончлогдоно (Server, Client, Transparent).
+                            <div class="text-tactical-red text-[11px] mt-0.5">⚠️ Revision Number ихтэй хуучин свич холбовол сүлжээний баазыг бүрэн арчих аюултай!</div>
+                        </div>
+                        <div>
+                            <strong class="text-tactical-cyan">DTP (Dynamic Trunking Protocol):</strong> Свичүүд портоо Trunk эсвэл Access болгохоо тохиролцоно.
+                            <div class="text-slate-400 text-[10.5px]">Auto + Auto = Access | Desirable + Auto = Trunk</div>
+                            <div class="text-tactical-neonGreen text-[10.5px]">Хамгаалалт: switchport nonegotiate тушаалаар унтраана.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 15: Voice VLAN -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 md:col-span-2 lg:col-span-1">
+                    <div class="flex justify-between items-center text-tactical-amber border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 15: VOICE VLAN ШИЙДЭЛ</span>
+                        <span class="text-tactical-amber">SLIDE 15</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Дата ба Дуу Хоолойг Зэрэгцүүлэх</h3>
+                    <p class="text-slate-300">
+                        Нэг портоор компьютер болон IP утсыг (Cisco IP Phone 8800) зэрэгцүүлэн ажиллуулах онцгой шийдэл:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-tactical-cyan text-[11px]">
+                        <div>interface GigabitEthernet0/2</div>
+                        <div> switchport mode access</div>
+                        <div> switchport access vlan 10 (PC - Data)</div>
+                        <div> switchport voice vlan 150 (Phone - Tagged)</div>
+                        <div> mls qos trust cos</div>
+                    </div>
+                    <p class="text-slate-300">
+                        <strong>QoS Давуу эрх:</strong> Дуут дуудлага тасалдахгүй байхын тулд CoS 5 өндөр зэрэглэлийн давуу эрх олгогдоно.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: INTER-VLAN ROUTING: ROAS, L3 SWITCH SVI & ROUTED PORT (SLIDES 16 - 19) -->
+        <section id="mod-routing" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-purple pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 04: INTER-VLAN ЧИГЛҮҮЛЭЛТ (ROAS БА HARDWARE SVI)</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 16 – 19]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 16 & 17: Router-on-a-Stick -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-purple border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 16-17: ROUTER-ON-A-STICK (ROAS)</span>
+                        <span class="text-tactical-purple">SLIDE 16-17</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Суб-интерфэйс ба Ганц Trunk Кабель</h3>
+                    <p class="text-slate-300">
+                        Чиглүүлэгчийн ганц физик портыг виртуал суб-интерфэйсүүдэд хуваан 802.1Q шошгыг тайлж унших чиглүүлэлт:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-tactical-neonGreen text-[11px]">
+                        <div>interface g0/0/0.10</div>
+                        <div> encapsulation dot1Q 10</div>
+                        <div> ip address 192.168.10.1 255.255.255.0</div>
+                        <div>interface g0/0/0.20</div>
+                        <div> encapsulation dot1Q 20</div>
+                        <div> ip address 192.168.20.1 255.255.255.0</div>
+                    </div>
+                    <div class="text-tactical-amber text-[11px]">
+                        Сул тал: Бүх трафик ганц кабелиар нааш цааш эргэдэг тул сүлжээний ачаалалд "лонхны хүзүү" (bottleneck) үүсгэдэг.
+                    </div>
+                </div>
+
+                <!-- Slide 18: L3 Switch SVI -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-neonGreen border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 18: L3 SWITCH БА SVI ЧИГЛҮҮЛЭЛТ</span>
+                        <span class="text-tactical-neonGreen">SLIDE 18</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Wire-Speed Hardware Routing (ASIC)</h3>
+                    <p class="text-slate-300">
+                        Catalyst 9300 зэрэг L3 свич дотор <strong>SVI (Switched Virtual Interface)</strong> үүсгэж чиглүүлэгч рүү явуулахгүйгээр шууд чип дээр нь чиглүүлнэ:
+                    </p>
+                    <div class="p-2.5 bg-black/60 border border-tactical-border rounded space-y-1 text-tactical-cyan text-[11px]">
+                        <div>Switch(config)# ip routing</div>
+                        <div>Switch(config)# interface vlan 10</div>
+                        <div>Switch(config-if)# ip address 192.168.10.1 255.255.255.0</div>
+                        <div>Switch(config)# interface vlan 20</div>
+                        <div>Switch(config-if)# ip address 192.168.20.1 255.255.255.0</div>
+                    </div>
+                    <div class="text-slate-300 text-[11px]">
+                        TCAM санах ой ба Forwarding ASIC ашиглан бичил секундийн (microsecond) сааталгүйгээр өгөгдлийг дамжуулна.
+                    </div>
+                </div>
+
+                <!-- Slide 19: Routed Port vs SVI -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 19: ROUTED PORT VS SVI</span>
+                        <span class="text-tactical-amber">SLIDE 19</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Хэзээ алийг нь сонгох вэ?</h3>
+                    <div class="space-y-2 text-slate-300">
+                        <div class="p-2 bg-black/40 border border-tactical-border rounded">
+                            <strong class="text-tactical-neonGreen">SVI (Interface VLAN):</strong> Олон хэрэглэгчийн порттой дэд сүлжээний гарц (LAN Gateway) үүсгэхэд сонгоно.
+                        </div>
+                        <div class="p-2 bg-black/40 border border-tactical-border rounded">
+                            <strong class="text-tactical-amber">Routed Port (no switchport):</strong> Свичийн портын L2 шинжийг унтрааж, чиглүүлэгчийн порт шиг шууд IP хаяг онооно. Core свич хооронд Point-to-Point (/30) холболт хийхэд хэрэглэнэ.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: L2 ATTACKS, PRIVATE VLAN, DHCP SNOOPING & LAB (SLIDES 20 - 25) -->
+        <section id="mod-security" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">МОДУЛЬ 05: LAYER 2 ХАМГААЛАЛТ, PVLAN, СҮЛЖЭЭНИЙ ХАЛДЛАГА БА ЛАБОРАТОРИ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[ХУУДАС 20 – 25]</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 font-mono text-xs">
+                <!-- Slide 20 & 21: PVLAN & VLAN Hopping -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-red border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 20-21: PVLAN БА VLAN HOPPING ХАЛДЛАГА</span>
+                        <span class="text-tactical-red">SECURITY</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Private VLAN &amp; Double Tagging Аюул</h3>
+                    <div class="space-y-2 text-slate-300">
+                        <div>
+                            <strong class="text-tactical-neonGreen">Private VLAN:</strong> Нэг сүлжээ дотор серверүүдийг тусгаарлах:
+                            <div class="text-[10.5px] text-slate-400 mt-0.5">• Isolated (Бие биенээ харахгүй, зөвхөн гарцтай харилцана), Community (Бүлэг дотроо харилцана).</div>
+                        </div>
+                        <div>
+                            <strong class="text-tactical-red">VLAN Hopping (Double Tagging):</strong> Халдагч 2 шошго хавсарган Native VLAN-аар дамжин өөр VLAN-руу хууль бусаар нэвтрэх халдлага.
+                            <div class="text-tactical-amber text-[10.5px] mt-0.5">Хамгаалалт: DTP-г хаах, Native VLAN-ийг VLAN 1-ээс өөр болгох.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 22 & 23: DHCP Snooping, DAI & Best Practices -->
+                <div class="hud-panel p-5 rounded-lg space-y-3">
+                    <div class="flex justify-between items-center text-tactical-cyan border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 22-23: DHCP SNOOPING &amp; DAI</span>
+                        <span class="text-tactical-cyan">DEFENSE</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Хуурамч Сервер ба ARP Халдлагыг Хаах</h3>
+                    <div class="space-y-1.5 text-slate-300">
+                        <div>• <strong>DHCP Snooping:</strong> Хуурамч (Rogue) DHCP серверээс хамгаалж зөвхөн итгэмжлэгдсэн (Trusted) портыг зөвшөөрнө.</div>
+                        <div>• <strong>Binding Table:</strong> MAC, IP, Lease time, VLAN ID-ийн нэгдсэн баталгаат сан үүсгэнэ.</div>
+                        <div>• <strong>DAI (Dynamic ARP Inspection):</strong> Уг санг ашиглан хуурамч ARP багцуудыг (Man-in-the-Middle) шууд хаяна.</div>
+                        <div>• <strong>Шилдэг туршлага:</strong> VLAN 1-ийг бүү ашигла, ашиглаагүй бүх портыг Shutdown хийж тусдаа "Blackhole" VLAN-д түгж.</div>
+                    </div>
+                </div>
+
+                <!-- Slide 24 & 25: Troubleshooting & Practical Labs -->
+                <div class="hud-panel p-5 rounded-lg space-y-3 border-tactical-borderBright">
+                    <div class="flex justify-between items-center text-tactical-borderBright border-b border-tactical-border pb-1">
+                        <span>ХУУДАС 24-25: АЛДАА ОНОШИЛГОО БА ЛАБОРАТОРИ</span>
+                        <span class="text-tactical-neonGreen">LAB TASKS</span>
+                    </div>
+                    <h3 class="text-sm font-bold text-white">Оношилгооны Командууд ба 3 Даалгавар</h3>
+                    <div class="p-2 bg-black/60 border border-tactical-border rounded text-[10.5px] text-tactical-amber space-y-0.5">
+                        <div>Switch# show vlan brief</div>
+                        <div>Switch# show interfaces trunk</div>
+                    </div>
+                    <div class="space-y-1 text-slate-300 text-[11px]">
+                        <div><strong>1. VLAN & Trunk:</strong> 2 свич дээр VLAN 10, 20 үүсгэж, Access портод оноон 802.1Q Trunk болон Native 99 тавих.</div>
+                        <div><strong>2. Router-on-a-Stick:</strong> Чиглүүлэгчийн g0/0/0 дээр Sub-interface үүсгэн Inter-VLAN тохируулах.</div>
+                        <div><strong>3. L3 Switch SVI:</strong> Catalyst свич дээр SVI үүсгэн, 'ip routing' идэвхжүүлж техник хангамжийн хурдаар чиглүүлэх.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 1: IEEE 802.1Q FRAME TAG DECONSTRUCTOR -->
+        <section id="tag-deconstructor" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-neonGreen pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ИНТЕРАКТИВ IEEE 802.1Q ШОШГО ЗАДЛАГЧ (4-BYTE BIT DECONSTRUCTOR)</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[HARDWARE PARSER]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="text-slate-400">
+                    // Свичийн ASIC чип Ethernet II frame дотор 4 байтын 802.1Q шошгыг хэрхэн байрлуулж бит бүрийг уншдаг болохыг доорх удирдлагаар туршина уу.
+                </div>
+
+                <!-- Interactive Controls -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-slate-400 mb-1">VLAN ID сонгох (1 - 4094):</label>
+                        <input type="number" id="tag-vid-input" value="10" min="1" max="4094" oninput="updateTagDeconstructor()" class="w-full bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-tactical-neonGreen font-bold text-sm outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">PCP (Priority Code Point / CoS 0-7):</label>
+                        <select id="tag-pcp-input" onchange="updateTagDeconstructor()" class="w-full bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-tactical-cyan font-bold text-sm outline-none">
+                            <option value="0">0 - Best Effort (Энгийн өгөгдөл)</option>
+                            <option value="1">1 - Background</option>
+                            <option value="2">2 - Excellent Effort</option>
+                            <option value="3">3 - Critical Applications</option>
+                            <option value="4">4 - Video (&lt; 100ms latency)</option>
+                            <option value="5" selected>5 - Voice (&lt; 10ms latency - VoIP)</option>
+                            <option value="6">6 - Internetwork Control</option>
+                            <option value="7">7 - Network Control (STP/BGP)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-slate-400 mb-1">DEI (Drop Eligible Indicator):</label>
+                        <select id="tag-dei-input" onchange="updateTagDeconstructor()" class="w-full bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-tactical-amber font-bold text-sm outline-none">
+                            <option value="0">0 - Do Not Drop (Хаяж болохгүй)</option>
+                            <option value="1">1 - Eligible For Drop (Ачаалалд хаяж болно)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Frame Diagram Display -->
+                <div class="p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-3">
+                    <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">
+                        ETHERNET II FRAME ДОТОРХ 802.1Q БАЙРШИЛ
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <div class="flex items-center min-w-[700px] text-center text-[11px] font-bold">
+                            <div class="p-2.5 bg-black/60 border border-tactical-border flex-1 text-slate-400">
+                                <div>Destination MAC</div>
+                                <div class="text-[9px] text-tactical-dimText font-normal">6 Bytes</div>
+                            </div>
+                            <div class="p-2.5 bg-black/60 border border-tactical-border flex-1 text-slate-400">
+                                <div>Source MAC</div>
+                                <div class="text-[9px] text-tactical-dimText font-normal">6 Bytes</div>
+                            </div>
+                            <!-- 802.1Q Highlight -->
+                            <div class="p-2.5 bg-tactical-card border-2 border-tactical-neonGreen flex-[2] text-tactical-neonGreen relative shadow-[0_0_15px_rgba(0,255,102,0.2)]">
+                                <div class="text-white">802.1Q TAG</div>
+                                <div class="text-[10px] text-tactical-radarGreen">4 Bytes (32 Bits)</div>
+                            </div>
+                            <div class="p-2.5 bg-black/60 border border-tactical-border flex-1 text-slate-400">
+                                <div>EtherType</div>
+                                <div class="text-[9px] text-tactical-dimText font-normal">2 Bytes (0x0800)</div>
+                            </div>
+                            <div class="p-2.5 bg-black/60 border border-tactical-border flex-[2] text-slate-400">
+                                <div>Payload (IP Data)</div>
+                                <div class="text-[9px] text-tactical-dimText font-normal">46-1500 Bytes</div>
+                            </div>
+                            <div class="p-2.5 bg-black/60 border border-tactical-border flex-1 text-slate-400">
+                                <div>FCS (CRC32)</div>
+                                <div class="text-[9px] text-tactical-dimText font-normal">4 Bytes</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4-Byte Tag Bit Breakdown -->
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2">
+                        <div class="p-3 bg-black/70 border border-tactical-border rounded">
+                            <div class="text-slate-400 text-[10px]">TPID (TAG PROTOCOL ID)</div>
+                            <div class="text-tactical-cyan font-bold text-sm mt-0.5">0x8100</div>
+                            <div class="text-slate-500 text-[10px]">16 Бит (Тогтмол)</div>
+                        </div>
+                        <div class="p-3 bg-black/70 border border-tactical-border rounded">
+                            <div class="text-slate-400 text-[10px]">PCP (PRIORITY CODE)</div>
+                            <div id="disp-pcp-val" class="text-tactical-amber font-bold text-sm mt-0.5">5 (Voice VoIP)</div>
+                            <div id="disp-pcp-bin" class="text-slate-500 text-[10px]">3 Бит: 101</div>
+                        </div>
+                        <div class="p-3 bg-black/70 border border-tactical-border rounded">
+                            <div class="text-slate-400 text-[10px]">DEI (DROP ELIGIBLE)</div>
+                            <div id="disp-dei-val" class="text-tactical-red font-bold text-sm mt-0.5">0 (No Drop)</div>
+                            <div id="disp-dei-bin" class="text-slate-500 text-[10px]">1 Бит: 0</div>
+                        </div>
+                        <div class="p-3 bg-black/70 border border-tactical-border rounded">
+                            <div class="text-slate-400 text-[10px]">VID (VLAN IDENTIFIER)</div>
+                            <div id="disp-vid-val" class="text-tactical-neonGreen font-bold text-sm mt-0.5">VLAN 10</div>
+                            <div id="disp-vid-bin" class="text-slate-500 text-[10px]">12 Бит: 000000001010</div>
+                        </div>
+                    </div>
+
+                    <!-- Total 32-bit Hex stream -->
+                    <div class="p-2.5 bg-black/90 border border-tactical-border rounded text-[11px] text-slate-300">
+                        <span class="text-tactical-dimText">Нийт 4-байтын Hex дараалал: </span>
+                        <span id="disp-hex-stream" class="text-tactical-neonGreen font-bold">0x8100 A00A</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE SUITE 2: LIVE VLAN TRUNK PACKET FLOW SIMULATOR -->
+        <section id="vlan-simulator" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-cyan pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ШУУД VLAN TRUNK &amp; INGRESS/EGRESS УРСГАЛ СИМУЛЯТОР</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[INTERACTIVE PACKET PIPELINE]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6 font-mono text-xs">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-tactical-border pb-2">
+                    <div>
+                        <span class="text-tactical-neonGreen font-bold">&gt; PACKET INJECTION &amp; TRUNK TAG PROCESSOR</span>
+                        <p class="text-[11px] text-slate-400">Өөр өөр VLAN-аас пакет илгээж свич шошго нэмэх, Trunk сувгаар зөөвөрлөх болон эсрэг свич дээр шошго хуулах үйлдлийг туршина уу.</p>
+                    </div>
+                    <button onclick="resetVlanSimLog()" class="px-3 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-amber rounded">
+                        Reset Log
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Sender Node Controls -->
+                    <div class="p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-3">
+                        <div class="text-tactical-amber font-bold border-b border-tactical-border pb-1">ИЛГЭЭГЧ ТӨХӨӨРӨМЖ СОНГОХ</div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-slate-400 block mb-1">Илгээгч компьютер (Switch 1 Access Port):</label>
+                                <select id="sim-sender-node" class="w-full bg-black border border-tactical-border text-tactical-neonGreen p-2 rounded outline-none font-bold">
+                                    <option value="pc1">PC 1 (Fa0/1 - VLAN 10: Санхүү / Data)</option>
+                                    <option value="pc2">PC 2 (Fa0/2 - VLAN 20: Инженер / Data)</option>
+                                    <option value="phone">Cisco IP Phone (Fa0/3 - VLAN 150: Voice VoIP)</option>
+                                    <option value="mgmt">Admin PC (Fa0/4 - VLAN 99: Native VLAN)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-slate-400 block mb-1">Зорилтот төхөөрөмж (Switch 2 талд):</label>
+                                <select id="sim-target-node" class="w-full bg-black border border-tactical-border text-tactical-cyan p-2 rounded outline-none font-bold">
+                                    <option value="same">Ижил VLAN-ийн компьютер (Амжилттай хүлээн авна)</option>
+                                    <option value="diff">Өөр VLAN-ийн компьютер (L2 тусгаарлалтаар хаягдана)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button onclick="injectVlanPacket()" class="w-full py-2.5 bg-tactical-cyan text-black font-bold rounded hover:bg-tactical-borderBright transition shadow-lg">
+                            ПАКЕТ ИЛГЭЭХ (SIMULATE PIPELINE)
+                        </button>
+                    </div>
+
+                    <!-- Visual Pipeline Representation -->
+                    <div class="p-4 bg-tactical-cardAlt border border-tactical-border rounded space-y-3 lg:col-span-2">
+                        <div class="text-tactical-neonGreen font-bold border-b border-tactical-border pb-1 flex justify-between items-center">
+                            <span>БОДИТ ЦАГИЙН ХӨРВҮҮЛЭЛТИЙН СТАТУС</span>
+                            <span id="sim-pipeline-status" class="text-tactical-dimText text-[10px]">STATUS: STANDBY</span>
+                        </div>
+
+                        <!-- Graphical Path View -->
+                        <div class="grid grid-cols-3 gap-2 text-center text-[10.5px]">
+                            <div class="p-2.5 bg-black/60 border border-tactical-border rounded">
+                                <div class="text-slate-400 font-bold">1. INGRESS (Switch 1)</div>
+                                <div id="pipe-step1" class="text-slate-400 mt-1">Untagged багц орж ирэв</div>
+                            </div>
+                            <div class="p-2.5 bg-black/60 border border-tactical-border rounded">
+                                <div class="text-slate-400 font-bold">2. TRUNK (Gi0/1 Uplink)</div>
+                                <div id="pipe-step2" class="text-tactical-cyan mt-1">802.1Q Tagged (Trunk)</div>
+                            </div>
+                            <div class="p-2.5 bg-black/60 border border-tactical-border rounded">
+                                <div class="text-slate-400 font-bold">3. EGRESS (Switch 2)</div>
+                                <div id="pipe-step3" class="text-slate-400 mt-1">Tag хуулж PC-д хүргэв</div>
+                            </div>
+                        </div>
+
+                        <!-- Action Terminal Log Output -->
+                        <div id="sim-action-log" class="p-3 bg-black/90 border border-tactical-border rounded text-[11px] font-mono text-tactical-neonGreen min-h-[90px] whitespace-pre-line leading-relaxed">
+                            &gt; Cisco Catalyst Trunk Pipeline бэлэн байна. Дээрх товчоор трафик эхлүүлнэ үү.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COMMAND TERMINAL / CISCO IOS SWITCH CONSOLE -->
+        <section id="cli-terminal" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-amber pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">ШУУРХАЙ CISCO CATALYST КОНСОЛ ТЕРМИНАЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[SWITCH CLI SIMULATOR]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-mono text-slate-400 gap-2">
+                    <div>TACTICAL CAMPUS ACCESS SWITCH [CAT9300-SW1] // IOS-XE 17.9</div>
+                    <div class="text-tactical-neonGreen">STATUS: PRIVILEGED EXEC MODE (#)</div>
+                </div>
+
+                <!-- Hotkeys -->
+                <div class="flex flex-wrap gap-2 text-xs font-mono">
+                    <button onclick="executeTerminal('show vlan brief')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show vlan brief</button>
+                    <button onclick="executeTerminal('show interfaces trunk')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-cyan">show interfaces trunk</button>
+                    <button onclick="executeTerminal('show interfaces status')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show interfaces status</button>
+                    <button onclick="executeTerminal('show ip dhcp snooping binding')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-amber">show ip dhcp snooping binding</button>
+                    <button onclick="executeTerminal('show ip route')" class="px-2.5 py-1 bg-tactical-card hover:bg-tactical-border border border-tactical-border rounded text-tactical-neonGreen">show ip route</button>
+                    <button onclick="executeTerminal('clear')" class="px-2.5 py-1 bg-tactical-red/20 text-tactical-red border border-tactical-red/50 hover:bg-tactical-red hover:text-white rounded ml-auto">Clear Screen</button>
+                </div>
+
+                <!-- Screen -->
+                <div class="bg-black/95 border border-tactical-borderBright/40 rounded-lg p-4 font-mono text-xs md:text-sm text-tactical-neonGreen h-72 overflow-y-auto space-y-2" id="tactical-terminal-screen">
+                    <div class="text-slate-400">// TACTICAL CISCO CATALYST 9300 ENTERPRISE SWITCH [CAT9300-SW1]</div>
+                    <div class="text-slate-400">// Тусламж авах бол дээрх товчнууд дээр дарах эсвэл 'help' гэж бичнэ үү.</div>
+                    <div class="text-tactical-amber">CAT9300-SW1# _</div>
+                </div>
+
+                <!-- Input Form -->
+                <form id="terminal-cli-form" onsubmit="handleTerminalSubmit(event)" class="flex gap-2">
+                    <span class="self-center font-mono text-xs text-tactical-neonGreen hidden sm:inline">CAT9300-SW1#</span>
+                    <input type="text" id="cli-user-input" placeholder="Команд бичнэ үү (ж: show vlan brief, show interfaces trunk, show ip route)..." class="flex-1 bg-black border border-tactical-border focus:border-tactical-borderBright px-3 py-2 rounded text-xs md:text-sm font-mono text-tactical-neonGreen outline-none">
+                    <button type="submit" class="px-4 py-2 bg-tactical-neonGreen text-black font-mono font-bold text-xs rounded hover:bg-tactical-radarGreen transition">RUN</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- SECTION: TACTICAL COMBAT EVALUATION & MISSION DRILLS -->
+        <section id="drills" class="space-y-6">
+            <div class="flex items-center space-x-3 border-l-4 border-tactical-red pl-3">
+                <h2 class="text-2xl font-bold font-mono text-white">БАЙЛДААНЫ ДААЛГАВАР: МЭДЛЭГ ШАЛГАХ 5 СОРИЛ</h2>
+                <span class="text-xs font-mono text-tactical-dimText">[VLAN 25 СЛАЙДЫН СОРИЛ]</span>
+            </div>
+
+            <div class="hud-panel p-6 rounded-lg space-y-6">
+                <div class="flex justify-between items-center text-xs font-mono text-tactical-amber border-b border-tactical-border pb-2">
+                    <span>КИБЕР ЦЭРГИЙН VLAN &amp; 802.1Q ШАЛГАЛТ</span>
+                    <span id="drill-score-status" class="text-tactical-neonGreen font-bold">ОНОО: 0 / 5</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="quiz-deck">
+                    <!-- Q1 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 01 (802.1Q БҮТЭЦ)</div>
+                        <p class="text-xs text-slate-200">IEEE 802.1Q стандартын шошго нь нийт хэдэн байт урттай бөгөөд VID талбар нь хэдэн бит байдаг вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(1, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) 4 байт шошго, 12 бит VID (1-4094)</button>
+                            <button onclick="answerDrill(1, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) 2 байт шошго, 8 бит VID (1-255)</button>
+                            <button onclick="answerDrill(1, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) 8 байт шошго, 16 бит VID (1-65535)</button>
+                        </div>
+                        <div id="q1-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 02 (NATIVE VLAN АЮУЛГҮЙ БАЙДАЛ)</div>
+                        <p class="text-xs text-slate-200">Сүлжээний аюулгүй байдлыг хангахын тулд 802.1Q Trunk-ийн Native VLAN-ийг яагаад VLAN 1-ээс өөр болгон солих ёстой вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(2, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) VLAN Hopping (Double Tagging) халдлагаас сэргийлэхийн тулд</button>
+                            <button onclick="answerDrill(2, 'wrong1', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Кабелийн физик хурдыг 10Gbps болгохын тулд</button>
+                            <button onclick="answerDrill(2, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Бүх комьпютерт автоматаар IP хаяг тараахын тулд</button>
+                        </div>
+                        <div id="q2-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 03 (SVI WIRE-SPEED ХУРД)</div>
+                        <p class="text-xs text-slate-200">Layer 3 Switch дээр Inter-VLAN чиглүүлэлт хийхэд ROAS-аас ямар давуу талтай вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(3, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Зөвхөн Wi-Fi хэрэглэгчдэд зориулагддаг</button>
+                            <button onclick="answerDrill(3, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Гадаад кабель руу гарахгүйгээр дотоод ASIC чип дээр бичил секундэд чиглэгддэг</button>
+                            <button onclick="answerDrill(3, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Spanning Tree протоколыг бүрэн унтраадаг</button>
+                        </div>
+                        <div id="q3-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q4 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 04 (DHCP SNOOPING ҮҮРЭГ)</div>
+                        <p class="text-xs text-slate-200">DHCP Snooping технологийн сүлжээнд гүйцэтгэх үндсэн зорилго юу вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(4, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Хуурамч (Rogue) DHCP сервер болон ARP халдлагыг таслан зогсоох</button>
+                            <button onclick="answerDrill(4, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Дотоод сүлжээний бүх нууц үгийг тайлж унших</button>
+                            <button onclick="answerDrill(4, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Утасгүй сүлжээний нууц үгийг автоматаар өөрчлөх</button>
+                        </div>
+                        <div id="q4-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+
+                    <!-- Q5 -->
+                    <div class="p-4 bg-tactical-card border border-tactical-border rounded space-y-2 md:col-span-2 lg:col-span-1">
+                        <div class="text-xs font-mono text-tactical-neonGreen font-bold">ДААЛГАВАР 05 (VOICE VLAN БОДЛОГО)</div>
+                        <p class="text-xs text-slate-200">Нэг кабелиар компьютер ба IP телефон утас зэрэг холбоход CoS 5 зэрэглэлийг яагаад өгдөг вэ?</p>
+                        <div class="space-y-1.5 pt-1 text-xs font-mono">
+                            <button onclick="answerDrill(5, 'correct', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">A) Дуут дуудлагыг сааталгүйгээр QoS өндөр давуу эрхээр дамжуулах гэж</button>
+                            <button onclick="answerDrill(5, 'wrong', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">B) Компьютерийн дэлгэцийн нягтралыг өсгөх гэж</button>
+                            <button onclick="answerDrill(5, 'wrong2', this)" class="w-full text-left p-2 bg-black/40 hover:bg-tactical-border border border-tactical-border/50 rounded">C) Утасны дугаарыг MAC хаяг руу хөрвүүлэх гэж</button>
+                        </div>
+                        <div id="q5-result" class="text-[11px] font-mono hidden pt-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER HUD -->
+    <footer class="mt-16 border-t border-tactical-border bg-tactical-panel py-6 px-4 text-xs font-mono text-center text-slate-400">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-tactical-dimText">
+                // КИБЕР ТАКТИК СҮЛЖЭЭНИЙ СУРГАЛТЫН ТӨВ // ЛЕКЦ: VLAN ОЙЛГОЛТ, ТОХИРГОО БА ХЭРЭГЛЭЭ (25 СЛАЙД)
+            </div>
+            <div class="flex items-center space-x-4">
+                <span>IEEE 802.1Q &amp; CISCO CATALYST CERTIFIED</span>
+                <span class="text-tactical-neonGreen">● SYSTEM OPERATIONAL</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- INTERACTIVE SCRIPTS -->
+    <script>
+        // AUDIO SYNTHESIZER
+        let audioEnabled = true;
+        let audioCtx = null;
+
+        function playBeep(freq = 880, type = 'sine', duration = 0.08) {
+            if (!audioEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function toggleAudioFx() {
+            audioEnabled = !audioEnabled;
+            const btn = document.getElementById('audio-btn');
+            if (audioEnabled) {
+                btn.innerText = 'AUDIO: ON';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-neonGreen transition';
+                playBeep(920);
+            } else {
+                btn.innerText = 'AUDIO: OFF';
+                btn.className = 'px-2 py-0.5 bg-tactical-card hover:bg-tactical-border border border-tactical-border text-tactical-red transition';
+            }
+        }
+
+        // TACTICAL REAL-TIME CLOCK
+        function updateMilitaryClock() {
+            const now = new Date();
+            const year = now.getUTCFullYear();
+            const month = String(now.getUTCMonth() + 1).padStart(2, '0');
+            const day = String(now.getUTCDate()).padStart(2, '0');
+            const h = String(now.getUTCHours()).padStart(2, '0');
+            const m = String(now.getUTCMinutes()).padStart(2, '0');
+            const s = String(now.getUTCSeconds()).padStart(2, '0');
+            const el = document.getElementById('tactical-clock');
+            if (el) {
+                el.innerText = `${year}-${month}-${day} ${h}:${m}:${s} ZULU`;
+            }
+        }
+        setInterval(updateMilitaryClock, 1000);
+        updateMilitaryClock();
+
+        // 802.1Q TAG DECONSTRUCTOR LOGIC
+        function updateTagDeconstructor() {
+            playBeep(750, 'sine', 0.04);
+            const vidInput = parseInt(document.getElementById('tag-vid-input').value) || 1;
+            const pcpInput = parseInt(document.getElementById('tag-pcp-input').value) || 0;
+            const deiInput = parseInt(document.getElementById('tag-dei-input').value) || 0;
+
+            const clampedVid = Math.min(Math.max(vidInput, 1), 4094);
+            document.getElementById('disp-vid-val').innerText = `VLAN ${clampedVid}`;
+
+            const pcpBin = pcpInput.toString(2).padStart(3, '0');
+            const deiBin = deiInput.toString(2);
+            const vidBin = clampedVid.toString(2).padStart(12, '0');
+
+            document.getElementById('disp-pcp-bin').innerText = `3 Бит: ${pcpBin}`;
+            document.getElementById('disp-dei-bin').innerText = `1 Бит: ${deiBin}`;
+            document.getElementById('disp-vid-bin').innerText = `12 Бит: ${vidBin}`;
+
+            const pcpNames = ["0 (Best Effort)", "1 (Background)", "2 (Excellent Effort)", "3 (Critical)", "4 (Video)", "5 (Voice VoIP)", "6 (Internetwork)", "7 (Network Control)"];
+            document.getElementById('disp-pcp-val').innerText = pcpNames[pcpInput];
+            document.getElementById('disp-dei-val').innerText = deiInput === 0 ? "0 (Do Not Drop)" : "1 (Eligible Drop)";
+
+            // TCI = (PCP << 13) | (DEI << 12) | VID
+            const tciVal = (pcpInput << 13) | (deiInput << 12) | clampedVid;
+            const hexTci = tciVal.toString(16).toUpperCase().padStart(4, '0');
+            document.getElementById('disp-hex-stream').innerText = `0x8100 ${hexTci}`;
+        }
+        updateTagDeconstructor();
+
+        // LIVE VLAN PACKET FLOW SIMULATOR
+        const senderProfiles = {
+            "pc1": { vlan: 10, name: "PC 1", type: "Access Port (Fa0/1)", ip: "192.168.10.50", desc: "Санхүүгийн мэдээлэл" },
+            "pc2": { vlan: 20, name: "PC 2", type: "Access Port (Fa0/2)", ip: "192.168.20.75", desc: "Инженерийн зураг төсөл" },
+            "phone": { vlan: 150, name: "Cisco IP Phone", type: "Voice VLAN (Fa0/3)", ip: "192.168.150.15", desc: "VoIP дуут дуудлага (CoS 5)" },
+            "mgmt": { vlan: 99, name: "Admin PC", type: "Native VLAN (Fa0/4)", ip: "192.168.99.2", desc: "Удирдлагын багц (Untagged on Trunk)" }
+        };
+
+        function injectVlanPacket() {
+            playBeep(880, 'square', 0.12);
+            const senderKey = document.getElementById('sim-sender-node').value;
+            const targetMode = document.getElementById('sim-target-node').value;
+            const sender = senderProfiles[senderKey];
+
+            const statusEl = document.getElementById('sim-pipeline-status');
+            const step1 = document.getElementById('pipe-step1');
+            const step2 = document.getElementById('pipe-step2');
+            const step3 = document.getElementById('pipe-step3');
+            const logBox = document.getElementById('sim-action-log');
+
+            statusEl.innerText = `STATUS: PROCESSING [VLAN ${sender.vlan}]`;
+            statusEl.className = "text-tactical-neonGreen text-[10px] font-bold";
+
+            // Step 1: Ingress
+            step1.innerText = `Ingress Port: ${sender.name} [Орох үед: Untagged]`;
+
+            // Step 2: Trunk
+            if (sender.vlan === 99) {
+                step2.innerText = `Trunk: Native VLAN 99 (Шошгогүй зөөвөрлөгдөнө)`;
+                step2.className = "text-tactical-amber mt-1";
+            } else {
+                step2.innerText = `Trunk: 802.1Q Tag хавсаргав [VID: ${sender.vlan}]`;
+                step2.className = "text-tactical-cyan mt-1";
+            }
+
+            // Step 3: Egress & Target
+            if (targetMode === 'same') {
+                step3.innerText = `Egress Port: Tag хуулж зорилтот компьютерт хүргэв [АМЖИЛТТАЙ]`;
+                step3.className = "text-tactical-neonGreen mt-1";
+
+                logBox.textContent = `[TRUNK УРСГАЛ АМЖИЛТТАЙ]
+1. Ingress: ${sender.name} (${sender.ip}) төхөөрөмжөөс Untagged Ethernet frame орж ирэв.
+2. Tagging: Свич 1 багцад 802.1Q шошго хавсаргав -> VID: ${sender.vlan} (${sender.desc}).
+3. Trunk Uplink: 10Gbps кабелиар 802.1Q шошготой дамжив.
+4. Egress: Свич 2 шошгыг тайлж, тухайн VLAN-ийн Access портоор компьютерт Untagged болгон амжилттай хүргэлээ!`;
+            } else {
+                step3.innerText = `Egress: VLAN тусгаарлалтаар багц хаягдав (Dropped) [ХОРИГЛОГДСОН]`;
+                step3.className = "text-tactical-red mt-1";
+
+                logBox.textContent = `[LAYER 2 ТУСГААРЛАЛТ - БАГЦ ХАЯГДЛАА]
+1. Ingress: ${sender.name} төхөөрөмжөөс VLAN ${sender.vlan} багц гарсан.
+2. Зорилтот төхөөрөмж өөр VLAN-д хамаардаг тул Свич 2 дээр Layer 2 broadcast тусгаарлалтын дүрмийн дагуу багц чимээгүй хаягдлаа (Filtered).
+3. Зөвлөмж: Өөр VLAN хооронд харилцахын тулд заавал L3 Switch (SVI) эсвэл Router (ROAS) чиглүүлэгч шаардлагатай!`;
+            }
+        }
+
+        function resetVlanSimLog() {
+            playBeep(400);
+            document.getElementById('sim-action-log').textContent = `> Cisco Catalyst Trunk Pipeline бэлэн байна. Дээрх товчоор трафик эхлүүлнэ үү.`;
+            document.getElementById('sim-pipeline-status').innerText = "STATUS: STANDBY";
+            document.getElementById('pipe-step1').innerText = "Untagged багц орж ирэв";
+            document.getElementById('pipe-step2').innerText = "802.1Q Tagged (Trunk)";
+            document.getElementById('pipe-step3').innerText = "Tag хуулж PC-д хүргэв";
+        }
+
+        // TACTICAL CISCO IOS TERMINAL EMULATOR
+        const terminalScreen = document.getElementById('tactical-terminal-screen');
+        const cliInput = document.getElementById('cli-user-input');
+
+        const cliCmdResponses = {
+            'show vlan brief': `VLAN Name                             Status    Ports
+---- -------------------------------- --------- -------------------------------
+1    default                          active    Fa0/5, Fa0/6, Fa0/7, Fa0/8
+10   FINANCE                          active    Fa0/1, Fa0/2
+20   ENGINEERING                      active    Fa0/3, Fa0/4
+30   GUEST_WIFI                       active    Fa0/9, Fa0/10
+99   MANAGEMENT_NATIVE                active    
+150  VOICE_VOIP                       active    Fa0/1, Fa0/2, Fa0/3
+1002 fddi-default                     act/unsup 
+1003 token-ring-default               act/unsup 
+1004 fddinet-default                  act/unsup 
+1005 trnet-default                    act/unsup`,
+
+            'show interfaces trunk': `Port        Mode             Encapsulation  Status        Native vlan
+Gi0/1       on               802.1q         trunking      99
+
+Port        Vlans allowed on trunk
+Gi0/1       10,20,30,99,150
+
+Port        Vlans allowed and active in management domain
+Gi0/1       10,20,30,99,150
+
+Port        Vlans in spanning tree forwarding state and not pruned
+Gi0/1       10,20,30,99,150`,
+
+            'show interfaces status': `Port      Name               Status       Vlan       Duplex  Speed Type
+Fa0/1     FIN_DESK_01        connected    10         a-full  a-100 10/100BaseTX
+Fa0/2     FIN_DESK_02        connected    10         a-full  a-100 10/100BaseTX
+Fa0/3     ENG_CAD_01         connected    20         a-full  a-100 10/100BaseTX
+Fa0/4     ENG_CAD_02         connected    20         a-full  a-100 10/100BaseTX
+Gi0/1     UPLINK_TO_CORE_SW  connected    trunk      a-full a-1000 1000BaseSX`,
+
+            'show ip dhcp snooping binding': `MacAddress          IpAddress        Lease(sec)  Type           VLAN  Interface
+------------------  ---------------  ----------  -------------  ----  --------------------
+00:1A:2B:3C:4D:5E   192.168.10.50    86400       dhcp-snooping  10    FastEthernet0/1
+00:1A:2B:3C:4D:99   192.168.20.75    86400       dhcp-snooping  20    FastEthernet0/3
+Total number of bindings: 2`,
+
+            'show ip route': `Codes: C - connected, S - static, R - RIP, M - mobile, B - BGP
+       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area 
+
+Gateway of last resort is not set
+
+C    192.168.10.0/24 is directly connected, Vlan10
+L    192.168.10.1/32 is directly connected, Vlan10
+C    192.168.20.0/24 is directly connected, Vlan20
+L    192.168.20.1/32 is directly connected, Vlan20
+C    192.168.99.0/24 is directly connected, Vlan99
+L    192.168.99.1/32 is directly connected, Vlan99`,
+
+            'help': `Боломжит оношилгооны тушаалууд:
+  show vlan brief
+  show interfaces trunk
+  show interfaces status
+  show ip dhcp snooping binding
+  show ip route
+  clear`
+        };
+
+        function executeTerminal(cmd) {
+            playBeep(920, 'sine', 0.05);
+            appendTerminal(`CAT9300-SW1# ${cmd}`, 'text-tactical-amber');
+            const normalized = cmd.trim().toLowerCase();
+
+            setTimeout(() => {
+                if (cliCmdResponses[normalized]) {
+                    appendTerminal(cliCmdResponses[normalized], 'text-tactical-neonGreen');
+                } else if (normalized === 'clear') {
+                    clearTerminalScreen();
+                    return;
+                } else {
+                    appendTerminal(`% Тушаал олдсонгүй: "${cmd}". Боломжит тушаалуудыг харахын тулд 'help' бичнэ үү.`, 'text-tactical-red');
+                }
+                appendTerminal(`CAT9300-SW1# _`, 'text-tactical-amber');
+            }, 70);
+        }
+
+        function appendTerminal(text, color) {
+            const pre = document.createElement('pre');
+            pre.className = `${color} whitespace-pre-wrap leading-relaxed font-mono`;
+            pre.textContent = text;
+            terminalScreen.appendChild(pre);
+            terminalScreen.scrollTop = terminalScreen.scrollHeight;
+        }
+
+        function handleTerminalSubmit(e) {
+            e.preventDefault();
+            const val = cliInput.value.trim();
+            if (!val) return;
+            executeTerminal(val);
+            cliInput.value = '';
+        }
+
+        function clearTerminalScreen() {
+            terminalScreen.innerHTML = `
+                <div class="text-slate-400">// TACTICAL CISCO CATALYST 9300 ENTERPRISE SWITCH [CAT9300-SW1]</div>
+                <div class="text-tactical-amber">CAT9300-SW1# _</div>
+            `;
+        }
+
+        // TACTICAL DRILL / QUIZ EVALUATION (5 QUESTIONS)
+        let userScore = 0;
+        const answeredQuestions = {};
+
+        const drillAnswers = {
+            1: 'correct',
+            2: 'correct',
+            3: 'correct',
+            4: 'correct',
+            5: 'correct'
+        };
+
+        function answerDrill(qNum, selected, btn) {
+            if (answeredQuestions[qNum]) return;
+            answeredQuestions[qNum] = true;
+
+            const resDiv = document.getElementById(`q${qNum}-result`);
+            resDiv.classList.remove('hidden');
+
+            const parent = btn.parentElement;
+            parent.querySelectorAll('button').forEach(b => {
+                b.disabled = true;
+                b.classList.add('opacity-60');
+            });
+
+            if (selected === drillAnswers[qNum]) {
+                playBeep(1200, 'sine', 0.15);
+                userScore++;
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-neonGreen', 'text-black', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-neonGreen pt-1';
+                resDiv.textContent = '✔ ЗӨВ! Тактикийн стандартыг амжилттай хангалаа.';
+            } else {
+                playBeep(240, 'sawtooth', 0.2);
+                btn.classList.remove('bg-black/40');
+                btn.classList.add('bg-tactical-red', 'text-white', 'font-bold');
+                resDiv.className = 'text-[11px] font-mono text-tactical-red pt-1';
+                resDiv.textContent = '✖ АЛДАА! Хичээлийн онол болон командын бүтцийг дахин шалгана уу.';
+            }
+
+            document.getElementById('drill-score-status').innerText = `ОНОО: ${userScore} / 5`;
+        }
+    </script>
+</body>
+</html>
